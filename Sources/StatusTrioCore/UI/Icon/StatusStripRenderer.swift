@@ -264,11 +264,6 @@ enum StatusStripRenderer {
         func metricIndicator(in lane: ClosedRange<CGFloat>, y: CGFloat, width: CGFloat, verticalHeight: CGFloat) {
             let midX = (lane.lowerBound + lane.upperBound) / 2
             let isVertical = if case let .arc(bar) = scene.footer { bar.isVertical } else { false }
-            // Memory pressure reports a discrete level through the gauge, not a numeric reading.
-            if strip.footerMetric == .memoryPressure, MemoryPressureFooterMapper.title(for: scene.footer) != nil {
-                footer(x: midX - (isVertical ? 5 : width / 2), centerY: y, width: width, verticalHeight: verticalHeight)
-                return
-            }
             let value = scene.footer?.metricReading ?? "\u{2013}"
             // Fit the largest setting first so long units retain the slider's full range.
             let maxScale = StatusStrip.metricTextScaleRange.upperBound

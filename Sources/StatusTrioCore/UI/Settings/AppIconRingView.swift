@@ -19,11 +19,14 @@ private enum HardwareTopMode: String, CaseIterable, Identifiable {
 private enum HardwareTopReading: Hashable, Identifiable {
     case metric(HardwareMonitorMetric)
     case batteryLevel
+    /// A dedicated reading that uses the shared pressure colours.
+    case memoryPressure
 
     var id: String {
         switch self {
         case let .metric(metric): return metric.rawValue
         case .batteryLevel: return "batteryLevel"
+        case .memoryPressure: return "memoryPressure"
         }
     }
 
@@ -31,6 +34,7 @@ private enum HardwareTopReading: Hashable, Identifiable {
         switch self {
         case let .metric(metric): return metric.systemImage
         case .batteryLevel: return "battery.100"
+        case .memoryPressure: return "memorychip"
         }
     }
 }
@@ -244,6 +248,11 @@ struct AppIconRingView: View {
         hardwareTopGroup
         hardwareArcGroup
         hardwareColorGroup
+        // #398: pressure colours are a shared status palette for the top marker
+        // and the bottom indicator, so they sit beside the other ring colours.
+        SettingsGroup(localization.string(.hardwareDetailPressure)) {
+            MemoryPressureColorRows(store: store)
+        }
         hardwareAdvancedGroup
     }
 
@@ -414,12 +423,18 @@ struct AppIconRingView: View {
             )
             .disabled(store.hardwareRingConfiguration.color.monochrome)
             if !store.hardwareRingConfiguration.color.monochrome {
-                SettingsDivider()
-                hardwareColorRowOrHint(
-                    title: .settingsHardwareRingLeftColor,
-                    metric: store.hardwareRingConfiguration.primaryMetric
-                )
-                if store.hardwareRingConfiguration.layout == .dual {
+                // Memory pressure has its own three-colour group; it has no
+                // per-metric colour well, so skip the row instead of showing an
+                // inert one.
+                if store.hardwareRingConfiguration.primaryMetric != .memoryPressure {
+                    SettingsDivider()
+                    hardwareColorRowOrHint(
+                        title: .settingsHardwareRingLeftColor,
+                        metric: store.hardwareRingConfiguration.primaryMetric
+                    )
+                }
+                if store.hardwareRingConfiguration.layout == .dual,
+                   hardwareSecondaryMetric != .memoryPressure {
                     SettingsDivider()
                     hardwareColorRowOrHint(
                         title: .settingsHardwareRingRightColor,
@@ -432,7 +447,9 @@ struct AppIconRingView: View {
 
     private var hardwareAdvancedGroup: some View {
         SettingsGroup(localization.string(.settingsHardwareRingGroupAdvanced)) {
-            ForEach(Array(store.hardwareRingConfiguration.referencedMetrics.filter { !$0.usesStatusSnapshot }.enumerated()), id: \.element) { index, metric in
+            ForEach(Array(store.hardwareRingConfiguration.referencedMetrics.filter {
+                !$0.usesStatusSnapshot && $0 != .memoryPressure
+            }.enumerated()), id: \.element) { index, metric in
                 if index > 0 { SettingsDivider() }
                 hardwareAdvancedRow(for: metric)
             }
@@ -579,7 +596,7 @@ struct AppIconRingView: View {
         switch store.hardwareRingConfiguration.topContent {
         case .hidden: return .hidden
         case .chargingIndicator: return .chargingIndicator
-        case .value, .batteryPercentage, .automatic, .symbol: return .value
+        case .memoryPressure, .value, .batteryPercentage, .automatic, .symbol: return .value
         }
     }
 
@@ -589,6 +606,7 @@ struct AppIconRingView: View {
     private var hardwareTopReading: HardwareTopReading {
         switch store.hardwareRingConfiguration.topContent {
         case .batteryPercentage: return .batteryLevel
+        case .memoryPressure: return .memoryPressure
         case let .value(metric), let .symbol(metric): return .metric(effectiveRingMetric(metric))
         case .automatic, .hidden, .chargingIndicator:
             return .metric(effectiveRingMetric(store.hardwareRingConfiguration.primaryMetric))
@@ -644,6 +662,7 @@ struct AppIconRingView: View {
         var configuration = store.hardwareRingConfiguration
         switch reading {
         case .batteryLevel: configuration.topContent = .batteryPercentage
+        case .memoryPressure: configuration.topContent = .memoryPressure
         case let .metric(metric): configuration.topContent = .value(metric)
         }
         store.hardwareRingConfiguration = configuration
@@ -704,7 +723,7 @@ struct AppIconRingView: View {
         case .batteryTemperature: return 20...80
         case .fan: return 0...10_000
         case .downloadSpeed, .uploadSpeed: return SettingsStore.hardwareSpeedCapRange
-        case .volume, .wifiSignal, .batteryLevel: return 0...100
+        case .volume, .wifiSignal, .batteryLevel, .memoryPressure: return 0...100
         }
     }
 
@@ -743,11 +762,12 @@ struct AppIconRingView: View {
             // Battery level already has its own dedicated top reading, so the
             // arc-only entry is dropped from the top-marker menu.
             let options = group.options
-                .filter { $0 != .batteryLevel }
+                .filter { $0 != .batteryLevel && $0 != .memoryPressure }
                 .map { HardwareTopReading.metric($0) }
             // Put battery level at the top of the Other group.
             if group.options.contains(.memoryUsage) {
-                return (group.title, [.batteryLevel] + options)
+                // Use the dedicated top-reading cases instead of duplicate metric items.
+                return (group.title, [.batteryLevel, .memoryPressure] + options)
             }
             return (group.title, options)
         }
@@ -761,6 +781,7 @@ struct AppIconRingView: View {
         switch reading {
         case let .metric(metric): return metricLabel(metric)
         case .batteryLevel: return localization.string(.settingsHardwareRingTopBatteryPercentage)
+        case .memoryPressure: return localization.string(.hardwareDetailPressure)
         }
     }
 

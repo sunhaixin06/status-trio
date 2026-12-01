@@ -218,6 +218,7 @@ struct StatusIconPreviewCard: View {
             bottomIndicatorMetric: store.bottomIndicatorMetric,
             footerMetricTextScale: store.footerMetricTextScale,
             bottomIndicatorMetricColor: store.bottomIndicatorMetric.hardwareMetric.map { store.hardwareColor(for: $0) },
+            bottomIndicatorPressureColors: store.hardwareRingConfiguration.color,
             bottomIndicatorStyle: store.effectiveBottomIndicatorStyle,
             layout: store.statusStripLayout,
             wifiBand: displaySnapshot.wifi.band,

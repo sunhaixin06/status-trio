@@ -28,19 +28,13 @@ struct AppIconBottomIndicatorView: View {
                 stylePicker
                 SettingsDivider()
                 metricPicker
-                if store.bottomIndicatorMetric != .memoryPressure {
-                    SettingsDivider()
-                    metricTextSizeRow
-                }
+                SettingsDivider()
+                metricTextSizeRow
                 LiveIconSettingsStatus { output in
                     let metric = localization.string(store.bottomIndicatorMetric.titleKey)
                     let reading: String
                     if output.scene.statusStrip?.footerMetric == store.bottomIndicatorMetric {
-                        let footer = output.scene.footer
-                        let pressure = store.bottomIndicatorMetric == .memoryPressure
-                            ? MemoryPressureFooterMapper.title(for: footer).map { localization.string($0) }
-                            : nil
-                        reading = pressure ?? footer?.metricReading
+                        reading = output.scene.footer?.metricReading
                             ?? localization.string(.iconResolutionUnavailableUnavailable)
                     } else {
                         reading = localization.string(.iconResolutionUnavailableUnavailable)
@@ -54,6 +48,11 @@ struct AppIconBottomIndicatorView: View {
                 } else {
                     SettingsDivider()
                     memoryPressureLegend
+                    // #398: the three pressure colours are editable here too, so
+                    // the footer is configurable even when the outer ring is not
+                    // the hardware monitor.
+                    SettingsDivider()
+                    MemoryPressureColorRows(store: store)
                 }
             }
 
@@ -164,6 +163,7 @@ struct AppIconBottomIndicatorView: View {
                     source: source,
                     metric: store.bottomIndicatorMetric,
                     baseColor: store.bottomIndicatorMetric.hardwareMetric.map { store.hardwareColor(for: $0) },
+                    pressureColors: store.hardwareRingConfiguration.color,
                     bluetoothOptions: store.bluetoothVolumePreviewOptions,
                     style: store.bottomIndicatorStyle(for: source),
                     strokeScale: store.ringStrokeStyle.scale,
@@ -290,7 +290,9 @@ struct AppIconBottomIndicatorView: View {
     private func pressureLabel(_ level: MemoryPressureLevel, title: LocalizationKey) -> some View {
         HStack(spacing: 4) {
             Circle()
-                .fill(MemoryPressureFooterMapper.color(for: level)
+                .fill(MemoryPressureFooterMapper.color(
+                    for: level,
+                    colors: store.hardwareRingConfiguration.color)
                     .map { IconAppearanceColorConversion.color(from: $0) } ?? Color.secondary)
                 .frame(width: 7, height: 7)
                 .accessibilityHidden(true)
@@ -347,6 +349,7 @@ private struct BottomIndicatorSourcePreview: View {
     let source: BottomIndicatorSource
     let metric: BottomIndicatorMetric
     let baseColor: IconRGBA?
+    let pressureColors: HardwareRingColorConfiguration
     let bluetoothOptions: BluetoothAudioIconOptions
     let style: VolumeDisplayStyle
     let strokeScale: Double
@@ -360,6 +363,7 @@ private struct BottomIndicatorSourcePreview: View {
                 for: source,
                 metric: metric,
                 baseColor: baseColor,
+                pressureColors: pressureColors,
                 bluetoothOptions: bluetoothOptions,
                 style: style,
                 strokeScale: strokeScale,
@@ -411,6 +415,7 @@ private enum BottomIndicatorPreviewScene {
         for source: BottomIndicatorSource,
         metric: BottomIndicatorMetric,
         baseColor: IconRGBA?,
+        pressureColors: HardwareRingColorConfiguration = .init(),
         bluetoothOptions: BluetoothAudioIconOptions,
         style: VolumeDisplayStyle,
         strokeScale: Double,
@@ -420,7 +425,7 @@ private enum BottomIndicatorPreviewScene {
         if source == .metric {
             let scene = BottomIndicatorMetricPreview.scene(
                 metric: metric, style: style, strokeScale: strokeScale,
-                baseColor: baseColor, textScale: metricTextScale)
+                baseColor: baseColor, pressureColors: pressureColors, textScale: metricTextScale)
             return StatusIconPreviewCache.shared.stripImage(
                 scene: scene,
                 size: 28,

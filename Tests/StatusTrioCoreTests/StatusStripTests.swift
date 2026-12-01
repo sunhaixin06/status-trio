@@ -183,6 +183,30 @@ final class StatusStripTests: XCTestCase {
         XCTAssertNotEqual(try data(dockA), try data(dockB))
     }
 
+    func testPressurePercentageRemainsVisibleAcrossDIYLayoutsAndSurfaces() throws {
+        for layout in StatusStripLayout.allCases {
+            let strip = StatusStrip(layout: layout, snapshot: snapshot(), threshold: 20,
+                                    footerMetric: .memoryPressure)
+            func sample(_ percent: Int) -> IconSceneState {
+                let footer = MemoryPressureFooterMapper.state(
+                    level: .normal, percent: percent, style: .dots, strokeScale: 1)
+                return IconSceneState(footer: footer, bottomIndicatorSource: .metric, statusStrip: strip)
+            }
+            // Both percentages light two dots; only the numeric readout changes.
+            let first = sample(49)
+            let second = sample(50)
+            for dark in [false, true] {
+                let before = try raster(first, dark: dark)
+                let after = try raster(second, dark: dark)
+                XCTAssertEqual(before.width, after.width)
+                XCTAssertNotEqual(try data(before), try data(after), "\(layout)")
+            }
+            let firstDock = try XCTUnwrap(DockIconRenderer.tileImage(scene: first, backgroundStyle: .dark, pixelLength: 128))
+            let secondDock = try XCTUnwrap(DockIconRenderer.tileImage(scene: second, backgroundStyle: .dark, pixelLength: 128))
+            XCTAssertNotEqual(try data(firstDock), try data(secondDock), "\(layout)")
+        }
+    }
+
     func testCustomMetricShowsNoGlyphAndScalesOnlyItsReading() throws {
         let appearance = try XCTUnwrap(NSAppearance(named: .aqua))
         for style in VolumeDisplayStyle.allCases {

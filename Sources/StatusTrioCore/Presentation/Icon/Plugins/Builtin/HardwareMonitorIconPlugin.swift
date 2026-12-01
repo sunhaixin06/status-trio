@@ -78,9 +78,13 @@ struct HardwareMonitorIconPlugin: IconContentPlugin {
         let configuration = context.configuration.behaviors.hardwareRing.normalized()
         // Top-marker-only readings (volume, Wi-Fi signal) ride the general status
         // snapshot, so they add no hardware-metric demand.
-        let metricIDs = Set(configuration.referencedMetrics
+        var metricIDs = Set(configuration.referencedMetrics
             .filter { !$0.usesStatusSnapshot }
             .map(\.metricID))
+        // The dedicated top marker can read pressure even with other metrics on the arcs.
+        if configuration.topContent == .memoryPressure {
+            metricIDs.insert(.memoryPressure)
+        }
         // Battery readings (top marker or arc) come from the battery snapshot
         // instead of the hardware sampler, so they must demand that sample.
         var samples: Set<IconPreviewSampleSource> = [.hardwareMonitor]

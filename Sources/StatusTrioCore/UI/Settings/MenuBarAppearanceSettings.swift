@@ -179,7 +179,7 @@ struct MenuBarAppearanceSettings: View {
                 }
                 .accessibilityIdentifier("appIcon.appearanceGaugeWeight")
             }
-            if store.bottomIndicatorSource == .metric, store.bottomIndicatorMetric != .memoryPressure {
+            if store.bottomIndicatorSource == .metric {
                 readingSlider
             }
         }
@@ -280,7 +280,8 @@ enum MenuBarAppearancePreview {
         let footer = if let metric {
             BottomIndicatorMetricPreview.footerBar(
                 metric: metric, style: style, strokeScale: stroke,
-                baseColor: metric.hardwareMetric.map { store.hardwareColor(for: $0) }
+                baseColor: metric.hardwareMetric.map { store.hardwareColor(for: $0) },
+                pressureColors: store.hardwareRingConfiguration.color
             )
         } else {
             scene.footer

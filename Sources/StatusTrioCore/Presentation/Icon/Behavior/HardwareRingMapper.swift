@@ -106,6 +106,32 @@ enum HardwareRingMapper {
         batteryArcColor: IconColorRole,
         now: Date
     ) -> RingSegmentState {
+        // The memory-pressure arc uses the percentage (100 minus the available
+        // memory level) for its progress; the shared three-level colours stay
+        // tied to the pressure level (#398's "no arc" rule is superseded).
+        if metric == .memoryPressure {
+            let fresh = snapshot.memoryPressure.flatMap { $0.isFresh(at: now) ? $0 : nil }
+            let level = fresh?.level ?? .unknown
+            let color: IconColorRole
+            switch level {
+            case .normal:
+                color = .custom(configuration.color.memoryPressureNormalColor)
+            case .warning:
+                color = .custom(configuration.color.memoryPressureWarningColor)
+            case .critical:
+                color = .custom(configuration.color.memoryPressureCriticalColor)
+            case .unknown:
+                return RingSegmentState(progress: 0, color: .inactive, position: position)
+            }
+            guard let percent = fresh?.percent, (0...100).contains(percent) else {
+                return RingSegmentState(progress: 0, color: .inactive, position: position)
+            }
+            return RingSegmentState(
+                progress: Double(percent) / 100,
+                color: configuration.color.monochrome ? .primary : color,
+                position: position
+            )
+        }
         let options = configuration.options(for: metric)
         let sample = sample(for: metric, in: snapshot, auxiliary: auxiliarySamples)
         let capMbps = speedCapsMbps[metric]
@@ -156,7 +182,8 @@ enum HardwareRingMapper {
     ) -> FooterState? {
         guard let metric = selection.hardwareMetric else {
             return MemoryPressureFooterMapper.state(reading: snapshot.memoryPressure, now: now,
-                                                    style: style, strokeScale: strokeScale)
+                                                    style: style, strokeScale: strokeScale,
+                                                    colors: configuration.color)
         }
         let options = configuration.options(for: metric)
         let sample = sample(for: metric, in: snapshot, auxiliary: auxiliarySamples)
@@ -278,6 +305,9 @@ enum HardwareRingMapper {
         case .hidden:
             return nil
         case .automatic:
+            if configuration.layout == .single, configuration.primaryMetric == .memoryPressure {
+                return memoryPressureAccessory(configuration: configuration, snapshot: snapshot, now: now)
+            }
             switch configuration.layout {
             case .single:
                 return .symbol(symbolState(name: topMarkerSymbol(for: configuration.primaryMetric),
@@ -287,12 +317,18 @@ enum HardwareRingMapper {
                                            scale: Self.topSymbolScale * configuration.topMarkerScale))
             }
         case let .symbol(metric):
+            if metric == .memoryPressure {
+                return memoryPressureAccessory(configuration: configuration, snapshot: snapshot, now: now)
+            }
             let base = configuration.layout == .single ? Self.singleTopSymbolScale : Self.topSymbolScale
             return .symbol(symbolState(name: topMarkerSymbol(for: metric),
                                        color: topMarkerColor(for: metric, configuration: configuration,
                                                              metricColors: metricColors),
                                        scale: base * configuration.topMarkerScale))
         case let .value(metric):
+            if metric == .memoryPressure {
+                return memoryPressureAccessory(configuration: configuration, snapshot: snapshot, now: now)
+            }
             // Geometry is decided by the configuration, not by data availability:
             // a temporarily missing value must keep the top gap (and thus the ring
             // shape) stable and show a placeholder instead of collapsing the gap.
@@ -318,6 +354,10 @@ enum HardwareRingMapper {
                 configuration: configuration,
                 batteryOptions: batteryOptions
             )
+        case .memoryPressure:
+            return memoryPressureAccessory(configuration: configuration,
+                                           snapshot: snapshot,
+                                           now: now)
         }
     }
 
@@ -353,6 +393,45 @@ enum HardwareRingMapper {
         return .custom(base)
     }
 
+    /// The top gap shows the memory-pressure percentage (100 minus the
+    /// `kern.memorystatus_level` available-memory level) tinted by the shared
+    /// three-level colours. `unknown`/stale or a missing percentage uses an
+    /// inactive dash so the slot never collapses and never shows `0%`.
+    private static func memoryPressureAccessory(
+        configuration: HardwareRingConfiguration,
+        snapshot: HardwareMetricsSnapshot,
+        now: Date
+    ) -> RingAccessoryState {
+        let reading = snapshot.memoryPressure.flatMap { $0.isFresh(at: now) ? $0 : nil }
+        let level = reading?.level ?? .unknown
+        let scale = topValueTextScale(for: .percent) * configuration.topMarkerScale
+        let color: IconColorRole
+        switch level {
+        case .normal:
+            color = topPressureColor(configuration.color.memoryPressureNormalColor,
+                                     configuration: configuration)
+        case .warning:
+            color = topPressureColor(configuration.color.memoryPressureWarningColor,
+                                     configuration: configuration)
+        case .critical:
+            color = topPressureColor(configuration.color.memoryPressureCriticalColor,
+                                     configuration: configuration)
+        case .unknown:
+            return .symbol(symbolState(name: "minus", color: .inactive, scale: scale))
+        }
+        guard let percent = reading?.percent else {
+            return .symbol(symbolState(name: "minus", color: .inactive, scale: scale))
+        }
+        return .text(IconTextState(text: "\(percent)", color: color, scale: scale))
+    }
+
+    private static func topPressureColor(
+        _ rgba: IconRGBA,
+        configuration: HardwareRingConfiguration
+    ) -> IconColorRole {
+        configuration.color.monochrome ? .primary : .custom(rgba)
+    }
+
     /// Simpler, higher-contrast glyphs for the tiny ring top marker. The list and
     /// card keep the richer `metric.systemImage`; at menu-bar size the detailed
     /// chip/memory outlines turn to mud, so the top gap uses filled variants.
@@ -361,6 +440,7 @@ enum HardwareRingMapper {
         case .cpuUsage: SymbolFallback.name("cpu.fill", "cpu")
         case .gpuUsage: "display"
         case .memoryUsage: SymbolFallback.name("memorychip.fill", "memorychip")
+        case .memoryPressure: SymbolFallback.name("circle.fill", "circle")
         case .cpuTemperature: "thermometer.medium"
         case .gpuTemperature: "thermometer.medium"
         case .batteryTemperature: SymbolFallback.name("battery.100percent", "battery.100")

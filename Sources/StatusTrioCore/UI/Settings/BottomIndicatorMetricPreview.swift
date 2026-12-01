@@ -35,10 +35,12 @@ enum BottomIndicatorMetricPreview {
         metric selection: BottomIndicatorMetric,
         style: VolumeDisplayStyle,
         strokeScale: Double,
-        baseColor: IconRGBA? = nil
+        baseColor: IconRGBA? = nil,
+        pressureColors: HardwareRingColorConfiguration = .init()
     ) -> FooterState {
         guard let metric = selection.hardwareMetric else {
-            return MemoryPressureFooterMapper.state(level: .normal, style: style, strokeScale: strokeScale)
+            return MemoryPressureFooterMapper.state(level: .normal, percent: 25, style: style,
+                                                    strokeScale: strokeScale, colors: pressureColors)
         }
         let color = IconColorRole.custom(
             baseColor ?? HardwareRingColorConfiguration.recommendedBaseColor(for: metric))
@@ -60,6 +62,7 @@ enum BottomIndicatorMetricPreview {
         style: VolumeDisplayStyle,
         strokeScale: Double,
         baseColor: IconRGBA? = nil,
+        pressureColors: HardwareRingColorConfiguration = .init(),
         textScale: Double = StatusStrip.defaultMetricTextScale
     ) -> IconSceneState {
         let configuration = IconPresentationConfiguration(
@@ -80,7 +83,7 @@ enum BottomIndicatorMetricPreview {
             outerRing: base.outerRing,
             center: base.center,
             footer: footerBar(metric: metric, style: style, strokeScale: strokeScale,
-                              baseColor: baseColor),
+                              baseColor: baseColor, pressureColors: pressureColors),
             statusColors: base.statusColors,
             bluetoothIconColor: base.bluetoothIconColor,
             bottomIndicatorSource: .metric,

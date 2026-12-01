@@ -83,6 +83,7 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
     var bottomIndicatorMetric: BottomIndicatorMetric = .cpuUsage
     var footerMetricTextScale = StatusStrip.defaultMetricTextScale
     var bottomIndicatorMetricColor: IconRGBA? = nil
+    var bottomIndicatorPressureColors = HardwareRingColorConfiguration()
     var bottomIndicatorStyle: VolumeDisplayStyle? = nil
     var layout: StatusStripLayout = .unified
     var wifiBand: WiFiFrequencyBand? = nil
@@ -120,7 +121,8 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
                     metric: bottomIndicatorMetric,
                     style: style,
                     strokeScale: volumeOptions.ringStrokeScale,
-                    baseColor: bottomIndicatorMetricColor),
+                    baseColor: bottomIndicatorMetricColor,
+                    pressureColors: bottomIndicatorPressureColors),
                 statusColors: base.statusColors,
                 bluetoothIconColor: base.bluetoothIconColor,
                 bottomIndicatorSource: .metric
@@ -156,6 +158,7 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
         bottomIndicatorMetric: BottomIndicatorMetric = .cpuUsage,
         footerMetricTextScale: Double = StatusStrip.defaultMetricTextScale,
         bottomIndicatorMetricColor: IconRGBA? = nil,
+        bottomIndicatorPressureColors: HardwareRingColorConfiguration = .init(),
         bottomIndicatorStyle: VolumeDisplayStyle? = nil,
         layout: StatusStripLayout = .unified,
         wifiBand: WiFiFrequencyBand? = nil,
@@ -179,6 +182,7 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
         self.bottomIndicatorMetric = bottomIndicatorMetric
         self.footerMetricTextScale = footerMetricTextScale
         self.bottomIndicatorMetricColor = bottomIndicatorMetricColor
+        self.bottomIndicatorPressureColors = bottomIndicatorPressureColors
         self.bottomIndicatorStyle = bottomIndicatorStyle
         self.layout = layout
         self.wifiBand = wifiBand

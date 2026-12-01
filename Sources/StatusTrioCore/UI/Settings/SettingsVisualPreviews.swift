@@ -81,6 +81,7 @@ struct VolumeIndicatorPreview: View {
             return BottomIndicatorMetricPreview.scene(
                 metric: sourceMetric, style: style, strokeScale: store.ringStrokeStyle.scale,
                 baseColor: sourceMetric.hardwareMetric.map { store.hardwareColor(for: $0) },
+                pressureColors: store.hardwareRingConfiguration.color,
                 textScale: store.footerMetricTextScale)
         }
         let snapshot = IconPreviewScene.snapshot(from: menuBarPreviewStatus(from: statusStore))
