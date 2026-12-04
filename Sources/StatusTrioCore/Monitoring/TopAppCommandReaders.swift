@@ -56,30 +56,40 @@ struct SystemProcessMetadataReader: ProcessMetadataReading {
 
     func metadata(for pid: Int32, fallbackName: String) -> ProcessMetadata? {
         guard pid > 0 else { return nil }
+        // One PROC_PIDTBSDINFO read supplies both the start time and the parent
+        // PID; the background energy scan resolves hundreds of processes.
+        let info = Self.bsdInfo(for: pid)
         let name = Self.name(for: pid) ?? fallbackName
         return ProcessMetadata(
-            identity: ProcessIdentity(pid: pid, startedAt: Self.startTime(for: pid)),
+            identity: ProcessIdentity(pid: pid, startedAt: info.flatMap(Self.startTime(from:))),
             name: name.isEmpty ? fallbackName : name,
             executablePath: Self.executablePath(for: pid),
             responsiblePID: Self.responsiblePID(for: pid),
-            parentPID: Self.parentPID(for: pid)
+            parentPID: info.flatMap(Self.parentPID(from:))
         )
     }
 
-    static func parentPID(for pid: Int32) -> Int32? {
+    private static func bsdInfo(for pid: Int32) -> proc_bsdinfo? {
         var info = proc_bsdinfo()
         let size = MemoryLayout<proc_bsdinfo>.size
         let read = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(size))
-        guard read == Int32(size) else { return nil }
+        return read == Int32(size) ? info : nil
+    }
+
+    static func parentPID(for pid: Int32) -> Int32? {
+        bsdInfo(for: pid).flatMap(parentPID(from:))
+    }
+
+    static func startTime(for pid: Int32) -> UInt64? {
+        bsdInfo(for: pid).flatMap(startTime(from:))
+    }
+
+    private static func parentPID(from info: proc_bsdinfo) -> Int32? {
         let value = Int32(bitPattern: info.pbi_ppid)
         return value > 0 ? value : nil
     }
 
-    static func startTime(for pid: Int32) -> UInt64? {
-        var info = proc_bsdinfo()
-        let size = MemoryLayout<proc_bsdinfo>.size
-        let read = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(size))
-        guard read == Int32(size) else { return nil }
+    private static func startTime(from info: proc_bsdinfo) -> UInt64? {
         let seconds = UInt64(info.pbi_start_tvsec)
         let microseconds = UInt64(info.pbi_start_tvusec)
         let value = seconds &* 1_000_000_000 &+ microseconds &* 1_000
@@ -254,13 +264,21 @@ enum TopAppTopParser {
 }
 
 struct TopAppCPUReader: Sendable {
+    /// Identity resolution costs several syscalls per PID. Only the busiest
+    /// rows can reach the eight-row card; helpers ranked below this bound are
+    /// too small to change the displayed ranking.
+    static let defaultRowLimit = 128
+
     let executor: any TopAppCommandExecuting
     let metadataReader: any ProcessMetadataReading
+    let rowLimit: Int
 
     init(executor: any TopAppCommandExecuting = SystemTopAppCommandExecutor(),
-         metadataReader: any ProcessMetadataReading = SystemProcessMetadataReader()) {
+         metadataReader: any ProcessMetadataReading = SystemProcessMetadataReader(),
+         rowLimit: Int = TopAppCPUReader.defaultRowLimit) {
         self.executor = executor
         self.metadataReader = metadataReader
+        self.rowLimit = max(1, rowLimit)
     }
 
     func read() async -> Result<[ProcessUsageSample], TopAppReadError> {
@@ -276,7 +294,13 @@ struct TopAppCPUReader: Sendable {
             case .failure(let error):
                 return .failure(error)
             case .success(let rows):
-                let samples = rows.compactMap { row -> ProcessUsageSample? in
+                // `ps -r` already sorts by CPU, but sorting here keeps the
+                // bound independent of the command flag and stable if the
+                // parser is fed a different order in tests.
+                let bounded = rows
+                    .sorted { $0.cpuPercent > $1.cpuPercent }
+                    .prefix(rowLimit)
+                let samples = bounded.compactMap { row -> ProcessUsageSample? in
                     guard let metadata = metadataReader.metadata(for: row.pid, fallbackName: row.name) else {
                         return nil
                     }
@@ -289,13 +313,20 @@ struct TopAppCPUReader: Sendable {
 }
 
 struct TopAppMemoryReader: Sendable {
+    /// Same bound as the CPU reader: a top-128 RSS snapshot always contains
+    /// the resident helpers of the eight displayed applications.
+    static let defaultRowLimit = 128
+
     let executor: any TopAppCommandExecuting
     let metadataReader: any ProcessMetadataReading
+    let rowLimit: Int
 
     init(executor: any TopAppCommandExecuting = SystemTopAppCommandExecutor(),
-         metadataReader: any ProcessMetadataReading = SystemProcessMetadataReader()) {
+         metadataReader: any ProcessMetadataReading = SystemProcessMetadataReader(),
+         rowLimit: Int = TopAppMemoryReader.defaultRowLimit) {
         self.executor = executor
         self.metadataReader = metadataReader
+        self.rowLimit = max(1, rowLimit)
     }
 
     func read() async -> Result<[ProcessUsageSample], TopAppReadError> {
@@ -314,9 +345,12 @@ struct TopAppMemoryReader: Sendable {
             case .failure(let error):
                 return .failure(error)
             case .success(let rows):
-                let samples = rows.compactMap { row -> ProcessUsageSample? in
-                    guard row.memoryBytes > 0,
-                          let metadata = metadataReader.metadata(for: row.pid, fallbackName: row.name) else {
+                let bounded = rows
+                    .filter { $0.memoryBytes > 0 }
+                    .sorted { $0.memoryBytes > $1.memoryBytes }
+                    .prefix(rowLimit)
+                let samples = bounded.compactMap { row -> ProcessUsageSample? in
+                    guard let metadata = metadataReader.metadata(for: row.pid, fallbackName: row.name) else {
                         return nil
                     }
                     return ProcessUsageSample(metadata: metadata, value: Double(row.memoryBytes))

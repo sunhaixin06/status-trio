@@ -3,7 +3,7 @@ import SwiftUI
 
 struct MiddleIconSettingsGroup: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    let statusStore: SystemStatusStore
     /// Omitted on the dedicated "Middle Icon" page, where the page title already
     /// names the section; kept when the group sits among the other icon groups.
     var showsGroupTitle: Bool = true
@@ -189,7 +189,7 @@ struct MiddleIconSettingsGroup: View {
 /// A demand owner exists only while the Bluetooth source's controls are visible.
 private struct MiddleBluetoothIconOptions: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    let statusStore: SystemStatusStore
     @ObservedObject var bluetoothDevices: BluetoothDeviceController
     @EnvironmentObject private var localization: Localization
     @State private var settingsDemandToken: BluetoothSettingsDemandToken?
@@ -229,9 +229,7 @@ private struct MiddleBluetoothIconOptions: View {
     }
 
     private var bluetoothAudioIconChoiceRow: some View {
-        let choice = store.bluetoothAudioIconChoice
-        let choiceTitle = choice.displayName(using: localization)
-        return SettingsRow(
+        SettingsRow(
             "headphones",
             tint: .blue,
             title: localization.string(.settingsBluetoothIconChoice),
@@ -270,10 +268,7 @@ private struct MiddleBluetoothIconOptions: View {
     ///
     /// The row draws the choice's own glyph, so it reads like the menu bar will.
     private var networkIconSourceRow: some View {
-        let option = selectedOption
-        let optionTitle = option.title
-            ?? localization.string(.settingsBluetoothNetworkIconSourceAudio)
-        return SettingsRow(
+        SettingsRow(
             title: localization.string(.settingsBluetoothNetworkIconSourceGroup),
             subtitle: localization.string(.settingsBluetoothNetworkIconSourceAudioDescription),
             leading: { SettingsIcon(symbol: selectedOption.symbolName, tint: .blue) }

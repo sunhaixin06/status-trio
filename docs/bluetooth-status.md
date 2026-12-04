@@ -267,15 +267,14 @@ outright is never quietly replaced by a partial answer.
 
 ## Levels refresh on the system's own notifications
 
-Every monitored connection event immediately clears battery levels and advances
-the connection generation, before checking the debounce latch. A device read
-captures this generation when it starts; battery reads, including repeated warm
-claims, resume only after a device snapshot from the current generation arrives.
-An older profiler completion can settle the existing read latch but cannot
-restore battery reads. Bursts still share the existing debounced device refresh;
-no additional polling or concurrent profiler process is introduced. Because a
-connection notification carries no address, other devices can briefly lose their
-battery display while the fresh snapshot is pending.
+The controller merges the report with the accessory source before publishing the
+new level map. The accessory merge has a 250 ms deadline. A superseded result is
+discarded, and an accessory read that misses the deadline cannot hold up the report.
+
+Each monitored connection event advances the connection generation. The last
+known rows and levels remain visible while a fresh read is pending. The new
+snapshot prunes disconnected devices, and older profiler completions cannot
+publish against the new generation. Bursts share the debounced device refresh.
 
 The safety-net poll stays, and is still deliberately slow, but a level that changes
 is now re-read within a few seconds. While a surface is showing levels the
@@ -302,6 +301,53 @@ be simulated. The keys live in the `com.apple.system` namespace, which an ordina
 process may register for but may not post — `notifyutil -p` reports success and
 delivers nothing, while `powerd` posts them for real. `notifyutil -1` (register and
 wait for one) does observe them, so only a real accessory event exercises this path.
+
+## A reopened panel paints the last read
+
+Reading levels means running `system_profiler`, which takes a second or two. The
+device rows and their levels both stay in memory across a close, so a reopened
+panel draws the section it drew a moment ago and starts the fresh read behind it.
+Nothing is cleared when the claim is released or the monitoring stops: the same
+reading is what the reopened panel would draw anyway, and clearing it was the
+blank on every reopen. The claim still decides whether a read runs; it no longer
+decides whether the last reading may be shown.
+
+What a surface may draw is bounded by half an hour
+(`BluetoothDeviceController.defaultBatteryLevelCacheLifetime`): past it
+`displayableBatteryLevels` returns nothing and the row waits for the fresh read
+rather than present a level from another state of use as current. The bound is
+applied at draw time, not by clearing the stored reading.
+
+Only a level read that failed withdraws what is drawn: the report could not be
+read, which is a different statement from "this device has no level". A radio
+state report does not — reopening the panel resolves through `.initializing` on
+every activation. The draw refuses while the radio is known unreachable, so
+keeping the level is safe. Levels are filtered by the connected rows before they
+are drawn, so a device that left while the panel closed never shows its old
+level. Turning the level setting off is a display policy: the row is passed an
+empty map and stops claiming the read, while the reading stays in memory for the
+next time it is switched on.
+
+There is no background refresh: while no surface claims levels, nothing reads
+them.
+
+### A reopen right after a read is throttled
+
+With the background accessory refresh switched on, the level can be seconds old
+when the panel opens. A demand-driven read inside a 30-second window
+(`BluetoothDeviceController.defaultBatteryReadThrottle`) is skipped then: the
+panel paints what is already published instead of asking `system_profiler` for
+the same reading again. The window is deliberately shorter than the 120-second
+safety net, so the poll still re-reads while the panel stays open, and the oldest
+a skipped read can leave the level is one throttle window plus one poll.
+
+The throttle only ever suppresses the read a surface asks for. A connect or
+disconnect notification, an accessory battery notification, and the user's
+refresh all set a force flag, so their reads happen inside the window. So does a
+read whose last result no longer describes the screen: a device that joined or
+left since the last read, or a summary surface that just appeared and therefore
+needs the second source for charging state. The throttle applies only while
+levels are on screen; an empty row is never left waiting on the window.
 
 ## Device levels in the list
 
@@ -493,8 +539,11 @@ connected input device while it is open.
 A connected AirPods row whose listening mode the system exposes carries a small
 capsule switch under the battery line: one capsule per selectable mode the device
 reports it supports — noise cancellation, transparency, adaptive. `off` has no
-support bit and is never drawn as its own capsule: the user turns the active mode
-off by tapping the highlighted capsule again.
+support bit; it gets a capsule only while the headset itself reports Off as the
+current mode, because switching to Off is gated by the headset's own "Allow Off"
+setting rather than by `lsms`. Tapping the already-highlighted capsule is a
+no-op on this HAL path; the mode is turned off from the system's own control
+surface or when the headset exposes Off.
 The modes and the current selection come from undocumented CoreAudio HAL
 properties read off the device's own audio endpoint: `lsms` lists the modes the
 device supports, `lstm` reports (and sets) the active one. Both are Global scope on

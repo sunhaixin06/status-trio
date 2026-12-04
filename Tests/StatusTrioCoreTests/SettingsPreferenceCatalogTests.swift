@@ -22,18 +22,32 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
         }
     }
 
+    func testQuickActionColumnsRoundTrips() {
+        withStore { source, _ in
+            source.quickActionColumns = .five
+            let snapshot = SettingsPreferenceCatalog.snapshot(source)
+            XCTAssertEqual(snapshot["quickActionColumns"], .string("five"))
+            withStore { target, _ in
+                SettingsPreferenceCatalog.apply(snapshot, to: target)
+                XCTAssertEqual(target.quickActionColumns, .five)
+            }
+        }
+    }
+
     func testSnapshotUsesAnExplicitPortableAllowlist() {
         withStore { store, defaults in
             defaults.set("private-value", forKey: "unrecognizedFutureSetting")
             let snapshot = SettingsPreferenceCatalog.snapshot(store)
             let expected: Set<String> = [
                 "appIconPlacement", "dockIconBackgroundPreference", "panelBackgroundStyle",
+                "statusTrioAppearance", "quickActionColumns",
                 "panelLevelSliderColor", "panelLevelSliderMatchesBrightnessThickness",
                 "menuBarRightClickAction", "iconSize", "statusStripLayout", "footerMetricTextScale", "batteryOnBatteryMarker",
                 "batteryChargingMarker", "batteryConnectedMarker", "batteryNoBatteryMarker",
                 "showsBatteryPowerFlow", "showsBatteryPowerInfoBar", "showsHighEnergyApps",
                 "showsPanelDetailsAlongside", "showsPanelOnHover",
                 "highEnergyAppsRefreshIntervalSeconds", "showsChargeToFullNowButton",
+                "showsBatteryPowerModeButtons",
                 "showsMenuBarChargingEffect", "showsDockChargingEffect", "showsChargingBoltHeartbeat",
                 "iconSlotBindings", "bottomIndicatorMetric", "wifiBottomIndicatorStyle",
                 "batteryBottomIndicatorStyle", "metricBottomIndicatorStyle",
@@ -49,13 +63,13 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "autoEnablesLowPowerMode", "showsAppleDevicesAndBattery",
                 "refreshesAppleBatteriesInBackground", "appleBatteryRefreshIntervalMinutes",
                 "showsBluetoothListeningMode", "bluetoothAudioIconChoiceRawValue", "wifiSymbolScale",
-                "volumeDisplayStyle", "ringStrokeStyle", "hardwareBackgroundHistoryEnabled", "hardwareCPUUsageRefreshSeconds", "hardwareGPUUsageRefreshSeconds", "hardwareMemoryRefreshSeconds", "hardwareNetworkRefreshSeconds", "hardwareTemperatureRefreshSeconds", "hardwareDiskRefreshSeconds", "hardwareTopAppsRefreshSeconds", "hardwareHistoryWindowMinutes", "hardwareDownloadCapMbps", "hardwareUploadCapMbps", "hardwareNetworkChartFixedScale", "showsHardwareRings", "showsHardwareSummaryRow", "showsHardwareTopApps", "enabledHardwareRingSlots", "enabledHardwareSummaryMetrics", "memoryRingDisplayMode", "ssdRingDisplayMode", "hardwareRingSplitGapProgress", "hardwareTemperatureMonitoringEnabled", "cpuRingCenterContent", "gpuRingCenterContent", "refreshIntervalOnBatterySeconds",
+                "volumeDisplayStyle", "ringStrokeStyle", "hardwareBackgroundHistoryEnabled", "hardwareCPUUsageRefreshSeconds", "hardwareGPUUsageRefreshSeconds", "hardwareMemoryRefreshSeconds", "hardwareNetworkRefreshSeconds", "hardwareTemperatureRefreshSeconds", "hardwareDiskRefreshSeconds", "hardwareCPUFrequencyRefreshSeconds", "hardwareDiskCapacityRefreshSeconds", "hardwareTopAppsRefreshSeconds", "hardwareUIRefreshIntervalSeconds", "hardwareCPUUsageForegroundRefreshSeconds", "hardwareCPUUsageBackgroundRefreshSeconds", "hardwareCPUFrequencyForegroundRefreshSeconds", "hardwareCPUFrequencyBackgroundRefreshSeconds", "hardwareGPUUsageForegroundRefreshSeconds", "hardwareGPUUsageBackgroundRefreshSeconds", "hardwareMemoryForegroundRefreshSeconds", "hardwareMemoryBackgroundRefreshSeconds", "hardwareNetworkForegroundRefreshSeconds", "hardwareNetworkBackgroundRefreshSeconds", "hardwareDiskForegroundRefreshSeconds", "hardwareDiskBackgroundRefreshSeconds", "hardwareDiskCapacityForegroundRefreshSeconds", "hardwareDiskCapacityBackgroundRefreshSeconds", "hardwareTemperatureForegroundRefreshSeconds", "hardwareTemperatureBackgroundRefreshSeconds", "hardwareFanForegroundRefreshSeconds", "hardwareFanBackgroundRefreshSeconds", "hardwareHistoryWindowMinutes", "hardwareDownloadCapMbps", "hardwareUploadCapMbps", "hardwareSpeedUnitStyle", "hardwareNetworkChartFixedScale", "showsHardwareRings", "showsHardwareSummaryRow", "showsHardwareTopApps", "enabledHardwareRingSlots", "enabledHardwareSummaryMetrics", "memoryRingDisplayMode", "ssdRingDisplayMode", "hardwareRingSplitGapProgress", "hardwareTemperatureMonitoringEnabled", "cpuRingCenterContent", "gpuRingCenterContent", "refreshIntervalOnBatterySeconds",
                 "refreshIntervalOnPowerSeconds", "maxVisibleOutputDevices", "alwaysShowsAllOutputDevices",
                 "maxVisibleInputDevices", "alwaysShowsAllInputDevices", "showsBluetoothDeviceList",
                 "maxVisibleBluetoothDevices", "hidesGhostBluetoothDevices", "popupSectionOrder",
                 "enabledPopupSections", "useBetterDisplayCombinedBrightness",
                 "popupPanelScrollAdjustsVolume", "returnsToSummaryOnOpen",
-                "popupVolumeNaturalScrolling", "popupVolumeScrollFeedbackOverride", "popupScrollWheelStepPercent"
+                "popupVolumeNaturalScrolling", "popupVolumeScrollFeedbackOverride", "popupScrollWheelStepPercent", "menuBarInstances"
             ]
             XCTAssertEqual(Set(snapshot.keys), expected)
         }
@@ -132,6 +146,31 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
         }
     }
 
+    func testAppearanceRoundTripsThroughTheTransferCatalog() {
+        withStore { source, _ in
+            source.statusTrioAppearance = .dark
+            let snapshot = SettingsPreferenceCatalog.snapshot(source)
+            XCTAssertEqual(snapshot["statusTrioAppearance"], .string("dark"))
+            withStore { target, targetDefaults in
+                SettingsPreferenceCatalog.apply(snapshot, to: target)
+                XCTAssertEqual(target.statusTrioAppearance, .dark)
+                XCTAssertEqual(
+                    SettingsStore(defaults: targetDefaults, systemChargeLimit: { nil })
+                        .statusTrioAppearance,
+                    .dark
+                )
+            }
+        }
+
+        // An unknown imported value keeps the shipped fallback instead of
+        // coercing to something else.
+        let prepared = SettingsPreferenceCatalog.prepare([
+            "statusTrioAppearance": .string("purple")
+        ])
+        XCTAssertEqual(prepared.values["statusTrioAppearance"], .string("system"))
+        XCTAssertFalse(prepared.warnings.isEmpty)
+    }
+
     func testWheelStepValidatesRangeAndPersistsDefaultAndCustomValues() {
         withStore { store, defaults in
             XCTAssertEqual(store.popupScrollWheelStepPercent, 10)
@@ -170,25 +209,31 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
         }
     }
 
-    func testHardwarePerGroupRefreshValidatesOptionsAndRoundTrips() {
+    func testHardwarePerGroupRefreshClampsAndRoundTrips() {
         withStore { store, defaults in
             XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 2)
             for value in [3, 4, 5, 6, 7, 8] {
                 store.hardwareCPUUsageRefreshSeconds = value
                 XCTAssertEqual(SettingsStore(defaults: defaults).hardwareCPUUsageRefreshSeconds, value)
             }
-            for invalid in [0, 1, 9, 11, -1] {
-                store.hardwareCPUUsageRefreshSeconds = invalid
-                XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 2, "only shipped options are accepted")
+            for belowFloor in [0, -1] {
+                store.hardwareCPUUsageRefreshSeconds = belowFloor
+                XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 1, "values clamp to the slider range")
             }
+            store.hardwareCPUUsageRefreshSeconds = 1
+            XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 1, "CPU usage may be manually set to 1 s")
+            store.hardwareCPUUsageRefreshSeconds = 9
+            XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 9, "mid-range values are valid now")
+            store.hardwareCPUUsageRefreshSeconds = 31
+            XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 20)
             store.hardwareCPUUsageRefreshSeconds = 5
             XCTAssertEqual(SettingsPreferenceCatalog.snapshot(store)["hardwareCPUUsageRefreshSeconds"], .number(5))
 
             XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 4)
-            store.hardwareTopAppsRefreshSeconds = 30
-            XCTAssertEqual(SettingsStore(defaults: defaults).hardwareTopAppsRefreshSeconds, 30)
+            store.hardwareTopAppsRefreshSeconds = 20
+            XCTAssertEqual(SettingsStore(defaults: defaults).hardwareTopAppsRefreshSeconds, 20)
             store.hardwareTopAppsRefreshSeconds = 0
-            XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 4)
+            XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 1)
             store.hardwareTopAppsRefreshSeconds = 9
             XCTAssertEqual(SettingsPreferenceCatalog.snapshot(store)["hardwareTopAppsRefreshSeconds"], .number(9))
         }

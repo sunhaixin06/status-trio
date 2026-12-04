@@ -56,7 +56,7 @@ struct HardwareRingStrip: View {
     /// work.
     @State private var externalVolumes: [DiskVolumeReading] = []
     /// Pointer-enter glow so a clickable glass card reads as interactive
-    /// (matches the keep-awake capsule in QuickActionsCardView).
+    /// (matches the quick-action tiles in QuickActionsCardView).
     @State private var hoveredSlot: HardwareRingSlot?
     /// Card strategy and appearance, so the solid branch can substitute the
     /// neutral hardware hover / rim instead of the glass white overlay.
@@ -164,9 +164,24 @@ struct HardwareRingStrip: View {
                 else if hoveredSlot == slot { hoveredSlot = nil }
             }
             .accessibilityLabel(slot.label)
+            .accessibilityValue(Self.ringAccessibilityValue(spec(for: slot)))
         } else {
             ringCard(slot)
         }
+    }
+
+    /// The ring draws its percentage and centre reading in a canvas, so neither
+    /// reaches the accessibility tree on its own. Expose both as the button's
+    /// value; without this VoiceOver only announces "CPU", "GPU", "RAM" or
+    /// "SSD" and the user cannot hear the actual reading.
+    private static func ringAccessibilityValue(_ spec: RingSlotSpec) -> String {
+        ringAccessibilityValue(top: spec.top, center: spec.center)
+    }
+
+    static func ringAccessibilityValue(top: String, center: String) -> String {
+        [top, center]
+            .filter { !$0.isEmpty }
+            .joined(separator: ", ")
     }
 
     private static func detailKind(for slot: HardwareRingSlot) -> HardwareDetailKind {

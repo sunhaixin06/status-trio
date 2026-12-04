@@ -422,8 +422,10 @@ final class BluetoothDemandLifecycleTests: XCTestCase {
         let preferencesBefore = serializedPreferences(fixture.suite.defaults)
 
         fixture.settings.setBluetoothNetworkIconDevice(address: nil, symbolName: nil)
-        await waitUntil { fixture.store.bluetoothDevices.devices.isEmpty }
+        await waitUntil { fixture.stateMonitor.stopCount == 1 }
 
+        // The rows are kept for the next open; only the monitoring stops.
+        XCTAssertEqual(fixture.store.bluetoothDevices.devices.count, 1)
         XCTAssertEqual(fixture.stateMonitor.stopCount, 1)
         XCTAssertEqual(fixture.cache.storedEntryCount, 0)
         XCTAssertTrue(
@@ -440,9 +442,9 @@ final class BluetoothDemandLifecycleTests: XCTestCase {
             )
         ]))
         await settle()
-        XCTAssertTrue(
-            fixture.store.bluetoothDevices.devices.isEmpty,
-            "a completion from the released read must not repopulate cleared state"
+        XCTAssertFalse(
+            fixture.store.bluetoothDevices.devices.contains { $0.id == "STALE" },
+            "a completion from the released read must not repopulate state"
         )
         fixture.store.stop()
     }
@@ -466,14 +468,19 @@ final class BluetoothDemandLifecycleTests: XCTestCase {
         XCTAssertEqual(fixture.store.bluetoothDevices.cachedDevices, [device])
 
         fixture.store.setPopoverVisible(false)
-        await waitUntil { fixture.store.bluetoothDevices.devices.isEmpty }
+        await waitUntil { fixture.stateMonitor.stopCount == 1 }
 
         XCTAssertEqual(
             fixture.store.bluetoothDevices.cachedDevices,
             [device],
             "The last read stays in memory so a reopen can draw its rows immediately"
         )
-        XCTAssertFalse(fixture.store.bluetoothDevices.hasLoadedDevices)
+        XCTAssertEqual(
+            fixture.store.bluetoothDevices.devices,
+            [device],
+            "and the rows themselves stay on screen instead of being dropped and redrawn"
+        )
+        XCTAssertTrue(fixture.store.bluetoothDevices.hasLoadedDevices)
         fixture.store.stop()
     }
 
@@ -604,8 +611,9 @@ final class BluetoothDemandLifecycleTests: XCTestCase {
         XCTAssertEqual(fixture.store.bluetoothDevices.devices.count, 1)
 
         fixture.settings.outerRingContent = .systemBattery
-        await waitUntil { fixture.store.bluetoothDevices.devices.isEmpty }
-        XCTAssertEqual(fixture.store.bluetoothDevices.availability, .idle)
+        await waitUntil { fixture.store.bluetoothDevices.availability == .idle }
+        XCTAssertEqual(fixture.store.bluetoothDevices.devices.count, 1,
+                       "Release the demand but keep the last rows for the next open")
         fixture.store.stop()
     }
 

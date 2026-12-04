@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 struct GeneralSectionView: View {
@@ -10,6 +11,8 @@ struct GeneralSectionView: View {
     var chargeToFullNow: ChargeToFullNowController? = nil
     /// The Settings root supplies its stable session. Standalone panes own a local fallback.
     @StateObject private var transferSession: SettingsTransferSession
+    /// Development-only window-size reset, supplied by the Settings window.
+    var onResetWindowSize: () -> Void = {}
 
     init(
         store: SettingsStore,
@@ -17,13 +20,15 @@ struct GeneralSectionView: View {
         globalShortcutController: GlobalShortcutController? = nil,
         statusStore: SystemStatusStore? = nil,
         chargeToFullNow: ChargeToFullNowController? = nil,
-        transferSession: SettingsTransferSession? = nil
+        transferSession: SettingsTransferSession? = nil,
+        onResetWindowSize: @escaping () -> Void = {}
     ) {
         self.store = store
         self.localization = localization
         self.globalShortcutController = globalShortcutController
         self.statusStore = statusStore
         self.chargeToFullNow = chargeToFullNow
+        self.onResetWindowSize = onResetWindowSize
         _transferSession = StateObject(wrappedValue: transferSession ?? SettingsTransferSession(
             store: store, localization: localization
         ))
@@ -32,12 +37,19 @@ struct GeneralSectionView: View {
     @ObservedObject private var launchAtLogin: LaunchAtLoginManager = .shared
     @ObservedObject private var updaterManager: UpdaterManager = .shared
     @ObservedObject private var helper: PrivilegedHelperManager = .shared
+    /// Quick-action availability only. The page used to inherit these updates
+    /// from the Settings root's whole-store observation; now it subscribes to
+    /// exactly the two values the picker reads.
+    @State private var canMuteSlice: Bool?
+    @State private var wifiAvailableSlice: Bool?
 
     var body: some View {
         SettingsPage {
             systemGroup
+            if AppMetadata.isDevelopmentBuild {
+                windowResetGroup
+            }
             quickActionsGroup
-            statusCheckGroup
             SettingsTransferView(
                 session: transferSession,
                 localization: localization
@@ -50,6 +62,29 @@ struct GeneralSectionView: View {
         .onAppear {
             launchAtLogin.refresh()
         }
+        .onReceive(canMutePublisher) { canMuteSlice = $0 }
+        .onReceive(wifiAvailablePublisher) { wifiAvailableSlice = $0 }
+    }
+
+    private var canMute: Bool {
+        canMuteSlice ?? statusStore?.liveVolume.canMute ?? false
+    }
+
+    private var wifiAvailable: Bool {
+        wifiAvailableSlice ?? ((statusStore?.snapshot.wifi.state ?? .unavailable) != .unavailable)
+    }
+
+    private var canMutePublisher: AnyPublisher<Bool, Never> {
+        guard let statusStore else { return Empty().eraseToAnyPublisher() }
+        return statusStore.$liveVolume.map(\.canMute).removeDuplicates().eraseToAnyPublisher()
+    }
+
+    private var wifiAvailablePublisher: AnyPublisher<Bool, Never> {
+        guard let statusStore else { return Empty().eraseToAnyPublisher() }
+        return statusStore.$snapshot
+            .map { $0.wifi.state != .unavailable }
+            .removeDuplicates()
+            .eraseToAnyPublisher()
     }
 
     private var systemGroup: some View {
@@ -127,6 +162,22 @@ struct GeneralSectionView: View {
         }
     }
 
+    /// Development-only: snap the Settings window back to its default size so
+    /// the responsive layouts can be re-checked at a known width.
+    private var windowResetGroup: some View {
+        SettingsGroup(localization.string(.menuWindow)) {
+            SettingsRow(
+                "macwindow",
+                title: localization.string(.settingsResetWindowSize)
+            ) {
+                Button(localization.string(.settingsHardwareRingReset)) {
+                    onResetWindowSize()
+                }
+                .controlSize(.small)
+            }
+        }
+    }
+
     private var quickActionsGroup: some View {
         SettingsGroup(localization.string(.settingsQuickActionsTitle)) {
             if let globalShortcutController {
@@ -143,74 +194,12 @@ struct GeneralSectionView: View {
         }
     }
 
-    private var statusCheckGroup: some View {
-        SettingsGroup(localization.string(.settingsStatusCheckTitle)) {
-            // Status refresh interval (#255): one row per power source, using
-            // the original settings-row and slider component. The description
-            // stays once on the first row; neither row shows step ticks.
-            refreshIntervalRow(
-                title: localization.string(.settingsRefreshIntervalOnBattery),
-                subtitle: localization.string(.settingsRefreshIntervalDescription),
-                value: $store.refreshIntervalOnBatterySeconds
-            )
-
-            SettingsDivider()
-
-            refreshIntervalRow(
-                title: localization.string(.settingsRefreshIntervalOnPower),
-                value: $store.refreshIntervalOnPowerSeconds
-            )
-        }
-    }
-
-    private func refreshIntervalRow(
-        title: String,
-        subtitle: String? = nil,
-        value: Binding<Double>
-    ) -> some View {
-        SettingsRow(
-            "arrow.clockwise",
-            tint: .orange,
-            title: title,
-            subtitle: subtitle
-        ) {
-            HStack(spacing: 8) {
-                Slider(
-                    value: Binding(
-                        get: { value.wrappedValue },
-                        set: { value.wrappedValue = $0.rounded() }
-                    ),
-                    in: SettingsStore.refreshIntervalRange
-                )
-                .frame(width: 130)
-                .controlSize(.small)
-                .accessibilityLabel(title)
-                .accessibilityValue(
-                    localization.format(
-                        .settingsRefreshIntervalValue,
-                        Int(value.wrappedValue)
-                    )
-                )
-
-                Text(
-                    localization.format(
-                        .settingsRefreshIntervalValue,
-                        Int(value.wrappedValue)
-                    )
-                )
-                .font(.system(size: 12, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .frame(width: 50, alignment: .trailing)
-            }
-        }
-    }
-
     private var rightClickActionAvailability: MenuBarQuickActionAvailability {
         MenuBarQuickActionAvailability(
             lowPowerMode: store.controlsLowPowerMode && helper.isReady,
             chargeToFullNow: chargeToFullNow?.isSettingAvailable ?? false,
-            mute: statusStore?.liveVolume.canMute ?? false,
-            wifi: (statusStore?.snapshot.wifi.state ?? .unavailable) != .unavailable
+            mute: canMute,
+            wifi: wifiAvailable
         )
     }
 

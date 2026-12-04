@@ -33,6 +33,7 @@ final class AppEnvironment {
     private var inputSourceLifecycleCancellables = Set<AnyCancellable>()
     private var hardwareRingDemandWiring: IconHardwareDemandWiring?
     private var hardwareSamplingSettingsCancellables = Set<AnyCancellable>()
+    private var menuBarInstancesRuntime: MenuBarInstancesRuntime?
     private var bluetoothIconUpdates: AnyCancellable?
     private var localIconDemandWiring: IconLiveDemandWiring?
     private var localIconPluginCancellables = Set<AnyCancellable>()
@@ -175,10 +176,26 @@ final class AppEnvironment {
         store.bindExternalVolumeSettings(settings)
         store.bindExternalBrightnessSettings(settings)
         store.start()
+        let menuBarRuntime = MenuBarInstancesRuntime(
+            store: store,
+            settings: settings,
+            statusBarController: statusBarController,
+            localization: localization,
+            openSettings: { [weak self] in
+                self?.settingsWindowController.show()
+            },
+            openMenuBarInstanceSettings: { [weak self] id in
+                self?.settingsWindowController.show(section: .menuBarInstances, menuBarInstanceID: id)
+            }
+        )
+        menuBarRuntime.start()
+        menuBarInstancesRuntime = menuBarRuntime
         telemetryReporter.start()
     }
 
     func stop() {
+        menuBarInstancesRuntime?.stop()
+        menuBarInstancesRuntime = nil
         settings.flushPendingPersists()
         memoryPressureMonitor.stop()
         memoryPressureMonitor.onPressure = nil
@@ -319,6 +336,26 @@ final class AppEnvironment {
     /// it here covers the background and menu-bar demands even while the panel is
     /// closed; the panel view model only mirrors the setting for rendering.
     private func startHardwareSamplingSettings() {
+        store.hardwareMetrics.cadenceProvider = { [weak self] collector, context in
+            guard let settings = self?.settings else { return 0 }
+            return TimeInterval(settings.hardwareCadenceSeconds(for: collector, context: context))
+        }
+        store.hardwareMetrics.observable.setDisplayInterval(
+            TimeInterval(settings.hardwareUIRefreshIntervalSeconds))
+        settings.$hardwareUIRefreshIntervalSeconds
+            .removeDuplicates()
+            .sink { [weak self] seconds in
+                self?.store.hardwareMetrics.observable.setDisplayInterval(TimeInterval(seconds))
+            }
+            .store(in: &hardwareSamplingSettingsCancellables)
+        // Batch preset writes fire many published properties; coalesce them into
+        // one reschedule so applying a preset cannot trigger a burst of reads.
+        settings.samplingCadencePublisher
+            .debounce(for: .milliseconds(80), scheduler: RunLoop.main)
+            .sink { [weak self] in
+                self?.store.hardwareMetrics.cadenceDidChange()
+            }
+            .store(in: &hardwareSamplingSettingsCancellables)
         applyHardwareSamplingSettings(
             temperatureEnabled: settings.hardwareTemperatureMonitoringEnabled,
             cpuRingCenterContent: settings.cpuRingCenterContent)
@@ -667,7 +704,11 @@ final class AppEnvironment {
             highPowerModes: store.highPowerMode.$isHighPowerMode
                 .removeDuplicates()
                 .eraseToAnyPublisher(),
-            hardwareMetrics: store.hardwareMetrics.observable.snapshotPublisher,
+            // The display throttle already holds hardware redraws to the UI
+            // refresh interval for every icon surface (menu-bar icon and Dock);
+            // the status-bar controller adds the same floor for non-hardware
+            // data.
+            hardwareMetrics: store.hardwareMetrics.observable.displayPublisher,
             resolveInputs: { [store, settings, hardwareRingTracker] snapshot in
                 var inputs = IconPresentationResourceResolver.inputs(
                     snapshot: snapshot,
@@ -738,6 +779,7 @@ final class AppEnvironment {
             settings: settings,
             localization: localization,
             activationPolicy: activationPolicy,
+            statusStore: store,
             backgroundUITesting: backgroundUITesting
         )
         var settingsWindowController: SettingsWindowController?

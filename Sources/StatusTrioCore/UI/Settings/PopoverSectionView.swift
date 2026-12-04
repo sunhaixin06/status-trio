@@ -3,14 +3,17 @@ import SwiftUI
 
 struct PopoverSectionView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    let statusStore: SystemStatusStore
     @EnvironmentObject private var localization: Localization
 
     var body: some View {
         SettingsPage {
+            // The two controls users come here for: how the panel is drawn and
+            // what it shows. Everything else is secondary and follows below.
             backgroundStyleGroup
-            scrollDirectionGroup
             popupOrderGroup
+            levelSliderGroup
+            scrollDirectionGroup
             openBehaviorGroup
         }
     }
@@ -127,6 +130,20 @@ struct PopoverSectionView: View {
                 }
             )
             SettingsDivider()
+            // Issue #406: the appearance of the app's own windows. It lives
+            // beside the panel background because both decide how the panel is
+            // drawn; the subtitles say the menu bar and Dock icons are not
+            // affected, and the windows controller only touches window.appearance.
+            SettingsMenuRow(
+                symbol: "circle.lefthalf.filled",
+                tint: .purple,
+                title: localization.string(.settingsPageAppearance),
+                subtitle: localization.string(.settingsAppearanceDescription),
+                selection: $store.statusTrioAppearance,
+                options: StatusTrioAppearance.allCases,
+                label: { appearanceLabel($0) }
+            )
+            SettingsDivider()
             // A single switch drives both weight tiers: on restores the old,
             // heavier look (semibold titles/values plus medium-weight
             // captions); off keeps today's regular weight. That is why setting
@@ -143,9 +160,23 @@ struct PopoverSectionView: View {
                     set: { store.applyPanelBoldTextToggle($0) }
                 )
             )
-            SettingsDivider()
-            // Appearance also owns how the panel's level sliders look; the
-            // generic slider styling used to live on the General page (#359).
+        }
+    }
+
+    /// "Follow System" reuses the shipped language option string, so both
+    /// menus read the same in every language (#406).
+    private func appearanceLabel(_ appearance: StatusTrioAppearance) -> String {
+        switch appearance {
+        case .system: return localization.string(.settingsLanguageFollowSystem)
+        case .light: return localization.string(.settingsAppearanceLight)
+        case .dark: return localization.string(.settingsAppearanceDark)
+        }
+    }
+
+    /// How the panel's level sliders are drawn. This is secondary to the
+    /// background and the displayed items, so it sits below them.
+    private var levelSliderGroup: some View {
+        SettingsGroup(localization.string(.settingsPanelLevelSliderGroup)) {
             SettingsRow(
                 "slider.horizontal.3",
                 tint: .teal,
@@ -171,6 +202,7 @@ struct PopoverSectionView: View {
     private var popupOrderGroup: some View {
         SettingsGroup(
             localization.string(.settingsPopupOrder),
+            titleHint: localization.string(.settingsReorderHint),
             footnote: localization.string(.settingsPopupOrderDescription)
         ) {
             SettingsCustomRow {

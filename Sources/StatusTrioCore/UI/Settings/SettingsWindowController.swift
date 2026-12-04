@@ -19,6 +19,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let presentWindow: @MainActor (NSWindow, SettingsWindowPresentation) -> Void
     private var localizationCancellable: AnyCancellable?
     private var authorizationCancellable: AnyCancellable?
+    /// Issue #406: the shared Colors panel is app-owned, so it needs the same
+    /// appearance as the Settings window that opens it.
+    private var colorPanelAppearanceCancellable: AnyCancellable?
+    /// Issue #406: forces the user's appearance on the Settings window only.
+    private var appAppearance: AppWindowAppearance?
     private var ownsActivationPolicy = false
     private var previewVisibilityObserver: ((Bool) -> Void)?
     private var isPreviewWindowVisible = false
@@ -32,6 +37,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     /// The leaf within `pendingSection` when a caller wants a specific subpage
     /// rather than the category's default one.
     private var pendingSubtopic: SettingsSubtopic?
+    /// The menu-bar instance to select when opening the instances tab.
+    private var pendingMenuBarInstanceID: UUID?
 
     init(
         store: SettingsStore,
@@ -64,10 +71,26 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         self.lastBluetoothAuthorization = statusStore.bluetoothDevices.authorizationStatus
         super.init(window: nil)
 
+        appAppearance = AppWindowAppearance(settings: store) { [weak self] in
+            guard let self, let window = self.window else { return [] }
+            return [window]
+        }
+
         localizationCancellable = localization.$resolvedLanguage
             .removeDuplicates()
             .sink { [weak self] language in
                 self?.applyLocalization(language: language)
+            }
+
+        // SwiftUI `ColorPicker` opens the shared Colors panel, which is its own
+        // app-owned window. Match the app appearance when it appears (#406).
+        colorPanelAppearanceCancellable = NotificationCenter.default
+            .publisher(for: NSWindow.didBecomeKeyNotification)
+            .sink { [weak self] notification in
+                guard let self,
+                      let window = notification.object as? NSWindow,
+                      window is NSColorPanel else { return }
+                window.applyStatusTrioAppearance(self.store.statusTrioAppearance)
             }
 
         // A system Bluetooth permission prompt steals focus and can dismiss or
@@ -105,27 +128,45 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         show(section: nil)
     }
 
+    /// Development-only test affordance: restore the default content size and
+    /// centre the window, then let the window's frame autosave keep it.
+    private func resetWindowSize() {
+        guard let window else { return }
+        let contentSize = SettingsView.defaultContentSize(
+            for: window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
+        )
+        window.setContentSize(contentSize)
+        window.center()
+    }
+
+    func show(section: SettingsView.Section?, menuBarInstanceID: UUID?) {
+        show(section: section, subtopic: nil, menuBarInstanceID: menuBarInstanceID)
+    }
+
     /// Shows the window and, when requested, reveals one sidebar tab. The
     /// status panel uses this to open the app's own battery settings.
     func show(section: SettingsView.Section?) {
-        show(section: section, subtopic: nil)
+        show(section: section, subtopic: nil, menuBarInstanceID: nil)
     }
 
     /// Shows the window and opens one leaf subpage. Existing callers that only
     /// know the category keep using `show(section:)`, which maps to the
     /// category's default (or last visited) leaf.
     func show(subtopic: SettingsSubtopic) {
-        show(section: subtopic.section, subtopic: subtopic)
+        show(section: subtopic.section, subtopic: subtopic, menuBarInstanceID: nil)
     }
 
-    func show(section: SettingsView.Section?, subtopic: SettingsSubtopic?) {
+    func show(section: SettingsView.Section?, subtopic: SettingsSubtopic?, menuBarInstanceID: UUID? = nil) {
         if let section {
             pendingSection = section
             pendingSubtopic = subtopic?.section == section ? subtopic : nil
+            pendingMenuBarInstanceID = section == .menuBarInstances ? menuBarInstanceID : nil
         }
         dockActivationLogger.notice("Settings.show existing=\(self.window != nil)")
         let window = window ?? makeWindow()
         self.window = window
+        // A freshly created window has not seen the subscription yet.
+        appAppearance?.applyCurrent()
         statusStore.setSettingsVisible(true)
         applyLocalization()
         if !backgroundUITesting.isEnabled {
@@ -153,6 +194,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// Called by `SettingsView` on appear and when the tab notification fires.
+    func takePendingMenuBarInstanceID() -> UUID? {
+        defer { pendingMenuBarInstanceID = nil }
+        return pendingMenuBarInstanceID
+    }
+
     func takePendingSection() -> SettingsView.Section? {
         defer { pendingSection = nil }
         return pendingSection
@@ -215,6 +261,16 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     /// restore-on-launch path and the AppKit save path cannot drift apart.
     static let frameAutosaveName = "SettingsWindow.Sidebar.v1"
 
+    /// Raises a restored frame to the Settings window minimum, keeping the
+    /// window's current size when it is already large enough.
+    static func enforceMinimumContentSize(on window: NSWindow) {
+        let current = window.contentRect(forFrameRect: window.frame).size
+        let width = max(current.width, SettingsView.minimumWidth)
+        let height = max(current.height, SettingsView.minimumHeight)
+        guard width != current.width || height != current.height else { return }
+        window.setContentSize(NSSize(width: width, height: height))
+    }
+
     private func makeWindow() -> NSWindow {
         let contentSize = SettingsView.defaultContentSize(for: NSScreen.main?.visibleFrame)
         let window = NSWindow(
@@ -246,7 +302,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                 chargeToFullNow: chargeToFullNow,
                 onShowIconGuide: showIconGuide,
                 consumePendingSection: { [weak self] in self?.takePendingSection() },
-                consumePendingSubtopic: { [weak self] in self?.takePendingSubtopic() }
+                consumePendingSubtopic: { [weak self] in self?.takePendingSubtopic() },
+                consumePendingMenuBarInstance: { [weak self] in self?.takePendingMenuBarInstanceID() },
+                onResetWindowSize: { [weak self] in self?.resetWindowSize() }
             )
             .environmentObject(chargingEffectClock)
             .environment(\.settingsIconPresentation, iconPresentation)
@@ -271,6 +329,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             // `setContentSize`/`center` (#304).
             window.setContentSize(contentSize)
             window.center()
+        } else {
+            // A saved frame can predate the current minimum. Raise it to the
+            // minimum instead of leaving a window that hides settings controls;
+            // a larger saved frame is never shrunk here.
+            Self.enforceMinimumContentSize(on: window)
         }
         if !backgroundUITesting.isEnabled {
             // Register for future saves only after restoring, so the initial

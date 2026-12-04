@@ -88,6 +88,8 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
     var layout: StatusStripLayout = .unified
     var wifiBand: WiFiFrequencyBand? = nil
     var resolvedScene: IconSceneState? = nil
+    /// Optional content displayed just before the live DIY strip.
+    var leadingAccessory: (() -> AnyView)?
     /// Rendered after `rightContext` inside the same `HStack`, so a caller's
     /// control takes part in the bar's standard 14 pt element spacing instead of
     /// needing a reserved trailing inset that its localized width cannot match.
@@ -163,6 +165,7 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
         layout: StatusStripLayout = .unified,
         wifiBand: WiFiFrequencyBand? = nil,
         resolvedScene: IconSceneState? = nil,
+        leadingAccessory: (() -> AnyView)? = nil,
         @ViewBuilder trailingAccessory: @escaping () -> TrailingAccessory
     ) {
         self.status = status
@@ -187,6 +190,7 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
         self.layout = layout
         self.wifiBand = wifiBand
         self.resolvedScene = resolvedScene
+        self.leadingAccessory = leadingAccessory
         self.trailingAccessory = trailingAccessory
     }
 
@@ -198,6 +202,10 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
                 leftContext
 
                 Spacer(minLength: 16)
+
+                if let leadingAccessory {
+                    leadingAccessory()
+                }
 
                 ZStack {
                     Image(nsImage: StatusIconPreviewCache.shared.stripImage(
