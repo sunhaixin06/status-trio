@@ -26,7 +26,7 @@ struct InputSourceStatusView: View {
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(state.title)
-                            .font(.headline.weight(panelBoldText ? .semibold : .regular))
+                            .font(DIYType.rowTitle(bold: panelBoldText))
                             .lineLimit(1)
                         subtitle
                     }

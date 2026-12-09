@@ -4,9 +4,11 @@ import SwiftUI
 /// Standard metrics matching macOS System Settings and Reff Mac App design language.
 enum SettingsMetrics {
     static let groupSpacing: CGFloat = 20
-    static let cardCorner: CGFloat = 10
+    /// Settings groups wear the same card radius as a panel card, one step
+    /// softer so a tall page of cards does not read as a grid of tiles.
+    static let cardCorner: CGFloat = DIYRadius.card - 2
     static let rowPaddingH: CGFloat = 14
-    static let rowPaddingV: CGFloat = 10
+    static let rowPaddingV: CGFloat = 9
     /// Standard icon size matching System Settings.
     static let iconSize: CGFloat = 26
     static let iconCorner: CGFloat = 6.5
@@ -70,38 +72,38 @@ struct SettingsGroup<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: DIYMetrics.xs) {
             if let title {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(title)
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    Spacer(minLength: 8)
-                    if let titleHint {
-                        Text(titleHint)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.tertiary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                }
-                .padding(.horizontal, 2)
+                DIYSectionLabel(text: title, trailing: titleHint)
+                    .padding(.horizontal, 2)
             }
 
             VStack(spacing: 0) {
                 content
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(nsColor: .controlBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous))
+            .background(
+                RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous)
+                    .fill(Color(nsColor: .controlBackgroundColor))
+            )
             .overlay(
                 RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
             )
+            .overlay(alignment: .top) {
+                // The same 1 pt bevel the panel cards carry, so Settings and the
+                // status panel read as one product.
+                Rectangle()
+                    .fill(Color.white.opacity(0.05))
+                    .frame(height: 1)
+                    .padding(.horizontal, SettingsMetrics.cardCorner)
+                    .allowsHitTesting(false)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous))
 
             if let footnote {
                 Text(footnote)
-                    .font(.system(size: 11))
+                    .font(DIYType.rowSubtitle)
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 2)
@@ -1191,14 +1193,16 @@ enum SettingsSidebarMetrics {
     /// category's *text* (not its tile), so the whole group reads as one aligned
     /// text grid: outer padding + this indent + leaf row padding = parent text x.
     static let subtopicIndent: CGFloat = 34
-    static let subtopicCornerRadius: CGFloat = 6
-    static let categoryCornerRadius: CGFloat = 6
+    static let subtopicCornerRadius: CGFloat = DIYRadius.control
+    static let categoryCornerRadius: CGFloat = DIYRadius.control
 
     /// Lightweight expand/collapse and selection animation (0.16–0.18 s).
     static let expandAnimationDuration: Double = 0.17
 
-    /// How strongly the accent tint fills a selected row in the key window.
-    static let activeSelectionOpacity: Double = 0.18
+    /// How strongly the signal tint fills a selected row in the key window.
+    /// A touch above the old accent wash because the signal colour is cooler
+    /// and reads lighter against the sidebar material.
+    static let activeSelectionOpacity: Double = 0.22
 
     /// Per-glyph optical scale so the sidebar icon column reads as one size.
     /// Derived by measuring each glyph's rendered bounding box; wide glyphs

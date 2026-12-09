@@ -1,10 +1,16 @@
 # Status Trio design system
 
-This page describes the design system Status Trio already ships. It is a rule
-page, not runtime code: the values below come from
-`Sources/StatusTrioCore/UI/Settings/SettingsChrome.swift`, and that file is the
-source of truth. When a value changes there, update this page in the same
-change.
+This page describes the design system Status Trio ships. The token authority is
+`Sources/StatusTrioCore/UI/Design/DIYTheme.swift`; the Settings chrome enums
+(`SettingsMetrics`, `SettingsSidebarMetrics`) derive from it instead of carrying
+their own literals. When a value changes in `DIYTheme.swift`, update this page
+and regenerate the reference sheets in the same change.
+
+![DIY design language, light](diy-theme-light.png)
+![DIY design language, dark](diy-theme-dark.png)
+
+Regenerate both sheets with
+`DIY_WRITE_DESIGN_SHEET=1 swift test --filter DIYDesignSheetTests`.
 
 It adapts the upstream BAMA `mac-design`, `layout-grid`, and `design-system`
 skills to this project. Read `.agents/rules/native-design.md` first; the project
@@ -25,17 +31,22 @@ architecture and these values override the upstream templates.
 
 ## What is a token here
 
-The tokens are the existing metrics enums and the system semantic styles they
-use. There is no second `Theme.swift` / `Palette` layer, and BAMA's template
-tokens are not copied in.
+One token layer, `DIYTheme.swift`, and feature-specific metrics that derive from
+it. BAMA's template tokens are still not copied in: the values here are tuned
+for this product, not inherited.
 
 | Kind | Authority |
 | --- | --- |
-| Settings spacing, card, row, icon, picker sizes | `SettingsMetrics` (`SettingsChrome.swift:5`) |
-| Sidebar spacing, row heights, tile, type sizes, motion | `SettingsSidebarMetrics` (`SettingsChrome.swift:1129`) |
-| Surfaces | `SettingsGroup` card, `SidebarMaterial`, `Color(nsColor:)` system colors |
-| Type | Inline `.font(.system(size:weight:))` in the shared components |
-| Accent | The system accent via `.accentColor`, passed through `SettingsIcon(tint:)`; feature-specific colors (battery, arc) are product semantics, not a global theme |
+| Spacing ladder, page margins, panel geometry | `DIYMetrics` |
+| Corner radii | `DIYRadius` |
+| Type roles | `DIYType` |
+| Signal/accent, card fill and rim, status colours | `DIYPalette` |
+| Motion durations and Reduce-Motion gate | `DIYMotion` |
+| Card surface, section label, metric value, status dot, hover | `DIYCardBackground` (`.diyCard()`), `DIYSectionLabel`, `DIYMetricValue`, `DIYStatusDot`, `DIYHoverHighlight` |
+| Settings spacing, card, row, icon, picker sizes | `SettingsMetrics` (values derived from `DIYMetrics` / `DIYRadius` / `DIYType`) |
+| Sidebar spacing, row heights, tile, type sizes, motion | `SettingsSidebarMetrics` (same derivation) |
+| Surfaces | `.diyCard()` for panel summary cards and Settings groups; `SettingsGroup` card; `SidebarMaterial`; system colors |
+| Accent | The **signal** colour (`DIYPalette.signal`) for structure, selection and data emphasis; the system accent stays on controls (`Toggle`, `Picker`, system buttons) and on `SettingsIcon(tint:)`; feature colours (battery, arc) remain product semantics |
 
 ## Layout and spacing
 
@@ -46,9 +57,9 @@ From `SettingsMetrics`:
 | `pageMargin` | 24 | Outer leading/trailing/bottom margin of a settings page |
 | `pageTopMargin` | 20 | Top margin, owned by the pinned menu bar preview when present |
 | `groupSpacing` | 20 | Vertical gap between card groups |
-| `cardCorner` | 10 | Card corner radius (continuous) |
+| `cardCorner` | `DIYRadius.card - 2` (12) | Settings card corner radius (continuous); panel cards use the full 14 |
 | `rowPaddingH` | 14 | Row horizontal padding |
-| `rowPaddingV` | 10 | Row vertical padding |
+| `rowPaddingV` | 9 | Row vertical padding (denser page, same 4 pt grid) |
 | `iconSize` | 26 | Row icon tile side |
 | `iconCorner` | 6.5 | Icon tile corner for the default 26 pt tile; `SettingsIcon` derives `size * 0.25` |
 | `dividerInset` | 52 | Divider start: `rowPaddingH + iconSize + 12` |
@@ -60,9 +71,10 @@ From `SettingsMetrics`:
 | `appIconPictureOptionPreviewSize` | 64 × 42 | App-icon picture option preview |
 | `appIconPictureOptionSpacing` | 6 | Gap for app-icon picture options |
 
-Group internals: `SettingsGroup` uses a 7 pt title-to-card gap, an 11.5 pt
-semibold secondary title, a `controlBackgroundColor` card, a 0.07-opacity
-primary hairline, and an 11 pt tertiary footnote. `SettingsHintRow` uses 11 pt
+Group internals: `SettingsGroup` uses a `DIYSectionLabel` (11 pt semibold,
+0.2 tracking, secondary) with a 6 pt title-to-card gap, a
+`controlBackgroundColor` card at the shared 12 pt radius, a 0.08-opacity primary
+hairline, a 1 pt top bevel, and an 11 pt tertiary footnote. `SettingsHintRow` uses 11 pt
 secondary text with an 11 pt `info.circle`, 6 pt spacing, `rowPaddingH`
 horizontal and 8 pt vertical padding.
 
@@ -89,8 +101,9 @@ From `SettingsSidebarMetrics`:
 - `tileSize` 22, `iconSlotWidth` 18, `iconPointSize` 16, `iconTextSpacing` 10,
   `runeFrame` 26, `runeStroke` 1.8.
 - Type: category 13, subtopic 12, About version 10, chevron 10.
-- `subtopicIndent` 34, `subtopicCornerRadius` 6, `categoryCornerRadius` 6.
-- Motion: `expandAnimationDuration` 0.17; selected-row accent opacity 0.18.
+- `subtopicIndent` 34; `subtopicCornerRadius` / `categoryCornerRadius` =
+  `DIYRadius.control` (8).
+- Motion: `expandAnimationDuration` 0.17; selected-row signal opacity 0.22.
 
 Page text lines up with the folder text (not its tile): outer padding +
 indent + page row padding = folder text x. Keep that alignment when touching
@@ -106,8 +119,10 @@ reason; prefer these:
 
 | Role | Size / weight | Color |
 | --- | --- | --- |
-| Group title | 11.5 semibold | `.secondary` |
-| Row title | 13 regular | primary |
+| Group title | `DIYType.sectionLabel` — 11 semibold, 0.2 tracking | `.secondary` |
+| Row title | 13 regular (`DIYType.rowTitle`) | primary |
+| Panel row title | `DIYType.rowTitle(bold:)` — 13.5, weight follows the panel bold switch | primary |
+| Panel metric | `DIYType.metric(_:weight:)` — monospaced digits | primary, or the status colour |
 | Row description / status | 11 regular | `.secondary` (status may carry its own color) |
 | Card footnote | 11 regular | `.tertiary` |
 | Hint row | 11 regular | `.secondary` |
@@ -115,8 +130,9 @@ reason; prefer these:
 | Sidebar subtopic | 12 | per selection state |
 | About version | 10 | `.secondary` |
 
-Numbers and live values follow the surrounding text size; use a monospaced digit
-font only where a changing number would otherwise shift layout.
+Every reading uses `DIYType.metric`, which is monospaced-digit by construction: a
+value that ticks must never shift the unit beside it. Body copy keeps the
+proportional system face.
 
 ## Color and materials
 
@@ -140,11 +156,53 @@ font only where a changing number would otherwise shift layout.
 
 | State | Treatment |
 | --- | --- |
-| Hover | Only where interaction is otherwise invisible; do not animate content rows |
-| Selected | Accent fill at `activeSelectionOpacity` (0.18) in the key window; sidebar rows use their existing ring/fill |
+| Hover | `.diyHoverHighlight()` only where interaction is otherwise invisible (footer actions, preview rows); filled cards and content rows do not animate on hover |
+| Selected | Signal fill at `activeSelectionOpacity` (0.22) in the key window; sidebar rows keep their ring/fill |
 | Disabled | System `.disabled`; keep contrast, do not gray out explanatory text that is still needed |
 | Focus | System focus ring; do not draw a custom one on top of AppKit/SwiftUI controls |
 | Warning / error | Text plus symbol or color already used by the feature; never color alone |
+
+## Status panel
+
+The panel is a stack of instrument cards, not a list with separators.
+
+| Element | Rule |
+| --- | --- |
+| Width | `DIYMetrics.panelWidth` (330); the window placement maths reads the same value |
+| Page inset | `panelInset` 12 horizontally, `panelTopInset` 12 above the first card |
+| Section card | `cardPaddingH` 12 / `cardPaddingV` 10, `cardGap` 10 between cards, `.diyCard()` at `DIYRadius.card` |
+| Grouping | One card per summary section. There is no `Divider()` between sections; the gap and the card rim carry the grouping |
+| Footer | A command bar: settings action with signal glyph and hover highlight, monospaced version, overflow menu. One hairline above it, `panelInset` around it |
+| Detail pages | Keep their existing card surfaces (`panelCardSurface`, hardware-monitor surface). Do not re-tint them; metric colour belongs to the ring and the value, not the card |
+
+When adding a summary section, wrap it like the others (padding → `diyCard()`);
+do not reintroduce separators or per-section backgrounds.
+
+## Motion and smoothness
+
+| Interaction | Token |
+| --- | --- |
+| Pointer hover on an affordance | `DIYMotion.hover` — 0.16 s ease-out fill change |
+| Expand/collapse inside the panel | `DIYMotion.toggle` — 0.26 s spring, damping 0.86 |
+| Route change / reveal | `DIYMotion.reveal` — 0.22 s ease-out |
+| Reduce Motion on | `DIYMotion.animation(_:reduceMotion:)` returns `nil`, so the state change happens without motion |
+
+Rules: no animation runs while nothing is on screen (no idle timers), no
+continuous animation for decoration, and every animation is driven by a state
+change the user caused or a value the user is watching.
+
+## Performance budget
+
+The visual language is chosen so a restyle cannot cost frames:
+
+- Cards are one fill plus two hairlines. No material, no blur, no shadow pass
+  inside a scrolling page; the panel's own glass/material is the only
+  composite.
+- Hover uses `onHover` (one AppKit callback per view) and a colour change, not a
+  tracking area or a timeline.
+- Section labels and metrics are single `Text` runs; readings are monospaced by
+  font choice, not by measuring or re-laying out digits.
+- The card stack draws the same view count as the previous separator list.
 
 ## System control or custom view
 

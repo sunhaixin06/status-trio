@@ -748,8 +748,10 @@ final class SettingsViewTests: XCTestCase {
             + SettingsSidebarMetrics.subtopicIndent
             + SettingsSidebarMetrics.subtopicRowHorizontalPadding
         XCTAssertEqual(leafTextX, categoryTextX)
-        XCTAssertEqual(SettingsSidebarMetrics.subtopicCornerRadius, 6)
-        XCTAssertEqual(SettingsSidebarMetrics.categoryCornerRadius, 6)
+        // The DIY design system owns the control radius; the sidebar rows follow
+        // it instead of carrying their own literals.
+        XCTAssertEqual(SettingsSidebarMetrics.subtopicCornerRadius, DIYRadius.control)
+        XCTAssertEqual(SettingsSidebarMetrics.categoryCornerRadius, DIYRadius.control)
         XCTAssertTrue((0.16...0.18).contains(SettingsSidebarMetrics.expandAnimationDuration))
     }
 

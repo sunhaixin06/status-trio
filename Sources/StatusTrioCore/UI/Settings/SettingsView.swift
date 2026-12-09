@@ -285,7 +285,7 @@ struct SettingsView: View {
     private var selectionFill: Color {
         controlActiveState == .inactive
             ? Color(nsColor: .unemphasizedSelectedContentBackgroundColor)
-            : Color.accentColor.opacity(SettingsSidebarMetrics.activeSelectionOpacity)
+            : DIYPalette.signal(systemColorScheme).opacity(SettingsSidebarMetrics.activeSelectionOpacity)
     }
 
     private func groupRow(_ group: SettingsSidebarGroup) -> some View {

@@ -11,7 +11,7 @@ struct MenuBarAppearanceSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(localization.string(.settingsMenuBarTitle), systemImage: "menubar.rectangle")
-                .font(.headline)
+                .font(DIYType.panelTitle)
                 .accessibilityAddTraits(.isHeader)
 
             ViewThatFits(in: .horizontal) {
@@ -26,16 +26,16 @@ struct MenuBarAppearanceSettings: View {
                     controls
                 }
             }
-            .padding(12)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-            .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Color(nsColor: .separatorColor).opacity(0.55)) }
+            .padding(DIYMetrics.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .diyCard()
         }
         .accessibilityIdentifier("appIcon.appearanceWorkbench")
     }
 
     private var comparison: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(localization.string(.statusStripLayout)).font(.subheadline.weight(.semibold))
+            Text(localization.string(.statusStripLayout)).font(DIYType.sectionLabel)
                 .accessibilityAddTraits(.isHeader)
             field(.iconDesignerPreviewScenario) {
                 Picker(selection: $scenario) {

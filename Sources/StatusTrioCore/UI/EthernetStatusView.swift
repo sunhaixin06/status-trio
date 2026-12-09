@@ -22,7 +22,7 @@ struct EthernetStatusView: View {
                     EthernetStatusIcon()
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title)
-                            .font(.headline.weight(panelBoldText ? .semibold : .regular))
+                            .font(DIYType.rowTitle(bold: panelBoldText))
                             .lineLimit(1)
                             .truncationMode(.tail)
                         Text(subtitle)

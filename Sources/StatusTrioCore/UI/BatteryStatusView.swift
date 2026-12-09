@@ -72,7 +72,7 @@ struct BatteryStatusView: View {
                     } else {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(state.title)
-                                .font(.headline.weight(panelBoldText ? .semibold : .regular))
+                                .font(DIYType.rowTitle(bold: panelBoldText))
                                 .monospacedDigit()
                             Text(state.subtitle)
                                 .font(.caption)
@@ -154,7 +154,7 @@ private struct BatterySummaryLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.headline.weight(panelBoldText ? .semibold : .regular))
+                .font(DIYType.rowTitle(bold: panelBoldText))
                 .monospacedDigit()
             Text(
                 controller.isHighPowerMode
