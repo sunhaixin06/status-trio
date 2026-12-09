@@ -21,7 +21,6 @@ struct HardwareMonitorIconPlugin: IconContentPlugin {
                 levels: context.inputs.sources.hardwareRingLevels,
                 metricColors: context.inputs.sources.hardwareMetricColors,
                 speedCapsMbps: context.inputs.sources.hardwareSpeedCapsMbps,
-                auxiliarySamples: Self.auxiliarySamples(from: context.inputs.system.snapshot, now: context.now),
                 now: context.now,
                 style: context.inputs.system.bottomIndicatorStyle,
                 strokeScale: context.legacy.volume.ringStrokeScale
@@ -81,7 +80,9 @@ struct HardwareMonitorIconPlugin: IconContentPlugin {
         var metricIDs = Set(configuration.referencedMetrics
             .filter { !$0.usesStatusSnapshot }
             .map(\.metricID))
-        // The dedicated top marker can read pressure even with other metrics on the arcs.
+        // Memory pressure is a top-marker-only status (#398): it is not a
+        // `HardwareMonitorMetric`, but it still needs the sampler's pressure
+        // reading, so demand it explicitly.
         if configuration.topContent == .memoryPressure {
             metricIDs.insert(.memoryPressure)
         }
@@ -104,12 +105,17 @@ struct HardwareMonitorIconPlugin: IconContentPlugin {
     /// Turns the general status snapshot into samples for the top-marker-only
     /// metrics. Freshness is "now" because this is rebuilt on every icon tick
     /// (any volume/Wi-Fi change re-triggers icon resolution).
+    /// Internal so the legacy mapper path (settings previews, guide art) can
+    /// reuse the same top-marker-only readings as the live plugin.
     static func auxiliarySamples(from snapshot: StatusSnapshot, now: Date) -> [HardwareMonitorMetric: HardwareMetricSample] {
         var samples: [HardwareMonitorMetric: HardwareMetricSample] = [:]
 
-        let volumePercent: Double? = snapshot.volume.scalar.flatMap { scalar in
-            guard scalar.isFinite else { return nil }
-            return snapshot.volume.isMuted ? 0 : min(100, max(0, (scalar * 100).rounded()))
+        // A manual system mute leaves the output scalar at its previous level, so
+        // the raw percentage would make the ring arc and top marker look "on"
+        // while the Mac is silent. Mirror the footer's mute handling (#393) and
+        // read as silent: value 0, no arc fill. The scalar itself is untouched.
+        let volumePercent: Double? = snapshot.volume.scalar.map { scalar in
+            snapshot.volume.isMuted ? 0 : min(100, max(0, (scalar * 100).rounded()))
         }
         samples[.volume] = HardwareMetricSample(
             value: volumePercent,
@@ -132,7 +138,7 @@ struct HardwareMonitorIconPlugin: IconContentPlugin {
         )
 
         let battery = snapshot.battery
-        let batteryPercent = battery.isPresent ? battery.rawPercentage.map { _ in Double(battery.percentage) } : nil
+        let batteryPercent: Double? = battery.isPresent ? Double(battery.percentage) : nil
         samples[.batteryLevel] = HardwareMetricSample(
             value: batteryPercent,
             unit: .percent,

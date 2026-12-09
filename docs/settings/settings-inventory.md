@@ -1,9 +1,7 @@
 # Settings Inventory & Coverage Baseline
 
-> **Repository base**: `origin/main` @ `7c125bf87dd8`
->
-> **Branch**: `feat/settings-semantic-infrastructure`
->
+> **Repository base**: `origin/main` @ `7c125bf87dd8`  
+> **Branch**: `feat/settings-semantic-infrastructure`  
 > **Phase**: 0 (inventory baseline). Coverage opens at the baseline below and is updated as the semantic registry lands.
 
 This document is the authoritative inventory of every persisted / user-visible setting surface in Status Trio. It is generated from the Swift sources (see *Method*) and reviewed per module. It intentionally does **not** treat the number of `SettingsPreferenceCatalog` entries as the total settings count.
@@ -19,10 +17,10 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 | Metric | Count |
 |---|---|
-| `@Published` properties (settings surface) | 155 |
-| UI-bound / user-visible properties | 131 |
-| Persisted properties (UserDefaults or codec) | 147 |
-| `*DefaultsKey` storage keys | 172 |
+| `@Published` properties (settings surface) | 156 |
+| UI-bound / user-visible properties | 132 |
+| Persisted properties (UserDefaults or codec) | 148 |
+| `*DefaultsKey` storage keys | 173 |
 | Legacy-only storage keys (migration) | 25 |
 | Computed / derived properties | 50 |
 
@@ -31,7 +29,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | Module | Properties |
 |---|---|
 | General / 通用 | 3 |
-| Panel / 状态面板 | 13 |
+| Panel / 状态面板 | 14 |
 | Icon / 图标 | 39 |
 | Battery & Keep Awake / 电池与保持唤醒 | 39 |
 | Hardware Monitor / 硬件监控 | 13 |
@@ -58,7 +56,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | Persisted properties with an explicit class | 152 / 152 (this doc) | 152 / 152 |
 | Exclusions documented with reason | 100% listed below | 100% |
 
-> `SettingsSemanticCatalog` describes 164 preferences = all public user-visible settings (the residual 2 are `internalState` and excluded; `menuBarRightClickAction` is covered by `general.menuBarRightClickAction`) (see `.agents/skills/status-trio-settings/references/settings-schema.json`). The remaining user-visible settings are the coverage backlog tracked by this inventory. See `docs/settings/settings-semantic-infrastructure.md` for the phase report.
+> `SettingsSemanticCatalog` describes 166 preferences = all public user-visible settings (the residual 2 are `internalState` and excluded; `menuBarRightClickAction` is covered by `general.menuBarRightClickAction`) (see `.agents/skills/status-trio-settings/references/settings-schema.json`). The remaining user-visible settings are the coverage backlog tracked by this inventory. See `docs/settings/settings-semantic-infrastructure.md` for the phase report.
 
 ## General / 通用
 
@@ -77,6 +75,8 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `menuBarRightClickAction` | `MenuBarRightClickAction` | `init` | `menuBarRightClickAction.v1` | SettingsStore.swift:506 | `publicPreference` | ✅ |
 | `panelBackgroundStyle` | `PanelBackgroundStyle` | `init` | `panelBackgroundStyle` | SettingsStore.swift:494 | `publicPreference` | ✅ |
 | `panelLevelSliderColor` | `PanelLevelSliderColorSelection` | `.default` | `panelLevelSliderColor` | SettingsStore.swift:518 | `publicPreference` | ✅ |
+| `panelOpenAnimation` | `PanelOpenAnimation` | `.fade` | `panelOpenAnimation` | SettingsStore.swift:631 | `publicPreference` | ✅ |
+| `popupPanelScrollWheelAdjustsSliders` | `Bool` | `true` | `popupPanelScrollWheelAdjustsSliders` | SettingsStore.swift:2620 | `publicPreference` | ✅ |
 | `popupScrollWheelStepPercent` | `Double` | `init` | `popupScrollWheelStepPercent` | SettingsStore.swift:2066 | `publicPreference` | ✅ |
 | `popupSectionOrder` | `[PopupSection]` | `init` | `popupSectionOrder` | SettingsStore.swift:1925 | `publicPreference` | ✅ |
 | `returnsToSummaryOnOpen` | `Bool` | `init` | `returnsToSummaryOnOpen` | SettingsStore.swift:1975 | `publicPreference` | — |
@@ -118,7 +118,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `iconSlotBindingsLoadError` | `IconSlotBindingsCodecError?` | `init` | `—` | SettingsStore.swift:44 | `internalState` | — |
 | `inputSourceMarkerStyle` | `InputSourceMarkerStyle` | `init` | `inputSourceMarkerStyle` | SettingsStore.swift:1013 | `publicPreference` | ✅ |
 | `localIconPluginDirectories` | `[String]` | `[]` | `localIconPluginDirectories.v1` | SettingsStore.swift:52 | `compositePreference` | ✅ |
-| `memoryRingDisplayMode` | `MemoryRingDisplayMode` | `init` | `memoryRingDisplayModeV1` | SettingsStore.swift:1455 | `publicPreference` | ✅ |
+| `memoryRingDisplayMode` | `RingValueDisplayMode` | `init` | `memoryRingDisplayModeV1` | SettingsStore.swift:1455 | `publicPreference` | ✅ |
 | `monochromeChargingRing` | `Bool?` | `init` | `monochromeChargingRing` | SettingsStore.swift:785 | `publicPreference` | ✅ |
 | `outerRingContent` | `OuterRingContent` | `.systemBattery` | `outerRingContent` | SettingsStore.swift:1274 | `publicPreference` | ✅ |
 | `ringStrokeStyle` | `RingStrokeStyle` | `init` | `ringStrokeStyle` | SettingsStore.swift:1681 | `publicPreference` | ✅ |
@@ -151,6 +151,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `batteryStatusColors` | `BatteryStatusColors` | `init` | `batteryStatusColors.discharging` | SettingsStore.swift:813 | `publicPreference` | ✅ |
 | `batterySymbolScale` | `Double` | `init` | `batterySymbolScale` | SettingsStore.swift:839 | `publicPreference` | ✅ |
 | `chargeToFullRestoreLimit` | `Double` | `init` | `chargeToFullRestoreLimit` | SettingsStore.swift:897 | `publicPreference` | ✅ |
+| `enablesChargeToFullCancel` | `Bool` | `init` | `enablesChargeToFullCancel` | SettingsStore.swift:818 | `publicPreference` | ✅ |
 | `confirmsWiFiPowerOff` | `Bool` | `init` | `confirmsWiFiPowerOff` | SettingsStore.swift:1088 | `publicPreference` | ✅ |
 | `controlsLowPowerMode` | `Bool` | `init` | `controlsLowPowerMode` | SettingsStore.swift:1111 | `publicPreference` | ✅ |
 | `highEnergyAppsRefreshIntervalSeconds` | `Double` | `init` | `highEnergyAppsRefreshIntervalSeconds` | SettingsStore.swift:649 | `publicPreference` | ✅ |
@@ -218,6 +219,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `hardwareSSDIncludeExternalInPercent` | `Bool` | `false` | `hardwareSSDIncludeExternalInPercentV1` | SettingsStore.swift:1480 | `publicPreference` | ✅ |
 | `metricBottomIndicatorStyle` | `VolumeDisplayStyle` | `init` | `metricBottomIndicatorStyle` | SettingsStore.swift:1642 | `publicPreference` | ✅ |
 | `hardwareSpeedUnitStyle` | `SpeedUnitStyle` | `.standard` | `hardwareSpeedUnitStyleV1` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareRingConfiguration.temperatureUnitStyle` | `TemperatureUnitStyle` | `.compact` | `hardwareRingConfigurationV1` (nested) | HardwareRingConfiguration.swift | `compositePreference` | ✅ |
 | `refreshIntervalSeconds` | `Double` | `init` | `statusRefreshIntervalSeconds` | SettingsStore.swift:1687 | `publicPreference` | — |
 | `showsHardwareSummaryRow` | `Bool` | `true` | `showsHardwareSummaryRow` | SettingsStore.swift:1415 | `publicPreference` | ✅ |
 | `showsHardwareTopApps` | `Bool` | `true` | `showsHardwareTopApps` | SettingsStore.swift:1422 | `publicPreference` | ✅ |
@@ -361,15 +363,49 @@ These keys are still read for migration/data continuity but are **not** the auth
 - `Sources/StatusTrioCore/Settings/SettingsTransferSession.swift`
 - `Sources/StatusTrioCore/Settings/SettingsTransferValue.swift`
 
-## DIY Menu Bar and Data Collection
 
-`menuBarInstances.v1` stores the ordered list of additional menu-bar items
-and participates in settings transfer via `menuBarInstances`. New presets
-start disabled in DIY. Enable individual instances in the menu-bar settings.
-The DIY layout remains configured separately.
+## Menu Bar Instances (2026-11-27)
 
-Data Collection stores separate foreground and background cadences for the
-eight hardware collectors. Legacy single-value keys still transfer for
-compatibility. New imports give the two explicit cadence keys precedence.
-`hardwareUIRefreshIntervalSeconds` throttles display updates independently of
-sampling. See the generated hardware reference for ranges and defaults.
+| Setting | Storage key | Type | Semantic id | Transfer | Notes |
+|---|---|---|---|---|---|
+| `menuBarInstances` | `menuBarInstances.v1` | ordered list of instance objects | `menubar.instances` | yes | User-defined menu-bar status items. Menu-bar only; independent of the main icon and never touches the Dock. Persisted as versioned JSON (`schemaVersion`), validated on load/import against the shipped limits (cap 20). |
+
+## Data collection cadence page (2026-11-29, dual cadence 2026-11-30)
+
+Settings → 采集频率 owns every cadence. The 12 collectors are declared by
+`CollectionCollector`; each of the eight hardware collectors stores a
+foreground/background pair:
+
+- `hardware<Collector>ForegroundRefreshSeconds`
+- `hardware<Collector>BackgroundRefreshSeconds`
+
+The old single keys (`hardwareCPUUsageRefreshSeconds`, …) remain as
+compatibility accessors for the foreground value and are copied to both
+channels on first launch. CPU frequency and disk capacity keep their later
+standalone defaults instead of inheriting the legacy panel interval.
+
+Foreground demand comes from the visible panel/detail page; background demand
+comes from menu bar, app icon, Dock and background history. The sampler uses one
+target at a time, and `min(foreground, background)` while both demand classes
+are active. The same page also exposes the existing system-status pair
+(`refreshIntervalOnBatterySeconds` / `refreshIntervalOnPowerSeconds`), the
+top-apps preference (`hardwareTopAppsRefreshSeconds`), and the app-energy
+background interval (`highEnergyAppsRefreshIntervalSeconds`). Battery details
+stay on demand and show their fixed cadence.
+
+The preset row is derived, not stored: it matches every hardware pair plus the
+four single cadences, and falls back to “自定义” after any single edit.
+`SettingsPreferenceCatalog` exports the 16 new pair keys; the eight legacy keys
+remain for compatibility with older transfer documents. It never exports the
+derived preset name.
+
+Hardware menus use each collector's own range: CPU usage 1–20 s (default 2 s,
+manual 1 s allowed), CPU frequency/GPU/memory 2–20 s, network/disk 1–20 s,
+disk capacity 10–300 s, temperature 4–20 s. System status is 5–60 s, top apps
+1–20 s, app energy 10–60 s. The history window is a 1–5 minute menu. Values clamp to
+their range instead of snapping to an old option list.
+
+`hardwareUIRefreshIntervalSeconds` (1–5 s, default 1 s) throttles only UI
+publication: panel, menu bar and Dock redraw at most once per interval, while
+`HardwareMetricsService` keeps every sample for history and freshness.
+

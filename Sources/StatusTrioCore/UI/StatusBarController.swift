@@ -70,8 +70,21 @@ final class StatusBarController: NSObject {
     /// so that mode uses one shared fade for both windows instead.
     static func resolvedRevealStyle(
         _ requested: AnchoredStatusPanel.RevealStyle,
-        sideDetailsEnabled: Bool
+        sideDetailsEnabled: Bool,
+        animation: PanelOpenAnimation = .fade
     ) -> AnchoredStatusPanel.RevealStyle {
+        switch animation {
+        case .none:
+            return .none
+        case .drop:
+            return requested == .hoverDrop || requested == .hoverFade ? .hoverDrop : .drop
+        case .slide:
+            return .slide
+        case .quick:
+            return .quick
+        case .fade:
+            break
+        }
         guard requested == .hoverDrop, sideDetailsEnabled else { return requested }
         return .hoverFade
     }
@@ -80,6 +93,16 @@ final class StatusBarController: NSObject {
     private let popover = AnchoredStatusPanel()
     /// The attached detail window shown when "show details alongside" is on.
     private let detailPanel = AnchoredStatusPanel()
+    /// The height each detail route last kept while attached. A detail page
+    /// fills part of its content asynchronously, so its first measurement on a
+    /// reopen is short; starting from this height keeps the side window from
+    /// growing beside a summary that has already settled.
+    private var detailHeightMemory = StatusPanelDetailHeightMemory()
+    /// The route whose content the attached detail window currently shows.
+    /// A route change reaches the window before its new content has been
+    /// measured, so the frame at that instant still belongs to the previous
+    /// route and must not be recorded as the new route's height.
+    private var detailPresentedRoute: StatusPanelRoute?
     private var detailCoordinator = StatusPanelDetailCoordinator()
     private var detailCancellables = Set<AnyCancellable>()
     private var isDetailPanelClosing = false
@@ -92,6 +115,7 @@ final class StatusBarController: NSObject {
     /// Retained so the right-click quick action can reuse the same
     /// charge-to-full start/cancel path the panel button uses.
     private let chargeToFullNow: ChargeToFullNowController?
+    private let legacyChargeLimit: LegacyChargeLimitController?
     private let panelViewModel: StatusPanelViewModel
     private let iconPresentation: IconPresentationViewModel
     private let localization: Localization
@@ -149,7 +173,6 @@ final class StatusBarController: NSObject {
     var menuBarInstanceHoverProvider: (() -> [MenuBarInstanceHoverTarget])?
     /// The reveal animation the current presentation actually uses, so the
     /// attached detail can fade for exactly as long as the summary.
-    private var activeRevealStyle: AnchoredStatusPanel.RevealStyle = .fade
     private var statusItemHoverTracking: PopoverHoverTracking?
     private var panelHoverTrackings: [PopoverHoverTracking] = []
     /// Event-driven hover detection across mirrored menu-bar items. The real
@@ -170,6 +193,8 @@ final class StatusBarController: NSObject {
     private let quitAction: () -> Void
     private var appearanceObservations: [NSKeyValueObservation] = []
     private var renderCache = StatusBarRenderCache()
+    /// DIY status strip: the key of the strip frame currently on screen, so a
+    /// per-frame strip raster is not rebuilt while its inputs are unchanged.
     private var stripRenderKey: StatusBarRenderKey?
     private let chargingFrameCache = StatusBarChargingFrameCache()
     private let animationLayerPresenter = StatusBarAnimationLayerPresenter()
@@ -336,12 +361,14 @@ final class StatusBarController: NSObject {
         },
         inputSourceController: InputSourceController? = nil,
         chargeToFullNow: ChargeToFullNowController? = nil,
+        legacyChargeLimit: LegacyChargeLimitController? = nil,
         appearanceProvider: (@MainActor () -> NSAppearance)? = nil
     ) {
         self.appearanceProvider = appearanceProvider
         self.store = store
         self.settings = settings
         self.chargeToFullNow = chargeToFullNow
+        self.legacyChargeLimit = legacyChargeLimit
         let resolvedInputSourceController = inputSourceController ?? InputSourceController()
         self.inputSourceController = resolvedInputSourceController
         let panelActions = StatusPanelActions(
@@ -436,8 +463,8 @@ final class StatusBarController: NSObject {
 
         uiRefreshIntervalCancellable = settings.$hardwareUIRefreshIntervalSeconds
             .removeDuplicates()
-            .sink { [weak self] seconds in
-                self?.applyIconRenderCadence(refreshIntervalSeconds: seconds)
+            .sink { [weak self] _ in
+                self?.applyIconRenderCadence()
             }
 
         iconImmediateCancellable = iconPresentation.immediateUpdates
@@ -1111,6 +1138,7 @@ final class StatusBarController: NSObject {
             guard let self, !self.isDetailPanelClosing else { return }
             // Escape in the detail window ends the detail page, not the group,
             // and returns focus to the summary it came from.
+            self.rememberDetailHeight()
             self.panelViewModel.showSummaryPage()
             self.releaseDetailContentIfPresent()
             if self.popover.isShown { self.popover.makeKey() }
@@ -1122,10 +1150,11 @@ final class StatusBarController: NSObject {
         }
         // A restored side detail fades in together with the summary so the
         // group reads as one surface instead of two windows taking turns.
-        popover.onRevealBegin = { [weak self] in
+        popover.onRevealBegin = { [weak self] animated in
             guard let self else { return }
-            let duration: TimeInterval = self.activeRevealStyle == .fade ? 0.08 : 0.18
-            self.detailPanel.revealDetail(duration: duration)
+            // Apply the detail's opacity inside the summary's reveal
+            // transaction so both windows fade on the same frame.
+            self.detailPanel.revealDetailInGroup(animated: animated)
         }
 
         settings.$showsPanelDetailsAlongside
@@ -1155,6 +1184,19 @@ final class StatusBarController: NSObject {
                 .sink { [weak self] _ in self?.syncDetailPresentation() }
                 .store(in: &detailCancellables)
         }
+        // Keep the remembered height current while the side window settles, not
+        // only at close: a page that filled in its asynchronous rows after the
+        // last close must start at that taller height next time, not the short
+        // first measurement it opened with.
+        NotificationCenter.default.publisher(for: NSWindow.didResizeNotification, object: detailPanel)
+            .sink { [weak self] _ in
+                guard let self,
+                      self.detailPanel.isShown,
+                      let route = self.detailPresentedRoute,
+                      route != .summary else { return }
+                self.detailHeightMemory.record(route: route, height: self.detailPanel.frame.height)
+            }
+            .store(in: &detailCancellables)
     }
 
     /// The setting event carries the new value; the stored property may still
@@ -1163,16 +1205,30 @@ final class StatusBarController: NSObject {
         delivered ?? stored
     }
 
+    /// Records the height the attached detail currently keeps, keyed by the
+    /// route it belongs to. Reopening that route then starts at this height
+    /// instead of growing from a short first measurement.
+    private func rememberDetailHeight() {
+        guard detailPanel.isShown,
+              let route = detailPresentedRoute,
+              route != .summary else { return }
+        let height = detailPanel.frame.height
+        guard height > 0 else { return }
+        detailHeightMemory.record(route: route, height: height)
+    }
+
     /// Places, moves or hides the attached detail window for the current route
     /// and geometry. The panel's summary stays visible in alongside mode.
     private func syncDetailPresentation(enabled delivered: Bool? = nil) {
         guard popover.isShown else {
+            detailPresentedRoute = nil
             detailPanel.hideDetail()
             releaseDetailContentIfPresent()
             return
         }
         if panelViewModel.isInstanceDetailOnly {
             panelViewModel.setDetailPresentation(.inline)
+            detailPresentedRoute = nil
             detailPanel.hideDetail()
             releaseDetailContentIfPresent()
             return
@@ -1191,16 +1247,36 @@ final class StatusBarController: NSObject {
         )
         switch decision {
         case .hidden, .inline:
+            rememberDetailHeight()
+            detailPresentedRoute = nil
             panelViewModel.setDetailPresentation(.inline)
             detailPanel.hideDetail()
             releaseDetailContentIfPresent()
         case let .alongside(placement):
             panelViewModel.setDetailPresentation(.alongside)
+            // While the group is open, a sync caused by the summary's own
+            // resize is the moment the side window has reached its real
+            // height; keep that as the floor for the next open. A route switch
+            // also reaches this branch, but the window still carries the
+            // previous route's frame until its new content is measured.
+            if detailPanel.isShown,
+               let presented = detailPresentedRoute,
+               presented == panelViewModel.route {
+                detailHeightMemory.record(route: presented, height: detailPanel.frame.height)
+            }
             installDetailContentIfNeeded()
             detailPanel.disablesDismissOnResignForTesting = popover.disablesDismissOnResignForTesting
             detailPanel.avoidsOrderFrontRegardlessForTesting = popover.avoidsOrderFrontRegardlessForTesting
             detailPanel.disablesKeyWindowForTesting = popover.disablesKeyWindowForTesting
-            detailPanel.showAsDetail(in: placement)
+            // Start the side window at the height this route kept last time, so
+            // the summary and the detail settle together instead of the detail
+            // growing beside a finished summary while its data arrives.
+            detailPanel.detailHeightFloor = detailHeightMemory.floor(for: panelViewModel.route)
+            detailPresentedRoute = panelViewModel.route
+            detailPanel.showAsDetail(
+                in: placement,
+                revealingWithSummary: popover.alphaValue < 1
+            )
             if popover.alphaValue >= 1 {
                 detailPanel.revealDetail()
             }
@@ -1230,6 +1306,7 @@ final class StatusBarController: NSObject {
         return LocalizedRootView(localization: localization) {
             StatusPopoverView(
                 panel: panelViewModel,
+                legacyChargeLimit: legacyChargeLimit,
                 scrollTargets: popoverScrollTargets,
                 layoutMetrics: metrics,
                 requestWiFiNameAccess: { self.handleRequestWiFiNameAccess() },
@@ -1596,6 +1673,9 @@ final class StatusBarController: NSObject {
         // A fresh presentation is not the tail of a mouse-down dismissal.
         reopenSuppression.reset()
         store.setPopoverVisible(true)
+        // A new group presentation: the attached detail may choose its starting
+        // alpha again, once, when it is placed below.
+        detailPanel.beginDetailPresentation()
         // A retained route is lightweight. Re-enter its detail source before
         // installing or laying out content so the first frame uses fresh data.
         panelViewModel.start()
@@ -1652,9 +1732,9 @@ final class StatusBarController: NSObject {
         // so the two windows stay in step (#355).
         let effectiveRevealStyle = Self.resolvedRevealStyle(
             revealStyle,
-            sideDetailsEnabled: settings.showsPanelDetailsAlongside
+            sideDetailsEnabled: settings.showsPanelDetailsAlongside,
+            animation: settings.panelOpenAnimation
         )
-        activeRevealStyle = effectiveRevealStyle
         popover.show(
             relativeTo: rect,
             of: view,
@@ -1814,6 +1894,7 @@ final class StatusBarController: NSObject {
         // Whole-group close keeps the route so the reopen preference can restore
         // it; the detail window must go first so focus never lands on it.
         if detailPanel.isShown {
+            rememberDetailHeight()
             isDetailPanelClosing = true
             detailPanel.performClose(nil)
             isDetailPanelClosing = false
@@ -1994,26 +2075,68 @@ final class StatusBarController: NSObject {
     }
 
     private func shouldConsumeVolumeScrollWheel(_ event: NSEvent) -> Bool {
-        guard event.window === popover.contentViewController?.view.window else { return false }
-
+        let panelWindow = popover.contentViewController?.view.window
+        let isPanelWindow = event.window === panelWindow
         let point = event.locationInWindow
-        let window = event.window
+        let target = isPanelWindow
+            ? popoverScrollTargets.target(at: point, in: event.window)
+            : nil
+        let hit = isPanelWindow ? event.window?.contentView?.hitTest(point) : nil
+        let overScrollView = isPanelWindow && isPointerOverScrollableScrollView(event)
+        let pageOverflows = isPanelWindow && panelPageOverflows()
+
+        let consumed = decideVolumeWheel(
+            event,
+            isPanelWindow: isPanelWindow,
+            target: target,
+            hit: hit,
+            overScrollView: overScrollView,
+            pageOverflows: pageOverflows
+        )
+        return consumed
+    }
+
+    private func decideVolumeWheel(
+        _ event: NSEvent,
+        isPanelWindow: Bool,
+        target: PanelLevelScrollTarget?,
+        hit: NSView?,
+        overScrollView: Bool,
+        pageOverflows: Bool
+    ) -> Bool {
+        guard isPanelWindow else { return false }
 
         // 1. The registered slider directly under the pointer owns the wheel,
         //    before any scroll view or the panel-wide fallback (issue #256).
-        if let target = popoverScrollTargets.target(at: point, in: window) {
+        //    With wheel slider adjustment off, the event stays with the panel's
+        //    scroll view instead (issue #417).
+        switch PanelScrollSliderRouting.decision(
+            target: target,
+            wheelAdjustsSliders: settings.popupPanelScrollWheelAdjustsSliders
+        ) {
+        case .adjust(let target):
             return consumeScroll(target: target, event: event)
+        case .scrollPanel:
+            return false
+        case .notOverSlider:
+            break
         }
 
         // 1b. A control that handles the wheel itself (e.g. the compact Adaptive
         //     strength bar) keeps the event, so the panel-wide volume fallback
         //     never turns its scroll into a volume change.
-        if let hit = window?.contentView?.hitTest(point), hit.handlesScrollWheelItself {
+        if let hit, hit.handlesScrollWheelItself {
             return false
         }
 
-        // 2. A scrollable scroll view under the pointer owns the wheel.
-        if isPointerOverScrollableScrollView(event) { return false }
+        // 2. A page that overflows owns the wheel everywhere over the panel, not
+        //    only under the pointer. Between rows the pointer can miss the
+        //    scroll view in hit testing, and consuming the gesture as a volume
+        //    step left the page visibly unscrollable.
+        if pageOverflows { return false }
+
+        // 3. A scrollable scroll view under the pointer owns the wheel.
+        if overScrollView { return false }
 
         // 3. Opt-in summary-page fallback to the output volume. Sliders were
         //    handled above; detail pages never change volume (issue #324).
@@ -2171,6 +2294,13 @@ final class StatusBarController: NSObject {
         )
     }
 
+    /// Whether the panel's one scroll surface has content below the fold,
+    /// independent of where the pointer is.
+    private func panelPageOverflows() -> Bool {
+        guard let rootView = popover.contentViewController?.view else { return false }
+        return PanelScrollHitTesting.panelHasOverflowingScrollView(in: rootView)
+    }
+
     private func resetVolumeScrollSession() {
         volumeScrollSession.reset()
         brightnessScrollSession.reset()
@@ -2181,6 +2311,7 @@ final class StatusBarController: NSObject {
         // Any path that closes the summary also takes the attached detail with
         // it, without letting the detail close clear the remembered route.
         if detailPanel.isShown {
+            rememberDetailHeight()
             isDetailPanelClosing = true
             detailPanel.performClose(nil)
             isDetailPanelClosing = false
@@ -2453,8 +2584,11 @@ final class StatusBarController: NSObject {
         presentAnimationPhase(effectivePhase, in: context)
     }
 
+    /// Renders a DIY status strip frame into the menu bar button, reusing the
+    /// charging frame cache for a steady charging phase and presenting the
+    /// animation layer for an animated one.
     private func presentStrip(_ strip: StatusStrip, scene: IconSceneState, button: NSStatusBarButton,
-                              iconSize: CGFloat, backingScale: CGFloat, appearance: NSAppearance,
+                              iconSize: Double, backingScale: CGFloat, appearance: NSAppearance,
                               phase: ChargingEffectPhase?) {
         if stripRenderKey == nil {
             resetStaticPresentation()
@@ -2689,12 +2823,12 @@ final class StatusBarController: NSObject {
     /// Keeps the static icon on the user's UI refresh interval while the
     /// charging effect is not presenting frames. An active animation keeps the
     /// 20-fps floor so the effect never slows to the data cadence.
-    private func applyIconRenderCadence(refreshIntervalSeconds: Int? = nil) {
+    private func applyIconRenderCadence() {
         let animating = isMenuBarChargingEffectEnabled && currentChargingEffectPhase != nil
         let floor = animating
             ? IconRenderCoalescer.defaultMinimumInterval
             : max(IconRenderCoalescer.defaultMinimumInterval,
-                  TimeInterval(refreshIntervalSeconds ?? settings.hardwareUIRefreshIntervalSeconds))
+                  TimeInterval(settings.hardwareUIRefreshIntervalSeconds))
         renderCoalescer.setMinimumInterval(floor)
     }
 

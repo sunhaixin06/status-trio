@@ -6,6 +6,9 @@ import Foundation
 /// Helper opt-in, consent, telemetry, onboarding, shortcuts, development/test
 /// state, migration inputs and device identities are not portable. Language
 /// belongs to Localization and is handled by the transfer document/session.
+/// `enablesChargeToFullCancel` is deliberately device-local too: enabling it
+/// writes a system charge limit on cancel, so it keeps the confirmation the
+/// Settings switch exists for instead of arriving through an import.
 @MainActor
 enum SettingsPreferenceCatalog {
     private typealias Value = SettingsTransferValue
@@ -47,6 +50,8 @@ enum SettingsPreferenceCatalog {
                 warnings.append(contentsOf: prepared.warnings)
             } else if key == SettingsStore.statusStripLayoutDefaultsKey,
                       case let .string(raw) = value, let layout = StatusStripLayout(storedValue: raw) {
+                // DIY: legacy strip layout names are accepted on import and
+                // written back as one of the three current layouts.
                 result[key] = .string(layout.rawValue)
             } else if preference.isValid(value) {
                 result[key] = value
@@ -199,6 +204,8 @@ enum SettingsPreferenceCatalog {
                    default: SettingsStore.defaultHighEnergyAppsRefreshIntervalSeconds,
                    range: SettingsStore.highEnergyAppsRefreshIntervalRange, step: 5),
             boolean("showsChargeToFullNowButton", \.showsChargeToFullNowButton, default: true),
+            boolean("showsLegacyChargeToFullButton", \.showsLegacyChargeToFullButton, default: false),
+            enumeration("legacySleepPolicy", \.legacySleepPolicy, default: .pauseCharging),
             boolean("showsBatteryPowerModeButtons", \.showsBatteryPowerModeButtons, default: true),
             number("batteryCriticalThreshold", \.batteryCriticalThreshold,
                    default: SettingsStore.defaultBatteryCriticalThreshold, range: SettingsStore.batteryCriticalThresholdRange, step: 1),
@@ -254,10 +261,15 @@ enum SettingsPreferenceCatalog {
             menuBarInstancesPreference,
             boolean("popupPanelScrollAdjustsVolume", \.popupPanelScrollAdjustsVolume,
                     default: SettingsStore.defaultPopupPanelScrollAdjustsVolume),
+            boolean("popupPanelScrollWheelAdjustsSliders", \.popupPanelScrollWheelAdjustsSliders,
+                    default: SettingsStore.defaultPopupPanelScrollWheelAdjustsSliders),
             boolean("returnsToSummaryOnOpen", \.returnsToSummaryOnOpen, default: false),
             enumeration("quickActionColumns", \.quickActionColumns, default: .four),
+            enumeration("quickActionTileHeight", \.quickActionTileHeight, default: .loose),
             boolean("showsPanelDetailsAlongside", \.showsPanelDetailsAlongside, default: false),
             boolean("showsPanelOnHover", \.showsPanelOnHover, default: false),
+            enumeration("panelOpenAnimation", \.panelOpenAnimation, default: .fade,
+                        allowed: PanelOpenAnimation.allCases),
             number("popupScrollWheelStepPercent", \.popupScrollWheelStepPercent,
                    default: SettingsStore.defaultPopupScrollWheelStepPercent,
                    range: SettingsStore.popupScrollWheelStepPercentRange, step: 0.5),
@@ -353,6 +365,9 @@ enum SettingsPreferenceCatalog {
                    range: SettingsStore.hardwareSpeedCapRange, step: 1),
             enumeration("hardwareSpeedUnitStyle", \.hardwareSpeedUnitStyle,
                         default: .standard, allowed: SpeedUnitStyle.allCases),
+            enumeration("hardwareTemperatureUnitStyle",
+                        \.hardwareRingConfiguration.temperatureUnitStyle,
+                        default: .compact, allowed: TemperatureUnitStyle.allCases),
             boolean("showsHardwareRings", \.showsHardwareRings, default: true),
             boolean("showsHardwareSummaryRow", \.showsHardwareSummaryRow, default: true),
             boolean("showsHardwareTopApps", \.showsHardwareTopApps, default: true),

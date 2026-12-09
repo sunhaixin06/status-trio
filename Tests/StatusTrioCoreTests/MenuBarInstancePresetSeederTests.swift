@@ -37,24 +37,6 @@ final class MenuBarInstancePresetSeederTests: XCTestCase {
         )
     }
 
-    func testDIYSeedsDisabledPresetsAndKeepsUserSelections() {
-        let store = scratchStore()
-        let localization = makeLocalization()
-        MenuBarInstancePresetSeeder.ensureBuiltIns(
-            store: store, localization: localization, enableNewPresets: false
-        )
-        XCTAssertEqual(store.menuBarInstances.instances.count, MenuBarPreset.allCases.count)
-        XCTAssertFalse(store.menuBarInstances.instances.contains(where: \.isEnabled))
-
-        guard var selected = store.menuBarInstances.instances.first else { return }
-        selected.isEnabled = true
-        store.updateMenuBarInstance(selected)
-        MenuBarInstancePresetSeeder.ensureBuiltIns(
-            store: store, localization: localization, enableNewPresets: false
-        )
-        XCTAssertEqual(store.menuBarInstances.instances.filter(\.isEnabled).map(\.id), [selected.id])
-    }
-
     func testSeedingIsIdempotent() {
         let store = scratchStore()
         let localization = makeLocalization()

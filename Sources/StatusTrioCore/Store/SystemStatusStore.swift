@@ -17,7 +17,7 @@ private enum BluetoothDemandSource: Hashable {
     case popover
     case settings
     case selectedDeviceIcon
-    case airPodsIcon
+    case iconBluetoothSource
     case backgroundRefresh
     case audioListeningModes
     case legacyToggle
@@ -214,6 +214,7 @@ final class SystemStatusStore: ObservableObject {
     private let helperReadiness: any HelperReadinessProviding
 
     private let batteryMonitor: any BatteryMonitoring
+    private var batteryBurstTask: Task<Void, Never>?
     private let wifiMonitor: any WiFiMonitoring
     private let connectionMonitor: (any NetworkConnectionMonitoring)?
     private let vpnMonitor: (any VPNMonitoring)?
@@ -343,13 +344,11 @@ final class SystemStatusStore: ObservableObject {
     private var bluetoothSettingsDemandTokens: Set<BluetoothSettingsDemandToken> = []
     private var legacyBluetoothSettingsDemandClaimCount = 0
     private var isLegacyBluetoothDemandEnabled = false
+    private var isIconBluetoothDemandActive = false
     private var isBluetoothAuthorizationRequestPending = false
     private var isReconcilingBluetoothDemand = false
     private var needsBluetoothDemandReconciliation = false
     private var appliedBluetoothDemandSources: Set<BluetoothDemandSource> = []
-    private var usesAirPodsIcon = false
-    private var selectedAirPodsIconAddress: String?
-    private(set) var airPodsIconBatteryClaimed = false
     private var bluetoothProfilerReaderToken: BluetoothProfilerReportCache.ReaderToken?
     /// Whether the wired link panel is the open detail panel. The controller
     /// itself follows the connection; this only records that the panel is on
@@ -750,6 +749,7 @@ final class SystemStatusStore: ObservableObject {
         bluetoothAuthorizationCancellable = nil
         bluetoothSettingsDemandTokens.removeAll()
         legacyBluetoothSettingsDemandClaimCount = 0
+        isIconBluetoothDemandActive = false
         boundBluetoothSettings = nil
         inputUpdateTask?.cancel()
         inputUpdateTask = nil
@@ -808,9 +808,6 @@ final class SystemStatusStore: ObservableObject {
         wifiNetworks.deactivate()
         primaryLink.deactivate()
         localIP.deactivate()
-        bluetoothDevices.releaseBackgroundBatteryLevels(IconSourceDemandBridge.batteryLevelsToken)
-        bluetoothDevices.releaseActivation(IconSourceDemandBridge.batteryLevelsToken)
-        airPodsIconBatteryClaimed = false
         bluetoothDevices.releaseTransientState()
         releaseBluetoothProfilerReader()
         bluetoothListeningModes.shutdown()
@@ -975,6 +972,19 @@ final class SystemStatusStore: ObservableObject {
         reconcileBluetoothDemand()
     }
 
+    /// Marks the icon's Bluetooth source (an AirPods ring, or a Bluetooth
+    /// centre) as an owning consumer of the controller. The menu bar icon is
+    /// always visible, so its source needs the device rows and live levels in
+    /// the background. Without a demand source here the ordinary empty-demand
+    /// path calls `releaseTransientState()`, which resets availability and
+    /// drops the rows the icon reads — leaving the icon and the panel stuck on
+    /// their loading placeholder. Called by the icon demand wiring.
+    func setIconBluetoothDemand(_ active: Bool) {
+        guard !hasStopped, isIconBluetoothDemandActive != active else { return }
+        isIconBluetoothDemandActive = active
+        reconcileBluetoothDemand()
+    }
+
     /// The Bluetooth page owns a consumer only while it is actually visible.
     /// Merely opening Settings on another page must not start CoreBluetooth.
     func setBluetoothSettingsVisible(_ visible: Bool) {
@@ -1070,28 +1080,6 @@ final class SystemStatusStore: ObservableObject {
             }
             .store(in: &bluetoothSettingsCancellables)
 
-        settings.iconPresentationPublisher
-            .map { IconSourceDemandPolicy.requiresAirPodsBattery(in: $0.iconConfiguration, bindings: $0.slotBindings) }
-            .removeDuplicates()
-            .combineLatest(settings.$_airPodsIconDeviceAddress.removeDuplicates())
-            .sink { [weak self] usesAirPods, address in
-                guard let self else { return }
-                self.usesAirPodsIcon = usesAirPods
-                self.selectedAirPodsIconAddress = address
-                self.reconcileBluetoothDemand()
-            }
-            .store(in: &bluetoothSettingsCancellables)
-
-        bluetoothDevices.$devices
-            .dropFirst()
-            .removeDuplicates()
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard let self, self.usesAirPodsIcon else { return }
-                self.reconcileBluetoothDemand()
-            }
-            .store(in: &bluetoothSettingsCancellables)
-
         updateVolumeDetailsAfterSettingsChange(
             previouslyNeeded: previouslyNeededVolumeDetails
         )
@@ -1115,6 +1103,10 @@ final class SystemStatusStore: ObservableObject {
     private func currentBluetoothDemandSources() -> Set<BluetoothDemandSource> {
         var sources: Set<BluetoothDemandSource> = []
 
+        if isIconBluetoothDemandActive {
+            sources.insert(.iconBluetoothSource)
+        }
+
         let isPopoverBluetoothVisible: Bool
         if hasBluetoothSettingsBinding {
             isPopoverBluetoothVisible = isPopoverVisible
@@ -1127,7 +1119,6 @@ final class SystemStatusStore: ObservableObject {
                bluetoothSettingsSnapshot.bluetoothNetworkIconDeviceAddress?.isEmpty == false {
                 sources.insert(.selectedDeviceIcon)
             }
-            if usesAirPodsIcon { sources.insert(.airPodsIcon) }
             let backgroundEligible = bluetoothSettingsSnapshot.showsAppleDevicesAndBattery
                 && bluetoothSettingsSnapshot.showsBluetoothBatteryLevels
                 && bluetoothSettingsSnapshot.showsBluetoothDeviceList
@@ -1209,19 +1200,6 @@ final class SystemStatusStore: ObservableObject {
             && !sources.isEmpty
             && (canActivateWithoutExplicitIntent || explicitActivation)
 
-        let iconToken = IconSourceDemandBridge.batteryLevelsToken
-        let needsIconMonitor = shouldRead && canActivateWithoutExplicitIntent
-            && (sources.contains(.airPodsIcon) || sources.contains(.selectedDeviceIcon))
-        let needsAirPodsBattery = needsIconMonitor && sources.contains(.airPodsIcon)
-            && bluetoothSettingsSnapshot.refreshesAppleBatteriesInBackground
-            && AirPodsBatteryIconSnapshot.hasConnectedSelection(
-                devices: bluetoothDevices.devices, selectedAddress: selectedAirPodsIconAddress)
-        if !needsAirPodsBattery && airPodsIconBatteryClaimed {
-            airPodsIconBatteryClaimed = false
-            bluetoothDevices.releaseBackgroundBatteryLevels(iconToken)
-        }
-        if !needsIconMonitor { bluetoothDevices.releaseActivation(iconToken) }
-
         if shouldRead {
             if !bluetoothDevices.isActive {
                 acquireBluetoothProfilerReader()
@@ -1233,13 +1211,6 @@ final class SystemStatusStore: ObservableObject {
                 // panel opened while a background or Settings demand is already
                 // active needs an explicit fresh read.
                 bluetoothDevices.refresh()
-            }
-            if needsIconMonitor {
-                bluetoothDevices.requestActivation(iconToken)
-                if needsAirPodsBattery && !airPodsIconBatteryClaimed {
-                    airPodsIconBatteryClaimed = true
-                    bluetoothDevices.requestBackgroundBatteryLevels(iconToken)
-                }
             }
             if explicitAuthorizationRequest,
                bluetoothDevices.authorization != .notDetermined {
@@ -1285,6 +1256,24 @@ final class SystemStatusStore: ObservableObject {
 
     func refreshForPopoverOpening() {
         setPopoverVisible(true)
+    }
+
+    /// Re-reads the battery immediately and twice more shortly after. A legacy
+    /// (firmware) charge command can change the charging state without an IOPS
+    /// power-source notification, so the panel subtitle would otherwise stay on
+    /// "已连接电源" until the fallback poll. The short burst covers the moment the
+    /// hardware actually flips between charging and not charging.
+    func refreshBatteryBurst() {
+        batteryMonitor.refresh()
+        batteryBurstTask?.cancel()
+        batteryBurstTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled, let self, !self.hasStopped else { return }
+            self.batteryMonitor.refresh()
+            try? await Task.sleep(for: .milliseconds(1300))
+            guard !Task.isCancelled, !self.hasStopped else { return }
+            self.batteryMonitor.refresh()
+        }
     }
 
     func bindExternalVolumeSettings(_ settings: SettingsStore) {

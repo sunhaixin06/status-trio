@@ -222,6 +222,19 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .transferable
             d.provider = "core"
         },
+        pref("panel.behavior.openAnimation", "面板打开动画", "panel", .enumeration, "打开状态面板时的过渡效果。选择“无动画”后面板立即显示。") { d in
+            d.uiPath = "设置 › 状态面板 › 打开动画"
+            d.options = [
+                opt("fade", "淡入", "短暂淡入，不移动。"),
+                opt("drop", "下移淡入", "从菜单栏下方轻轻落下并淡入。"),
+                opt("slide", "侧滑淡入", "从菜单栏图标一侧滑出并淡入。"),
+                opt("quick", "快速淡入", "更短的淡入，几乎立即显示。"),
+                opt("none", "无动画", "立即显示，不做过渡。"),
+            ]
+            d.storageKey = "panelOpenAnimation"
+            d.accessPolicy = .transferable
+            d.provider = "core"
+        },
         pref("panel.behavior.keepOpenWhenOpeningSettings", "打开设置时保持面板", "panel", .boolean, "从状态面板打开设置时保持面板不关闭。") { d in
             d.uiPath = "设置 › 状态面板 › 打开设置时保持面板"
             d.storageKey = "keepsStatusPanelOpenWhenOpeningSettings"
@@ -344,6 +357,15 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .transferable
             d.provider = "core"
         },
+        pref("icon.footer.metric", "底部指标的具体指标", "icon", .enumeration, "底部指标来源选择“硬件指标”时，具体显示哪个指标。") { d in
+            d.uiPath = "设置 › 图标 › 底部指标 › 指标"
+            d.optionsProvider = "hardware.ringMetrics"
+            d.effectiveWhen = .equals(preference: "icon.footer.source", value: s("metric"))
+            d.storageKey = "bottomIndicatorMetric"
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+
         pref("icon.statusStrip.layout", "状态条布局", "icon", .enumeration, "菜单栏和 Dock 共用的 DIY 状态条排版。") { d in
             d.uiPath = "设置 › 应用图标 › 整体外观"
             d.defaultValue = s("unified")
@@ -352,21 +374,6 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
-        pref("icon.footer.metric", "底部指标的具体指标", "icon", .enumeration, "底部指标来源选择“硬件指标”时，具体显示哪个指标。") { d in
-            d.uiPath = "设置 › 图标 › 底部指标 › 指标"
-            d.options = [
-                opt("cpuUsage", "CPU 占用"), opt("gpuUsage", "GPU 占用"),
-                opt("memoryUsage", "内存使用"), opt("memoryPressure", "内存压力"),
-                opt("cpuTemperature", "CPU 温度"), opt("gpuTemperature", "GPU 温度"),
-                opt("batteryTemperature", "电池温度"), opt("fan", "风扇"),
-                opt("downloadSpeed", "下载速度"), opt("uploadSpeed", "上传速度"),
-            ]
-            d.effectiveWhen = .equals(preference: "icon.footer.source", value: s("metric"))
-            d.storageKey = "bottomIndicatorMetric"
-            d.accessPolicy = .profileSafe
-            d.provider = "core"
-        },
-
         pref("icon.footer.metricTextScale", "自定义读数大小", "icon", .number, "自定义指标的数值与单位的字号倍率。") { d in
             d.uiPath = "设置 › 应用图标 › 底部显示 › 读数大小"
             d.defaultValue = n(StatusStrip.defaultMetricTextScale)
@@ -768,11 +775,24 @@ enum SettingsSemanticCatalog {
             d.storageKey = "quickActionIDs"
             d.accessPolicy = describedNotWritable
         },
-        pref("quickActions.columns", "每行快捷操作数量", "battery", .enumeration, "状态面板快捷操作网格每行显示的方块数量。4 个是默认布局；5 个时每个方块变小、行高变矮，面板总高度随之降低。") { d in
+        pref("quickActions.columns", "每行快捷操作数量", "battery", .enumeration, "状态面板快捷操作网格每行显示的方块数量，可选 2 到 5 个。只决定方块宽度，高度由 quickActions.tileHeight 单独决定。") { d in
             d.uiPath = "设置 › 快捷操作 › 面板"
-            d.options = [opt("four", "4 个"), opt("five", "5 个")]
+            d.options = [
+                opt("two", "2 个"), opt("three", "3 个"),
+                opt("four", "4 个"), opt("five", "5 个")
+            ]
             d.defaultValue = s("four")
             d.storageKey = "quickActionColumns"
+            d.accessPolicy = .transferable
+            d.provider = "core"
+        },
+        pref("quickActions.tileHeight", "快捷操作方块高度", "battery", .enumeration, "状态面板快捷操作方块的统一高度，与每行数量无关。紧凑等同旧的每行 5 个高度，宽松等同旧的每行 4 个高度，标准居中。") { d in
+            d.uiPath = "设置 › 快捷操作 › 面板"
+            d.options = [
+                opt("compact", "紧凑"), opt("standard", "标准"), opt("loose", "宽松")
+            ]
+            d.defaultValue = s("loose")
+            d.storageKey = "quickActionTileHeight"
             d.accessPolicy = .transferable
             d.provider = "core"
         },
@@ -893,6 +913,23 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 电池 › 立即充满按钮"
             d.storageKey = "showsChargeToFullNowButton"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
+        pref("battery.chargeToFullCancel.enabled", "启用取消立即充满", "battery", .boolean, "取消时把系统充电上限改回设定值。使用取消功能会修改电池充电上限。") { d in
+            d.uiPath = "设置 › 电池 › 取消立即充满"
+            d.storageKey = "enablesChargeToFullCancel"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
+        pref("battery.legacyChargeLimit.panelButton", "面板显示立即充满按钮（13–15）", "battery", .boolean, "macOS 13–15 的充电上限限制组：是否在电池面板显示“立即充满电”按钮。") { d in
+            d.uiPath = "设置 › 电池 › 充电上限限制 › 在面板中显示按钮"
+            d.storageKey = "showsLegacyChargeToFullButton"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
+        pref("battery.legacyChargeLimit.sleepPolicy", "睡眠充电策略（13–15）", "battery", .enumeration, "macOS 13–15 持有上限时的睡眠行为：暂停充电，或充到上限前不睡眠。") { d in
+            d.uiPath = "设置 › 电池 › 充电上限限制 › 睡眠时"
+            d.storageKey = "legacySleepPolicy"
+            d.options = [
+                opt("pauseCharging", "暂停充电"),
+                opt("keepAwakeUntilLimit", "充到上限前不睡眠"),
+            ]
+            d.accessPolicy = .profileSafe; d.provider = "core"
+        },
         pref("battery.automation.controlsLowPowerMode", "允许控制低电量模式", "battery", .boolean, "允许 App 控制系统低电量模式。具有系统影响；仅授权写入，快捷操作网格是否显示低电量/高电量由 quickActions.enabledIDs 决定。") { d in
             d.uiPath = "设置 › 电池 › 低电量模式控制"
             d.storageKey = "controlsLowPowerMode"; d.accessPolicy = systemRestricted; d.provider = "core"
@@ -925,9 +962,9 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 电池 › 符号缩放"
             d.storageKey = "batterySymbolScale"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
-        pref("battery.chargeToFullRestoreLimit", "充满后恢复的充电上限", "battery", .number, "立即充满电后恢复到该充电上限百分比。") { d in
-            d.uiPath = "设置 › 电池 › 充满后恢复上限"
-            d.range = SettingsNumericRange(min: 0, max: 100); d.unit = "%"
+        pref("battery.chargeToFullRestoreLimit", "取消后恢复的充电上限", "battery", .number, "取消“立即充满电”时，把系统充电上限设回这个百分比（80–95）。") { d in
+            d.uiPath = "设置 › 电池 › 取消后恢复的充电上限"
+            d.range = SettingsNumericRange(min: 80, max: 95); d.unit = "%"
             d.storageKey = "chargeToFullRestoreLimit"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
         pref("battery.highEnergyApps.refreshIntervalSeconds", "高耗能 App 刷新间隔", "battery", .number, "高耗能 App 列表的刷新间隔。") { d in
@@ -998,6 +1035,10 @@ enum SettingsSemanticCatalog {
         pref("panel.behavior.scrollWheelStepPercent", "滚轮步进百分比", "panel", .number, "面板滚轮每次调整的百分比步进。") { d in
             d.uiPath = "设置 › 状态面板 › 滚轮步进"
             d.unit = "%"; d.storageKey = "popupScrollWheelStepPercent"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
+        pref("panel.behavior.scrollWheelAdjustsSliders", "滚轮调节滑杆", "panel", .boolean, "鼠标滚轮在音量、亮度与输入滑杆上滚动时调整数值；关闭后改为滚动面板，避免误改。") { d in
+            d.uiPath = "设置 › 状态面板 › 面板滚动 › 滚轮调节滑杆"
+            d.defaultValue = b(true); d.storageKey = "popupPanelScrollWheelAdjustsSliders"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
         pref("network.chart.fixedScale", "网络图表固定刻度", "network", .boolean, "网络速度图表使用固定刻度而非自适应。") { d in
             d.uiPath = "设置 › 网络 › 图表固定刻度"
@@ -1122,33 +1163,47 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = SettingsAccessPolicy(uiAccessible: true, developmentProfile: false, transferable: false, externalRead: false, externalWrite: false, requiresConfirmation: false, containsSensitiveInfo: true, systemSideEffect: false)
             d.provider = "core"
         },
-        pref("audio.volumeDisplayStyle", "音量指示样式", "audio", .enumeration, "底部音量指示使用四点、横条或竖条。") { d in
+        pref("audio.volumeDisplayStyle", "音量指示样式", "audio", .enumeration, "底部音量指示使用点阵或弧线。") { d in
             d.uiPath = "设置 › 音量 › 指示样式"
-            d.options = [opt("dots", "四点"), opt("arc", "横条"), opt("verticalBar", "竖条")]
+            d.options = [opt("dots", "点阵"), opt("arc", "弧线")]
             d.storageKey = "volumeDisplayStyle"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
-        pref("battery.bottomIndicatorStyle", "电池底部指示样式", "battery", .enumeration, "底部电池指示使用四点、横条或竖条。") { d in
+        pref("battery.bottomIndicatorStyle", "电池底部指示样式", "battery", .enumeration, "底部电池指示使用点阵或弧线。") { d in
             d.uiPath = "设置 › 电池 › 指示样式"
-            d.options = [opt("dots", "四点"), opt("arc", "横条"), opt("verticalBar", "竖条")]
+            d.options = [opt("dots", "点阵"), opt("arc", "弧线")]
             d.storageKey = "batteryBottomIndicatorStyle"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
-        pref("hardware.metricBottomIndicatorStyle", "硬件指标底部样式", "hardware", .enumeration, "底部硬件指标使用四点、横条或竖条。") { d in
+        pref("hardware.metricBottomIndicatorStyle", "硬件指标底部样式", "hardware", .enumeration, "底部硬件指标使用点阵或弧线。") { d in
             d.uiPath = "设置 › 监控 › 底部指标样式"
-            d.options = [opt("dots", "四点"), opt("arc", "横条"), opt("verticalBar", "竖条")]
+            d.options = [opt("dots", "点阵"), opt("arc", "弧线")]
             d.storageKey = "metricBottomIndicatorStyle"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
-        pref("hardware.speedUnitStyle", "速率单位显示", "hardware", .enumeration,
-             "网络与磁盘速度在状态面板和菜单栏中的单位写法（标准 12.5 MB/s / 紧凑 12.5M/s / 极简 12.5M）。") { d in
+        pref("hardware.speedUnitStyle", "速率单位显示", "hardware", .enumeration, "网络与磁盘速度在状态面板和菜单栏中的单位写法（标准 12.5 MB/s / 紧凑 12.5M/s / 极简 12.5M）。") { d in
             d.uiPath = "设置 › 监控 › 速率单位"
-            d.options = [opt("standard", "标准"), opt("compact", "紧凑"), opt("minimal", "极简")]
+            d.options = [
+                opt("standard", "标准"),
+                opt("compact", "紧凑"),
+                opt("minimal", "极简"),
+            ]
             d.defaultValue = s("standard")
             d.storageKey = "hardwareSpeedUnitStyleV1"
             d.accessPolicy = .transferable
             d.provider = "core"
         },
-        pref("network.wifiBottomIndicatorStyle", "Wi-Fi 底部样式", "network", .enumeration, "底部 Wi-Fi 指示使用四点、横条或竖条。") { d in
+        pref("hardware.temperatureUnitStyle", "温度单位", "hardware", .enumeration, "菜单栏和 Dock 图标环、菜单栏文字中的温度写法（紧凑 50° / 完整 50°C）；详情页始终显示完整单位。") { d in
+            d.uiPath = "设置 › 监控 › 温度单位"
+            d.options = [
+                opt("compact", "紧凑 50°"),
+                opt("full", "完整 50°C"),
+            ]
+            d.defaultValue = s("compact")
+            d.storageKey = "hardwareRingConfigurationV1"
+            d.accessPolicy = .transferable
+            d.provider = "core"
+        },
+        pref("network.wifiBottomIndicatorStyle", "Wi-Fi 底部样式", "network", .enumeration, "底部 Wi-Fi 指示使用点阵或弧线。") { d in
             d.uiPath = "设置 › 网络 › 底部样式"
-            d.options = [opt("dots", "四点"), opt("arc", "横条"), opt("verticalBar", "竖条")]
+            d.options = [opt("dots", "点阵"), opt("arc", "弧线")]
             d.storageKey = "wifiBottomIndicatorStyle"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
         pref("hardware.ring.memoryDisplayMode", "内存环显示模式", "hardware", .enumeration, "内存环显示已用、剩余或内存压力。") { d in

@@ -103,7 +103,9 @@ final class SettingsStore: ObservableObject {
     static let iconSizeRange: ClosedRange<Double> = 16...36
     static let defaultIconSize: Double = 24
     static let iconSizeDefaultsKey = "menuBarIconSize"
+    /// DIY status strip: which strip layout the menu bar draws.
     nonisolated static let statusStripLayoutDefaultsKey = "statusStripLayout"
+    /// DIY status strip: the footer/metric reading scale inside the strip.
     nonisolated static let footerMetricTextScaleDefaultsKey = "footerMetricTextScale"
 
     static let batteryCriticalThresholdRange: ClosedRange<Double> = 0...100
@@ -118,8 +120,9 @@ final class SettingsStore: ObservableObject {
     /// usable fraction of the circle instead of a hairline at 1%.
     static let batteryFullThresholdRange: ClosedRange<Double> = 50...100
     static let defaultBatteryFullThreshold: Double = Double(BatteryIconOptions.defaultFullThreshold)
-    /// The charge limit restored when the user cancels Charge to Full Now.
-    /// 100 means "no limit", so cancelling re-enables normal charging to 100%.
+    /// The charge limit the user cancels Charge to Full Now back to.
+    /// macOS does not report the pre-override limit while its temporary
+    /// override runs, so cancelling writes this explicit value back.
     static let chargeToFullRestoreLimitRange: ClosedRange<Double> = 80...95
     static let defaultChargeToFullRestoreLimit: Double = 95
     static let chargeToFullRestoreLimitDefaultsKey = "chargeToFullRestoreLimit"
@@ -148,6 +151,7 @@ final class SettingsStore: ObservableObject {
     /// Missing or unknown values fall back to four, so a downgrade or a
     /// corrupted default keeps the established grid.
     static let quickActionColumnsDefaultsKey = "quickActionColumns"
+    static let quickActionTileHeightDefaultsKey = "quickActionTileHeight"
     /// Records which quick-action migration ran. Version 2 introduces the full
     /// ordered list; a stored list is authoritative whatever the value is.
     static let quickActionConfigurationVersionDefaultsKey = "quickActionConfigurationVersion"
@@ -160,6 +164,9 @@ final class SettingsStore: ObservableObject {
     static let highEnergyAppsRefreshIntervalRange: ClosedRange<Double> = 5...60
     static let defaultHighEnergyAppsRefreshIntervalSeconds: Double = 10
     static let showsChargeToFullNowButtonDefaultsKey = "showsChargeToFullNowButton"
+    static let enablesChargeToFullCancelDefaultsKey = "enablesChargeToFullCancel"
+    static let showsLegacyChargeToFullButtonDefaultsKey = "showsLegacyChargeToFullButton"
+    static let legacySleepPolicyDefaultsKey = "legacySleepPolicy"
     static let showsBatteryPowerModeButtonsDefaultsKey = "showsBatteryPowerModeButtons"
     static let showsChargingIndicatorDefaultsKey = "showsChargingIndicator"
     /// Legacy single-surface preference retained only for migration.
@@ -221,6 +228,10 @@ final class SettingsStore: ObservableObject {
     /// to `.classicMaterial` so a downgrade never selects an unavailable
     /// background (issue #233).
     static let panelBackgroundStyleDefaultsKey = "panelBackgroundStyle"
+
+    /// Raw value of `PanelOpenAnimation`. Missing or unknown values fall back
+    /// to the historical short fade.
+    static let panelOpenAnimationDefaultsKey = "panelOpenAnimation"
     /// Colour selection for the status panel's level sliders (volume,
     /// brightness, microphone). Defaults to `.automatic` (label colour: white on
     /// a dark panel, black on a light one); stored as a hand-parseable string (#359).
@@ -466,6 +477,8 @@ final class SettingsStore: ObservableObject {
     static let legacyPopupVolumeScrollScopeDefaultsKey = "popupVolumeScrollScope"
     static let popupPanelScrollAdjustsVolumeDefaultsKey = "popupPanelScrollAdjustsVolume"
     static let defaultPopupPanelScrollAdjustsVolume = false
+    static let popupPanelScrollWheelAdjustsSlidersDefaultsKey = "popupPanelScrollWheelAdjustsSliders"
+    static let defaultPopupPanelScrollWheelAdjustsSliders = true
     static let popupVolumeScrollDirectionDefaultsKey = "popupVolumeScrollDirection"
     static let defaultPopupVolumeScrollDirection: PopupVolumeScrollDirection = .up
     static let popupVolumeNaturalScrollingDefaultsKey = "popupVolumeNaturalScrolling"
@@ -625,6 +638,16 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// How the status panel appears when it is opened.
+    @Published var panelOpenAnimation: PanelOpenAnimation {
+        didSet {
+            defaults.set(
+                panelOpenAnimation.rawValue,
+                forKey: Self.panelOpenAnimationDefaultsKey
+            )
+        }
+    }
+
     /// The action performed when the user right-clicks the menu-bar icon.
     /// Defaults to the historical context menu; an unknown stored raw value
     /// falls back to it as well.
@@ -663,10 +686,13 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// DIY status strip: the menu-bar layout that replaces the circular icon.
     @Published var statusStripLayout: StatusStripLayout {
         didSet { persist(statusStripLayout.rawValue, forKey: Self.statusStripLayoutDefaultsKey) }
     }
 
+    /// DIY status strip: text scale for the footer/metric reading. Clamped to
+    /// the range the strip renderer can lay out without clipping.
     @Published var footerMetricTextScale: Double {
         didSet {
             let clamped = StatusStrip.clampedMetricTextScale(footerMetricTextScale)
@@ -705,15 +731,16 @@ final class SettingsStore: ObservableObject {
         isCoalescingSliderWrite = false
     }
 
-    func setFooterMetricTextScaleFromSlider(_ value: Double) {
-        isCoalescingSliderWrite = true
-        footerMetricTextScale = value
-        isCoalescingSliderWrite = false
-    }
-
     func setWiFiSymbolScaleFromSlider(_ value: Double) {
         isCoalescingSliderWrite = true
         wifiSymbolScale = value
+        isCoalescingSliderWrite = false
+    }
+
+    /// DIY status strip: slider entry point for the footer/metric text scale.
+    func setFooterMetricTextScaleFromSlider(_ value: Double) {
+        isCoalescingSliderWrite = true
+        footerMetricTextScale = value
         isCoalescingSliderWrite = false
     }
 
@@ -793,17 +820,28 @@ final class SettingsStore: ObservableObject {
                 quickActionIDs.map(\.rawValue),
                 forKey: Self.quickActionIDsDefaultsKey
             )
+            PersonalActions.shared.stopHiddenActions(keeping: quickActionIDs)
         }
     }
     /// How many quick-action tiles share one row in the status panel. Four is
-    /// the shipped layout; five shrinks each square (and the row) so the panel
-    /// gets a little shorter.
+    /// the shipped layout; the count changes the tile width only.
     @Published var quickActionColumns: QuickActionColumns = .four {
         didSet {
             guard quickActionColumns != oldValue else { return }
             defaults.set(
                 quickActionColumns.rawValue,
                 forKey: Self.quickActionColumnsDefaultsKey
+            )
+        }
+    }
+    /// How tall a quick-action tile is, the same for every column count. The
+    /// default matches the height the old four-column square had.
+    @Published var quickActionTileHeight: QuickActionTileHeight = .loose {
+        didSet {
+            guard quickActionTileHeight != oldValue else { return }
+            defaults.set(
+                quickActionTileHeight.rawValue,
+                forKey: Self.quickActionTileHeightDefaultsKey
             )
         }
     }
@@ -860,6 +898,39 @@ final class SettingsStore: ObservableObject {
             defaults.set(
                 showsChargeToFullNowButton,
                 forKey: Self.showsChargeToFullNowButtonDefaultsKey
+            )
+        }
+    }
+
+    /// Whether the panel offers "Cancel Charge to Full" and may write the
+    /// system charge limit back. Off by default: cancelling changes the user's
+    /// battery charge limit, so it is an explicit opt-in.
+    @Published var enablesChargeToFullCancel: Bool {
+        didSet {
+            defaults.set(
+                enablesChargeToFullCancel,
+                forKey: Self.enablesChargeToFullCancelDefaultsKey
+            )
+        }
+    }
+
+    /// Low versions (macOS 13–15): whether the battery panel shows the
+    /// "立即充满电" button for the legacy limiter.
+    @Published var showsLegacyChargeToFullButton: Bool {
+        didSet {
+            defaults.set(
+                showsLegacyChargeToFullButton,
+                forKey: Self.showsLegacyChargeToFullButtonDefaultsKey
+            )
+        }
+    }
+
+    /// Low versions (macOS 13–15): sleep behaviour while a ceiling is held.
+    @Published var legacySleepPolicy: LegacySleepPolicy {
+        didSet {
+            defaults.set(
+                legacySleepPolicy.rawValue,
+                forKey: Self.legacySleepPolicyDefaultsKey
             )
         }
     }
@@ -1091,11 +1162,10 @@ final class SettingsStore: ObservableObject {
         }
     }
 
-    /// The charge limit restored when the user cancels Charge to Full Now.
+    /// The charge limit the user cancels Charge to Full Now back to.
     ///
     /// macOS removes the persisted limit while its own temporary override runs,
-    /// so an explicit setting is more reliable than guessing the old value.
-    /// 100 means "no limit": cancelling simply resumes normal charging to 100%.
+    /// so cancelling writes this explicit value back instead of guessing.
     @Published var chargeToFullRestoreLimit: Double {
         didSet {
             let clamped = Self.clampedChargeToFullRestoreLimit(
@@ -2340,6 +2410,8 @@ final class SettingsStore: ObservableObject {
         bottomIndicatorStyle(for: bottomIndicatorSource)
     }
 
+    /// Writes the style for the selected bottom source, so the DIY appearance
+    /// comparison can preview a style without changing the chosen source.
     func setBottomIndicatorStyle(_ style: VolumeDisplayStyle) {
         switch bottomIndicatorSource {
         case .volume, .hidden: volumeDisplayStyle = style
@@ -2608,6 +2680,9 @@ final class SettingsStore: ObservableObject {
                 enabledPopupSections.map(\.rawValue).sorted(),
                 forKey: Self.enabledPopupSectionsDefaultsKey
             )
+            if !enabledPopupSections.contains(.quickActions) {
+                PersonalActions.shared.stopHiddenActions(keeping: [])
+            }
         }
     }
 
@@ -2639,6 +2714,19 @@ final class SettingsStore: ObservableObject {
             defaults.set(
                 popupPanelScrollAdjustsVolume,
                 forKey: Self.popupPanelScrollAdjustsVolumeDefaultsKey
+            )
+        }
+    }
+
+    /// Whether the wheel over a panel level slider (volume, brightness, audio
+    /// input) changes its value. When off, those sliders let the wheel scroll
+    /// the panel instead, so a long panel can be scrolled without changing a
+    /// level by accident (issue #417).
+    @Published var popupPanelScrollWheelAdjustsSliders: Bool {
+        didSet {
+            defaults.set(
+                popupPanelScrollWheelAdjustsSliders,
+                forKey: Self.popupPanelScrollWheelAdjustsSlidersDefaultsKey
             )
         }
     }
@@ -3521,6 +3609,9 @@ final class SettingsStore: ObservableObject {
         let storedQuickActionColumns = defaults.string(
             forKey: Self.quickActionColumnsDefaultsKey
         )
+        let storedQuickActionTileHeight = defaults.string(
+            forKey: Self.quickActionTileHeightDefaultsKey
+        )
         // Only read to migrate a pre-#395 installation. The stored list, once
         // present, is authoritative and this value is never consulted again.
         let legacyShowsKeepScreenButton = defaults.object(
@@ -3567,6 +3658,9 @@ final class SettingsStore: ObservableObject {
         self.panelBackgroundStyle = PanelBackgroundStyle.resolved(
             storedPanelBackgroundStyle.flatMap(PanelBackgroundStyle.init(rawValue:))
         )
+        self.panelOpenAnimation = defaults.string(
+            forKey: Self.panelOpenAnimationDefaultsKey
+        ).flatMap(PanelOpenAnimation.init(rawValue:)) ?? .fade
         let storedPanelLevelSliderColor = defaults.string(
             forKey: Self.panelLevelSliderColorDefaultsKey
         )
@@ -3583,6 +3677,7 @@ final class SettingsStore: ObservableObject {
             .flatMap(MenuBarRightClickAction.init(rawValue:))
             ?? .contextMenu
         self.iconSize = Self.clampedIconSize(storedIconSize ?? Self.defaultIconSize)
+        // DIY: legacy strip layout names migrate onto the three current layouts.
         let storedStripLayout = defaults.string(forKey: Self.statusStripLayoutDefaultsKey)
         let migratedStripLayout = storedStripLayout.flatMap(StatusStripLayout.init(storedValue:))
         self.statusStripLayout = migratedStripLayout ?? .unified
@@ -3613,6 +3708,14 @@ final class SettingsStore: ObservableObject {
         self.showsChargeToFullNowButton = defaults.object(
             forKey: Self.showsChargeToFullNowButtonDefaultsKey
         ) as? Bool ?? true
+        self.enablesChargeToFullCancel = defaults.object(
+            forKey: Self.enablesChargeToFullCancelDefaultsKey
+        ) as? Bool ?? false
+        self.showsLegacyChargeToFullButton = defaults.object(
+            forKey: Self.showsLegacyChargeToFullButtonDefaultsKey
+        ) as? Bool ?? false
+        self.legacySleepPolicy = (defaults.string(forKey: Self.legacySleepPolicyDefaultsKey)
+            .flatMap(LegacySleepPolicy.init(rawValue:))) ?? .pauseCharging
         self.showsBatteryPowerModeButtons = defaults.object(
             forKey: Self.showsBatteryPowerModeButtonsDefaultsKey
         ) as? Bool ?? true
@@ -4062,6 +4165,9 @@ final class SettingsStore: ObservableObject {
         self.quickActionColumns = storedQuickActionColumns
             .flatMap(QuickActionColumns.init(rawValue:))
             ?? .four
+        self.quickActionTileHeight = storedQuickActionTileHeight
+            .flatMap(QuickActionTileHeight.init(rawValue:))
+            ?? .loose
         if storedQuickActionOrder != resolvedQuickActions.order.map(\.rawValue) {
             defaults.set(
                 resolvedQuickActions.order.map(\.rawValue),
@@ -4103,6 +4209,9 @@ final class SettingsStore: ObservableObject {
                 forKey: Self.popupPanelScrollAdjustsVolumeDefaultsKey
             )
         }
+        self.popupPanelScrollWheelAdjustsSliders = defaults.object(
+            forKey: Self.popupPanelScrollWheelAdjustsSlidersDefaultsKey
+        ) as? Bool ?? Self.defaultPopupPanelScrollWheelAdjustsSliders
         let migratedHardwareMetricOrder = Self.sanitizedHardwareMonitorMetricOrder(storedHardwareMetricOrder ?? [])
         self.hardwareMonitorMetricOrder = migratedHardwareMetricOrder
         let migratedHardwareOrderRaw = migratedHardwareMetricOrder.map(\.rawValue)

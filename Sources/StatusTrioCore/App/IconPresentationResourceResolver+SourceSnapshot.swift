@@ -14,7 +14,7 @@ extension IconPresentationResourceResolver {
         selectedAirPodsAddress: String? = nil,
         selectedConnectedDeviceAddress: String? = nil,
         bluetoothAvailability: BluetoothAvailability? = nil,
-        holdsAirPodsReading: Bool = false,
+        holdsAirPodsBattery: Bool = false,
         now: Date = .now
     ) -> IconSourceSnapshot {
         let networkAvailability: IconSourceAvailability
@@ -53,23 +53,24 @@ extension IconPresentationResourceResolver {
         )
         let airPodsBattery: AirPodsBatteryIconSnapshot?
         let airPodsAvailability: IconSourceAvailability
-        if bluetoothAvailability == .authorizationDenied || bluetoothAvailability == .authorizationRestricted {
+        switch airPodsSelection {
+        case let .selected(value):
+            let age = now.timeIntervalSince(value.observedAt)
+            let isFresh = (0...AirPodsBatteryIconSnapshot.freshnessInterval).contains(age)
+            // While the icon holds the AirPods battery (it is the ring source),
+            // keep the last reading on screen past the freshness window instead
+            // of dropping to the fallback ring. The background claim keeps the
+            // reading current; the hold only stops a quiet interval from
+            // flickering the level away.
+            let isUsable = isFresh || holdsAirPodsBattery
+            airPodsBattery = isUsable ? value : nil
+            airPodsAvailability = isUsable ? .available : .unavailable(.temporarilyStale)
+        case .needsSelection:
             airPodsBattery = nil
-            airPodsAvailability = .unavailable(.permissionDenied)
-        } else {
-            switch airPodsSelection {
-            case let .selected(value):
-                let age = now.timeIntervalSince(value.observedAt)
-                let isUsable = age >= 0 && (holdsAirPodsReading || age <= AirPodsBatteryIconSnapshot.freshnessInterval)
-                airPodsBattery = isUsable ? value : nil
-                airPodsAvailability = isUsable ? .available : .unavailable(.temporarilyStale)
-            case .needsSelection:
-                airPodsBattery = nil
-                airPodsAvailability = .unavailable(.unknown)
-            case let .unavailable(reason):
-                airPodsBattery = nil
-                airPodsAvailability = .unavailable(reason)
-            }
+            airPodsAvailability = .unavailable(.unknown)
+        case let .unavailable(reason):
+            airPodsBattery = nil
+            airPodsAvailability = .unavailable(reason)
         }
 
         let selectedConnectedKey = selectedConnectedDeviceAddress.map { BluetoothBatteryReader.normalizedAddress($0) }
@@ -115,7 +116,7 @@ extension IconPresentationResourceResolver {
             FooterSource.systemVolume.rawValue: volumeAvailability
         ], airPodsBattery: airPodsBattery, connectedBluetoothDeviceSymbol: connectedDeviceSymbol,
            connectedBluetoothDeviceIsAudio: connectedDeviceIsAudio,
-           hasSelectedConnectedBluetoothDevice: selectedConnectedKey?.isEmpty == false,
-           holdingSourceIDs: holdsAirPodsReading && airPodsBattery != nil ? [RingSource.airPodsBattery.rawValue] : [])
+           hasSelectedConnectedBluetoothDevice: selectedConnectedDeviceAddress != nil,
+           holdingSourceIDs: holdsAirPodsBattery ? [RingSource.airPodsBattery.rawValue] : [])
     }
 }

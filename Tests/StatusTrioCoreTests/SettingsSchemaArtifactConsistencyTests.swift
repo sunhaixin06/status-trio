@@ -41,12 +41,6 @@ struct SettingsSchemaArtifactConsistencyTests {
         }
     }
 
-    @Test func exportSchemaOnRequest() throws {
-        guard let path = ProcessInfo.processInfo.environment["STATUS_TRIO_SCHEMA_EXPORT_DIR"], !path.isEmpty else { return }
-        let registry = SettingsSemanticCatalog.makeRegistry(appVersion: try committedAppVersion())
-        try SettingsSchemaExporter(registry: registry).write(to: URL(fileURLWithPath: path))
-    }
-
     @Test("Committed per-module Markdown matches a fresh export")
     func moduleDocumentsMatchExport() throws {
         let exporter = SettingsSchemaExporter(

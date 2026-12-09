@@ -31,6 +31,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "battery.bluetoothPowerControl.enabled",
         "battery.bottomIndicatorStyle",
         "battery.chargeToFullButton.enabled",
+        "battery.chargeToFullCancel.enabled",
         "battery.chargeToFullRestoreLimit",
         "battery.charging.boltHeartbeat",
         "battery.charging.dockEffect",
@@ -38,6 +39,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "battery.confirmWiFiPowerOff",
         "battery.highEnergyApps.enabled",
         "battery.highEnergyApps.refreshIntervalSeconds",
+        "battery.legacyChargeLimit.panelButton",
+        "battery.legacyChargeLimit.sleepPolicy",
         "battery.marker.charging",
         "battery.marker.connected",
         "battery.marker.noBattery",
@@ -111,6 +114,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "hardware.summary.enabled",
         "hardware.summaryMetrics",
         "hardware.temperature.enabled",
+        "hardware.temperatureUnitStyle",
         "hardware.topApps.enabled",
         "hardware.topApps.refreshSeconds",
         "icon.airPods.ringUsesDualRing",
@@ -123,6 +127,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "icon.footer.metric",
         "icon.footer.metricTextScale",
         "icon.footer.source",
+        "icon.statusStrip.layout",
         "icon.gpuRingCenterContent",
         "icon.inputSourceMarkerStyle",
         "icon.localPluginDirectories",
@@ -139,7 +144,6 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "icon.outerRing.source",
         "icon.ring.monochromeCharging",
         "icon.ringStrokeStyle",
-        "icon.statusStrip.layout",
         "keepAwake.allowLidSleepOnBattery",
         "keepAwake.autoDisableOnLowBattery",
         "keepAwake.displayControl",
@@ -155,12 +159,15 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "panel.appearance.boldText.mediumWeight",
         "panel.appearance.boldText.titleWeight",
         "panel.behavior.detailsAlongside",
+        "panel.behavior.openAnimation",
         "panel.behavior.keepOpenWhenOpeningSettings",
+        "panel.behavior.scrollWheelAdjustsSliders",
         "panel.behavior.scrollWheelStepPercent",
         "panel.behavior.showOnHover",
         "panel.modules.enabled",
         "panel.modules.hardwareMonitor",
-        "quickActions.columns"
+        "quickActions.columns",
+        "quickActions.tileHeight"
         ]
         ids.formUnion(CollectionSemanticAdapter.allPreferenceIDs)
         return ids
@@ -188,6 +195,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .string(store.statusTrioAppearance.rawValue)
         case "panel.appearance.backgroundStyle":
             return .string(store.panelBackgroundStyle.rawValue)
+        case "panel.behavior.openAnimation":
+            return .string(store.panelOpenAnimation.rawValue)
         case "panel.appearance.boldText":
             return .bool(store.statusPanelBoldTextEnabled)
         case "panel.appearance.boldText.titleWeight":
@@ -200,8 +209,6 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.keepsPanelOpenWhenOpeningSettings)
         case "icon.outerRing.source":
             return .string(store.outerRingContent.rawValue)
-        case "icon.statusStrip.layout":
-            return .string(store.statusStripLayout.rawValue)
         case "icon.outerRing.hardware.layout":
             return .string(store.hardwareRingConfiguration.layout.rawValue)
         case "icon.outerRing.hardware.primaryMetric":
@@ -221,6 +228,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .string(store.bottomIndicatorMetric.rawValue)
         case "icon.footer.metricTextScale":
             return .number(store.footerMetricTextScale)
+        case "icon.statusStrip.layout":
+            return .string(store.statusStripLayout.rawValue)
         case "hardware.rings.enabled":
             return .bool(store.showsHardwareRings)
         case "hardware.summary.enabled":
@@ -355,6 +364,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .string(store.volumeDisplayStyle.rawValue)
         case "battery.bottomIndicatorStyle":
             return .string(store.batteryBottomIndicatorStyle.rawValue)
+        case "battery.legacyChargeLimit.panelButton":
+            return .bool(store.showsLegacyChargeToFullButton)
+        case "battery.legacyChargeLimit.sleepPolicy":
+            return .string(store.legacySleepPolicy.rawValue)
         case "hardware.metricBottomIndicatorStyle":
             return .string(store.metricBottomIndicatorStyle.rawValue)
         case "network.wifiBottomIndicatorStyle":
@@ -369,6 +382,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .array(store.hardwareSSDExternalVolumePaths.sorted().map { .string($0) })
         case "hardware.speedUnitStyle":
             return .string(store.hardwareSpeedUnitStyle.rawValue)
+        case "hardware.temperatureUnitStyle":
+            return .string(store.hardwareRingConfiguration.temperatureUnitStyle.rawValue)
         case "hardware.summaryMetrics":
             return .array(store.enabledHardwareSummaryMetrics.map(\.rawValue).sorted().map { .string($0) })
         case "panel.modules.hardwareMonitor":
@@ -387,6 +402,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.showsBluetoothPowerControl)
         case "battery.chargeToFullButton.enabled":
             return .bool(store.showsChargeToFullNowButton)
+        case "battery.chargeToFullCancel.enabled":
+            return .bool(store.enablesChargeToFullCancel)
         case "battery.chargeToFullRestoreLimit":
             return .number(store.chargeToFullRestoreLimit)
         case "battery.charging.boltHeartbeat":
@@ -469,10 +486,14 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.showsPanelDetailsAlongside)
         case "panel.behavior.scrollWheelStepPercent":
             return .number(store.popupScrollWheelStepPercent)
+        case "panel.behavior.scrollWheelAdjustsSliders":
+            return .bool(store.popupPanelScrollWheelAdjustsSliders)
         case "panel.modules.enabled":
             return .array(store.enabledPopupSections.map(\.rawValue).sorted().map { .string($0) })
         case "quickActions.columns":
             return .string(store.quickActionColumns.rawValue)
+        case "quickActions.tileHeight":
+            return .string(store.quickActionTileHeight.rawValue)
         default:
             // A handled id reaching this branch means the switch is missing a case.
             assert(!Self.handledPreferenceIDs.contains(id), "handled core id missing get case: \(id)")
@@ -504,6 +525,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .string(let raw) = value, let parsed = PanelBackgroundStyle(rawValue: raw) {
                 store.panelBackgroundStyle = parsed
             }
+        case "panel.behavior.openAnimation":
+            if case .string(let raw) = value, let parsed = PanelOpenAnimation(rawValue: raw) {
+                store.panelOpenAnimation = parsed
+            }
         case "panel.appearance.boldText":
             if case .bool(let flag) = value { store.applyPanelBoldTextToggle(flag) }
         case "panel.appearance.boldText.titleWeight":
@@ -517,10 +542,6 @@ final class CoreSettingsProvider: SettingsStateProvider {
         case "icon.outerRing.source":
             if case .string(let raw) = value, let parsed = OuterRingContent(rawValue: raw) {
                 store.outerRingContent = parsed
-            }
-        case "icon.statusStrip.layout":
-            if case .string(let raw) = value, let parsed = StatusStripLayout(rawValue: raw) {
-                store.statusStripLayout = parsed
             }
         case "icon.outerRing.hardware.layout":
             if case .string(let raw) = value, let parsed = HardwareRingLayout(rawValue: raw) {
@@ -563,7 +584,11 @@ final class CoreSettingsProvider: SettingsStateProvider {
                 store.bottomIndicatorMetric = parsed
             }
         case "icon.footer.metricTextScale":
-            if let number = Self.number(value) { store.footerMetricTextScale = number }
+            if case .number(let scale) = value { store.footerMetricTextScale = scale }
+        case "icon.statusStrip.layout":
+            if case .string(let raw) = value, let parsed = StatusStripLayout(rawValue: raw) {
+                store.statusStripLayout = parsed
+            }
         case "hardware.rings.enabled":
             if case .bool(let flag) = value { store.showsHardwareRings = flag }
         case "hardware.summary.enabled":
@@ -698,6 +723,12 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .string(let raw) = value, let parsed = VolumeDisplayStyle(rawValue: raw) { store.volumeDisplayStyle = parsed }
         case "battery.bottomIndicatorStyle":
             if case .string(let raw) = value, let parsed = VolumeDisplayStyle(rawValue: raw) { store.batteryBottomIndicatorStyle = parsed }
+        case "battery.legacyChargeLimit.panelButton":
+            if case .bool(let flag) = value { store.showsLegacyChargeToFullButton = flag }
+        case "battery.legacyChargeLimit.sleepPolicy":
+            if case .string(let raw) = value, let parsed = LegacySleepPolicy(rawValue: raw) {
+                store.legacySleepPolicy = parsed
+            }
         case "hardware.metricBottomIndicatorStyle":
             if case .string(let raw) = value, let parsed = VolumeDisplayStyle(rawValue: raw) { store.metricBottomIndicatorStyle = parsed }
         case "network.wifiBottomIndicatorStyle":
@@ -713,6 +744,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
         case "hardware.speedUnitStyle":
             if case .string(let raw) = value, let parsed = SpeedUnitStyle(rawValue: raw) {
                 store.hardwareSpeedUnitStyle = parsed
+            }
+        case "hardware.temperatureUnitStyle":
+            if case .string(let raw) = value, let parsed = TemperatureUnitStyle(rawValue: raw) {
+                store.hardwareRingConfiguration.temperatureUnitStyle = parsed
             }
         case "hardware.summaryMetrics":
             store.setEnabledHardwareSummaryMetrics(Set(Self.strings(value).compactMap { HardwareSummaryMetric(rawValue: $0) }))
@@ -732,6 +767,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.showsBluetoothPowerControl = flag }
         case "battery.chargeToFullButton.enabled":
             if case .bool(let flag) = value { store.showsChargeToFullNowButton = flag }
+        case "battery.chargeToFullCancel.enabled":
+            if case .bool(let flag) = value { store.enablesChargeToFullCancel = flag }
         case "battery.chargeToFullRestoreLimit":
             if let number = Self.number(value) { store.chargeToFullRestoreLimit = number }
         case "battery.charging.boltHeartbeat":
@@ -814,12 +851,18 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.showsPanelDetailsAlongside = flag }
         case "panel.behavior.scrollWheelStepPercent":
             if let number = Self.number(value) { store.popupScrollWheelStepPercent = number }
+        case "panel.behavior.scrollWheelAdjustsSliders":
+            if case .bool(let flag) = value { store.popupPanelScrollWheelAdjustsSliders = flag }
         case "panel.modules.enabled":
             let desired = Set(Self.strings(value).compactMap { PopupSection(rawValue: $0) })
             for section in PopupSection.allCases { store.setPopupSection(section, enabled: desired.contains(section)) }
         case "quickActions.columns":
             if case .string(let raw) = value, let columns = QuickActionColumns(rawValue: raw) {
                 store.quickActionColumns = columns
+            }
+        case "quickActions.tileHeight":
+            if case .string(let raw) = value, let height = QuickActionTileHeight(rawValue: raw) {
+                store.quickActionTileHeight = height
             }
         default:
             assert(!Self.handledPreferenceIDs.contains(id), "handled core id missing set case: \(id)")

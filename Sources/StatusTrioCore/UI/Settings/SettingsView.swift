@@ -18,6 +18,8 @@ struct SettingsView: View {
     var inputSourceController: InputSourceController? = nil
     var globalShortcutController: GlobalShortcutController? = nil
     var chargeToFullNow: ChargeToFullNowController? = nil
+    /// Legacy macOS 13-15 charge limit.
+    var legacyChargeLimit: LegacyChargeLimitController? = nil
     let onShowIconGuide: () -> Void
     /// Returns the tab the window controller wants to reveal, if any. The
     /// controller stores the request because the first presentation can post
@@ -43,6 +45,7 @@ struct SettingsView: View {
         inputSourceController: InputSourceController? = nil,
         globalShortcutController: GlobalShortcutController? = nil,
         chargeToFullNow: ChargeToFullNowController? = nil,
+        legacyChargeLimit: LegacyChargeLimitController? = nil,
         onShowIconGuide: @escaping () -> Void,
         consumePendingSection: @escaping () -> Section? = { nil },
         consumePendingSubtopic: @escaping () -> SettingsSubtopic? = { nil },
@@ -55,6 +58,7 @@ struct SettingsView: View {
         self.inputSourceController = inputSourceController
         self.globalShortcutController = globalShortcutController
         self.chargeToFullNow = chargeToFullNow
+        self.legacyChargeLimit = legacyChargeLimit
         self.onShowIconGuide = onShowIconGuide
         self.consumePendingSection = consumePendingSection
         self.consumePendingSubtopic = consumePendingSubtopic
@@ -515,6 +519,7 @@ struct SettingsView: View {
                 statusStore: statusStore,
                 previewIsDark: previewIsDarkBinding,
                 chargeToFullNow: chargeToFullNow,
+                legacyChargeLimit: legacyChargeLimit,
                 subtopic: subtopicIfSelectionMatches(.battery)
             )
         case .keepAwake:
@@ -603,12 +608,12 @@ struct SettingsView: View {
     /// Smallest content size the user can drag the window down to, and the size
     /// the window grows to when a saved frame is smaller.
     ///
-    /// Width is fixed at the point where the detail column keeps its full
-    /// two-column editor: below 620pt the menu-bar instance page collapses to a
-    /// compact picker bar that offers no per-instance on/off switch, so a
-    /// narrower window hides a control the user needs. Height keeps the tallest
-    /// settings page usable; pages still scroll vertically on shorter screens.
-    /// Growing past this (zoom, full screen, manual resizing) stays free (#304).
+    /// Width leaves the detail column at its comfortable two-column editor
+    /// size. The menu-bar instance list is never hidden at narrower widths: it
+    /// gives up width first and the editor keeps its usable minimum. Height
+    /// keeps the tallest settings page usable; pages still scroll vertically on
+    /// shorter screens. Growing past this (zoom, full screen, manual resizing)
+    /// stays free (#304).
     static let minimumWidth: CGFloat = 940
     static let minimumHeight: CGFloat = 650
 }

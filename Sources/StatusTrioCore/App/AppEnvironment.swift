@@ -21,6 +21,7 @@ final class AppEnvironment {
     let dockChargingAnimationPresenter: (any DockChargingAnimationPresenting)?
     let dockVisibilityMonitor: (any DockVisibilityMonitoring)?
     let telemetryReporter: any TelemetryReporting
+    let legacyChargeLimit: LegacyChargeLimitController?
     let bluetoothAudioIconOverrideSynchronizer = BluetoothAudioIconOverrideSynchronizer()
     private let bluetoothProfilerCache: BluetoothProfilerReportCache
     private let bluetoothNearbyBatteryOptOutSynchronizer = BluetoothNearbyBatteryOptOutSynchronizer()
@@ -32,9 +33,9 @@ final class AppEnvironment {
     private var chargingEffectCancellables = Set<AnyCancellable>()
     private var inputSourceLifecycleCancellables = Set<AnyCancellable>()
     private var hardwareRingDemandWiring: IconHardwareDemandWiring?
+    private var airPodsDemandWiring: IconAirPodsDemandWiring?
     private var hardwareSamplingSettingsCancellables = Set<AnyCancellable>()
     private var menuBarInstancesRuntime: MenuBarInstancesRuntime?
-    private var bluetoothIconUpdates: AnyCancellable?
     private var localIconDemandWiring: IconLiveDemandWiring?
     private var localIconPluginCancellables = Set<AnyCancellable>()
     private let localIconRefreshCoalescer = IconLiveResolutionCoalescer(
@@ -72,7 +73,8 @@ final class AppEnvironment {
         bluetoothProfilerCache: BluetoothProfilerReportCache = .shared,
         previewResourceLifecycle: PreviewResourceLifecycle? = nil,
         backgroundUITesting: BackgroundUITestingConfiguration = .disabled,
-        localIconPluginRuntime: LocalIconPluginRuntime = LocalIconPluginRuntime(directories: { [] })
+        localIconPluginRuntime: LocalIconPluginRuntime = LocalIconPluginRuntime(directories: { [] }),
+        legacyChargeLimit: LegacyChargeLimitController? = nil
     ) {
         self.store = store
         self.settings = settings
@@ -91,6 +93,7 @@ final class AppEnvironment {
         self.dockChargingAnimationPresenter = dockChargingAnimationPresenter
         self.dockVisibilityMonitor = dockVisibilityMonitor
         self.telemetryReporter = telemetryReporter
+        self.legacyChargeLimit = legacyChargeLimit
         self.memoryPressureMonitor = memoryPressureMonitor ?? MemoryPressureMonitor()
         self.bluetoothProfilerCache = bluetoothProfilerCache
         self.previewResourceLifecycle = previewResourceLifecycle ?? PreviewResourceLifecycle()
@@ -109,6 +112,7 @@ final class AppEnvironment {
         memoryPressureMonitor.start()
         iconPresentation.start()
         startHardwareRingDemand()
+        startAirPodsDemand()
         startHardwareSamplingSettings()
         startLocalIconPluginRuntime()
         hardwareBackgroundDemandController.start()
@@ -172,10 +176,26 @@ final class AppEnvironment {
         store.bindMobileBatterySettings(settings)
         store.bindLowPowerModeSettings(settings)
         store.bindBluetoothSettings(settings)
-        startBluetoothIconUpdates()
         store.bindExternalVolumeSettings(settings)
         store.bindExternalBrightnessSettings(settings)
         store.start()
+        legacyChargeLimit?.onHelperDemandChanged = { required in
+            if required {
+                PrivilegedHelperManager.shared.ensureSharedHelperRegistered()
+            } else {
+                PrivilegedHelperManager.shared.releaseSharedHelperDemand()
+            }
+        }
+        // A legacy charge command can change the charging state without an IOPS
+        // notification; refresh the battery snapshot so the panel subtitle
+        // (charging vs "已连接电源") updates promptly.
+        legacyChargeLimit?.onCommandCompleted = { [weak self] in
+            self?.store.refreshBatteryBurst()
+        }
+        legacyChargeLimit?.start(
+            batteries: store.$snapshot.dropFirst().map { $0.battery }
+                .removeDuplicates().eraseToAnyPublisher()
+        )
         let menuBarRuntime = MenuBarInstancesRuntime(
             store: store,
             settings: settings,
@@ -194,8 +214,8 @@ final class AppEnvironment {
     }
 
     func stop() {
+        legacyChargeLimit?.stop()
         menuBarInstancesRuntime?.stop()
-        menuBarInstancesRuntime = nil
         settings.flushPendingPersists()
         memoryPressureMonitor.stop()
         memoryPressureMonitor.onPressure = nil
@@ -222,8 +242,8 @@ final class AppEnvironment {
         inputSourceController.stop()
         appIconController.stop()
         mainMenuController.stop()
-        bluetoothIconUpdates?.cancel()
-        bluetoothIconUpdates = nil
+        airPodsDemandWiring?.stop()
+        airPodsDemandWiring = nil
         store.stop()
         hardwareBackgroundDemandController.stop()
         hardwareRingDemandWiring?.stop()
@@ -241,26 +261,6 @@ final class AppEnvironment {
         bluetoothProfilerCache.resetIfUnused()
         iconPresentation.stop()
         releaseRebuildableResources()
-    }
-
-    private func startBluetoothIconUpdates() {
-        let devices = store.bluetoothDevices
-        bluetoothIconUpdates = Publishers.CombineLatest(
-            Publishers.CombineLatest4(devices.$devices.removeDuplicates(), devices.$availability.removeDuplicates(),
-                                      devices.$batteryLevels.removeDuplicates(), devices.$batteryLevelsUpdatedAt.removeDuplicates()),
-            Publishers.CombineLatest3(settings.$_airPodsIconDeviceAddress.removeDuplicates(),
-                                      settings.$bluetoothNetworkIconDeviceAddress.removeDuplicates(),
-                                      devices.$authorizationStatus.removeDuplicates())
-        )
-        .dropFirst()
-        // Source resolution reads the committed controller and settings values.
-        .receive(on: DispatchQueue.main)
-        .sink { [weak self] _, _ in
-            guard let self, self.iconPresentation.demand.subscribedBindings.contains(where: {
-                $0.pluginID == "builtin.airpods-battery" || $0.pluginID == "builtin.bluetooth-device"
-            }) else { return }
-            self.iconPresentation.refresh()
-        }
     }
 
     /// Starts the local package runtime and keeps it in step with the resolved
@@ -330,6 +330,24 @@ final class AppEnvironment {
             demands: iconPresentation.$demand.eraseToAnyPublisher(),
             placements: settings.$appIconPlacement.eraseToAnyPublisher()
         )
+    }
+
+    /// Keeps the AirPods battery ring fed while it is the outer-ring source.
+    /// The claim is driven by the live icon configuration, and every battery
+    /// update triggers a repaint so the menu bar and Dock show the new level.
+    private func startAirPodsDemand() {
+        let wiring = IconAirPodsDemandWiring(
+            settings: settings,
+            bluetooth: store.bluetoothDevices,
+            onBluetoothDemandChange: { [weak self] active in
+                self?.store.setIconBluetoothDemand(active)
+            },
+            onRefresh: { [weak self] in
+                self?.iconPresentation.refresh()
+            }
+        )
+        airPodsDemandWiring = wiring
+        wiring.start()
     }
 
     /// Applies the temperature-monitoring switch to the shared sampler. Keeping
@@ -637,8 +655,9 @@ final class AppEnvironment {
             let run = DevelopmentProfileBootstrap.runAtLaunch(service: profileService)
             NSLog("StatusTrio development profile: %@", run.log.joined(separator: " | "))
         }
+        let batteryMonitor = BatteryMonitor()
         let store = makeStore(
-            batteryMonitor: BatteryMonitor(),
+            batteryMonitor: batteryMonitor,
             wifiMonitor: WiFiMonitor(),
             connectionMonitor: NetworkConnectionMonitor(),
             vpnMonitor: VPNMonitor(),
@@ -714,12 +733,6 @@ final class AppEnvironment {
                     snapshot: snapshot,
                     runtimeOptions: settings.iconRuntimePresentationOptions
                 )
-                let bluetooth = store.bluetoothDevices
-                let bluetoothAvailability: BluetoothAvailability = switch bluetooth.authorization {
-                case .denied: .authorizationDenied
-                case .restricted: .authorizationRestricted
-                case .allowed, .notDetermined: bluetooth.availability
-                }
                 inputs.sources = IconPresentationResourceResolver.sourceSnapshot(
                     snapshot: snapshot,
                     bluetoothDevices: store.bluetoothDevices.devices,
@@ -727,11 +740,7 @@ final class AppEnvironment {
                     batteryLevelsUpdatedAt: store.bluetoothDevices.batteryLevelsUpdatedAt,
                     selectedAirPodsAddress: settings.airPodsIconDeviceAddress,
                     selectedConnectedDeviceAddress: settings.bluetoothNetworkIconDeviceAddress,
-                    bluetoothAvailability: bluetoothAvailability,
-                    // Both event sources must be live to keep a known value when
-                    // nothing changes for longer than the ordinary freshness window.
-                    holdsAirPodsReading: store.airPodsIconBatteryClaimed
-                        && bluetooth.isMonitoringConnectionEvents && bluetooth.isMonitoringAccessoryBatteryEvents
+                    holdsAirPodsBattery: settings.outerRingContent == .airPodsBattery
                 )
                 let hardwareSnapshot = store.hardwareMetrics.observable.snapshot
                 inputs.sources.hardwareMetrics = hardwareSnapshot
@@ -754,12 +763,22 @@ final class AppEnvironment {
                     bindings: slotBindings,
                     registry: localIconPluginRuntime.registry
                 )
-                return IconSceneMapping(scene: resolution.scene, demand: resolution.demand,
-                                        trace: resolution.trace)
+                return IconSceneMapping(scene: resolution.scene, demand: resolution.demand)
             }
         )
         let chargingEffectClock = ChargingEffectClock()
         let chargingEffectMotionMonitor = ChargingEffectMotionMonitor()
+        // Legacy backend is independent of the native 26.4+ controller: it
+        // only becomes visible on macOS 13–15 with an internal battery.
+        let legacyChargeLimit = LegacyChargeLimitController()
+        legacyChargeLimit.sleepPolicyProvider = { [settings] in settings.legacySleepPolicy }
+        // Let the battery panel's "time to full" copy target the live legacy
+        // limit (e.g. "58 min to 80%") instead of 100% while it is held.
+        batteryMonitor.setLegacyChargeLimitPercentProvider { [weak legacyChargeLimit] in
+            guard let legacyChargeLimit else { return nil }
+            if case let .holding(limit) = legacyChargeLimit.status { return limit }
+            return nil
+        }
         let chargeToFullNow = ChargeToFullNowController(
             backend: PowerUIChargeController(),
             sessionStore: UserDefaultsChargeToFullNowSessionStore(
@@ -767,7 +786,8 @@ final class AppEnvironment {
             ),
             restoreLimit: {
                 Int(settings.chargeToFullRestoreLimit.rounded())
-            }
+            },
+            cancelEnabled: { settings.enablesChargeToFullCancel }
         )
         let dockChargingAnimationPresenter: any DockChargingAnimationPresenting =
             DockChargingAnimationRendererMode.usesApplicationIconFrames()
@@ -797,7 +817,8 @@ final class AppEnvironment {
             chargingEffectClock: chargingEffectClock,
             backgroundUITesting: backgroundUITesting,
             inputSourceController: inputSourceController,
-            chargeToFullNow: chargeToFullNow
+            chargeToFullNow: chargeToFullNow,
+            legacyChargeLimit: legacyChargeLimit
         )
         let globalShortcutController = GlobalShortcutController(
             settings: settings,
@@ -819,6 +840,7 @@ final class AppEnvironment {
             inputSourceController: inputSourceController,
             globalShortcutController: globalShortcutController,
             chargeToFullNow: chargeToFullNow,
+            legacyChargeLimit: legacyChargeLimit,
             backgroundUITesting: backgroundUITesting
         )
         settingsWindowController = resolvedSettingsWindowController
@@ -894,7 +916,8 @@ final class AppEnvironment {
             dockVisibilityMonitor: dockVisibilityMonitor,
             telemetryReporter: telemetryReporter,
             backgroundUITesting: backgroundUITesting,
-            localIconPluginRuntime: localIconPluginRuntime
+            localIconPluginRuntime: localIconPluginRuntime,
+            legacyChargeLimit: legacyChargeLimit
         )
     }
 

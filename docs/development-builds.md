@@ -8,19 +8,21 @@ Set `CODE_SIGN_IDENTITY` to choose an identity by SHA-1 or signing name. Set it 
 
 ## Local DIY package
 
-The DIY build keeps its own bundle ID and all seven status-strip layouts. The
-default version in `Support/Info.plist` follows the upstream source baseline;
-use a higher build number for local DIY packages. The upstream appcast is not
-used or updated by this process.
+The DIY build keeps its own bundle ID and the three status-strip layouts
+(compact row, three cells, dual link capsules) drawn in the menu bar and the
+Dock. The default version in `Support/Info.plist` follows the upstream source
+baseline; use a higher build number for local DIY packages. The upstream
+appcast is not used or updated by this process.
 
-The DIY 1.10.6 baseline ports app and monitoring changes through upstream
-`4e387e5`: per-group panel refresh, hardware detail updates, Bluetooth battery
-charging state, and settings migration. The DIY footer supports memory
-pressure as a discrete level in all three styles. The four hardware panel
-meters keep their linear tracks; split progress fills from the center.
+The current DIY baseline follows upstream `main` at the 1.12.0 line: the DIY
+strip is kept on top of the per-group panel refresh, hardware detail updates,
+the sensor/temperature fixes, quick actions, and the settings migration that
+upstream shipped. The DIY footer supports memory pressure as a measured
+percentage in all three styles. The four hardware panel meters keep their
+linear tracks; split progress fills from the center.
 
-After local verification, run `bash scripts/package-diy.sh 75 ./dist` to build
-the native-architecture DMG. The script ad-hoc signs the app, checks its identity,
+After local verification, run `bash scripts/package-diy.sh 121 ./dist` to build
+the native-architecture DMG (any build number above the plist's). The script ad-hoc signs the app, checks its identity,
 version, architecture and disabled updater, and verifies the disk image. It does
 not open or install the app, publish a release, or notarize the package. The
 privileged Low Power Mode helper is not usable with an ad-hoc signature.

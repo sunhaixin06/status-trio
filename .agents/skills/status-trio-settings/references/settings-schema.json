@@ -199,23 +199,18 @@
         "uiAccessible" : true
       },
       "category" : "audio",
-      "description" : "底部音量指示使用四点、横条或竖条。",
+      "description" : "底部音量指示使用点阵或弧线。",
       "id" : "audio.volumeDisplayStyle",
       "options" : [
         {
           "id" : "dots",
-          "title" : "四点",
+          "title" : "点阵",
           "value" : "dots"
         },
         {
           "id" : "arc",
-          "title" : "横条",
+          "title" : "弧线",
           "value" : "arc"
-        },
-        {
-          "id" : "verticalBar",
-          "title" : "竖条",
-          "value" : "verticalBar"
         }
       ],
       "provider" : "core",
@@ -371,23 +366,18 @@
         "uiAccessible" : true
       },
       "category" : "battery",
-      "description" : "底部电池指示使用四点、横条或竖条。",
+      "description" : "底部电池指示使用点阵或弧线。",
       "id" : "battery.bottomIndicatorStyle",
       "options" : [
         {
           "id" : "dots",
-          "title" : "四点",
+          "title" : "点阵",
           "value" : "dots"
         },
         {
           "id" : "arc",
-          "title" : "横条",
+          "title" : "弧线",
           "value" : "arc"
-        },
-        {
-          "id" : "verticalBar",
-          "title" : "竖条",
-          "value" : "verticalBar"
         }
       ],
       "provider" : "core",
@@ -428,17 +418,37 @@
         "uiAccessible" : true
       },
       "category" : "battery",
-      "description" : "立即充满电后恢复到该充电上限百分比。",
+      "description" : "取消时把系统充电上限改回设定值。使用取消功能会修改电池充电上限。",
+      "id" : "battery.chargeToFullCancel.enabled",
+      "provider" : "core",
+      "storageKey" : "enablesChargeToFullCancel",
+      "title" : "启用取消立即充满",
+      "type" : "boolean",
+      "uiPath" : "设置 › 电池 › 取消立即充满"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "description" : "取消“立即充满电”时，把系统充电上限设回这个百分比（80–95）。",
       "id" : "battery.chargeToFullRestoreLimit",
       "provider" : "core",
       "range" : {
-        "max" : 100,
-        "min" : 0
+        "max" : 95,
+        "min" : 80
       },
       "storageKey" : "chargeToFullRestoreLimit",
-      "title" : "充满后恢复的充电上限",
+      "title" : "取消后恢复的充电上限",
       "type" : "number",
-      "uiPath" : "设置 › 电池 › 充满后恢复上限",
+      "uiPath" : "设置 › 电池 › 取消后恢复的充电上限",
       "unit" : "%"
     },
     {
@@ -571,6 +581,58 @@
       "type" : "number",
       "uiPath" : "设置 › 数据采集 › 应用列表",
       "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "description" : "macOS 13–15 的充电上限限制组：是否在电池面板显示“立即充满电”按钮。",
+      "id" : "battery.legacyChargeLimit.panelButton",
+      "provider" : "core",
+      "storageKey" : "showsLegacyChargeToFullButton",
+      "title" : "面板显示立即充满按钮（13–15）",
+      "type" : "boolean",
+      "uiPath" : "设置 › 电池 › 充电上限限制 › 在面板中显示按钮"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "description" : "macOS 13–15 持有上限时的睡眠行为：暂停充电，或充到上限前不睡眠。",
+      "id" : "battery.legacyChargeLimit.sleepPolicy",
+      "options" : [
+        {
+          "id" : "pauseCharging",
+          "title" : "暂停充电",
+          "value" : "pauseCharging"
+        },
+        {
+          "id" : "keepAwakeUntilLimit",
+          "title" : "充到上限前不睡眠",
+          "value" : "keepAwakeUntilLimit"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "legacySleepPolicy",
+      "title" : "睡眠充电策略（13–15）",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 电池 › 充电上限限制 › 睡眠时"
     },
     {
       "accessPolicy" : {
@@ -1647,23 +1709,18 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
-      "description" : "底部硬件指标使用四点、横条或竖条。",
+      "description" : "底部硬件指标使用点阵或弧线。",
       "id" : "hardware.metricBottomIndicatorStyle",
       "options" : [
         {
           "id" : "dots",
-          "title" : "四点",
+          "title" : "点阵",
           "value" : "dots"
         },
         {
           "id" : "arc",
-          "title" : "横条",
+          "title" : "弧线",
           "value" : "arc"
-        },
-        {
-          "id" : "verticalBar",
-          "title" : "竖条",
-          "value" : "verticalBar"
         }
       ],
       "provider" : "core",
@@ -2814,6 +2871,39 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
+      "defaultValue" : "compact",
+      "description" : "菜单栏和 Dock 图标环、菜单栏文字中的温度写法（紧凑 50° / 完整 50°C）；详情页始终显示完整单位。",
+      "id" : "hardware.temperatureUnitStyle",
+      "options" : [
+        {
+          "id" : "compact",
+          "title" : "紧凑 50°",
+          "value" : "compact"
+        },
+        {
+          "id" : "full",
+          "title" : "完整 50°C",
+          "value" : "full"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "hardwareRingConfigurationV1",
+      "title" : "温度单位",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 监控 › 温度单位"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
       "defaultValue" : true,
       "description" : "在状态面板显示 Top Apps。",
       "id" : "hardware.topApps.enabled",
@@ -3141,58 +3231,7 @@
         "value" : "metric"
       },
       "id" : "icon.footer.metric",
-      "options" : [
-        {
-          "id" : "cpuUsage",
-          "title" : "CPU 占用",
-          "value" : "cpuUsage"
-        },
-        {
-          "id" : "gpuUsage",
-          "title" : "GPU 占用",
-          "value" : "gpuUsage"
-        },
-        {
-          "id" : "memoryUsage",
-          "title" : "内存使用",
-          "value" : "memoryUsage"
-        },
-        {
-          "id" : "memoryPressure",
-          "title" : "内存压力",
-          "value" : "memoryPressure"
-        },
-        {
-          "id" : "cpuTemperature",
-          "title" : "CPU 温度",
-          "value" : "cpuTemperature"
-        },
-        {
-          "id" : "gpuTemperature",
-          "title" : "GPU 温度",
-          "value" : "gpuTemperature"
-        },
-        {
-          "id" : "batteryTemperature",
-          "title" : "电池温度",
-          "value" : "batteryTemperature"
-        },
-        {
-          "id" : "fan",
-          "title" : "风扇",
-          "value" : "fan"
-        },
-        {
-          "id" : "downloadSpeed",
-          "title" : "下载速度",
-          "value" : "downloadSpeed"
-        },
-        {
-          "id" : "uploadSpeed",
-          "title" : "上传速度",
-          "value" : "uploadSpeed"
-        }
-      ],
+      "optionsProvider" : "hardware.ringMetrics",
       "provider" : "core",
       "storageKey" : "bottomIndicatorMetric",
       "title" : "底部指标的具体指标",
@@ -4075,23 +4114,18 @@
         "uiAccessible" : true
       },
       "category" : "network",
-      "description" : "底部 Wi-Fi 指示使用四点、横条或竖条。",
+      "description" : "底部 Wi-Fi 指示使用点阵或弧线。",
       "id" : "network.wifiBottomIndicatorStyle",
       "options" : [
         {
           "id" : "dots",
-          "title" : "四点",
+          "title" : "点阵",
           "value" : "dots"
         },
         {
           "id" : "arc",
-          "title" : "横条",
+          "title" : "弧线",
           "value" : "arc"
-        },
-        {
-          "id" : "verticalBar",
-          "title" : "竖条",
-          "value" : "verticalBar"
         }
       ],
       "provider" : "core",
@@ -4259,6 +4293,79 @@
         "externalWrite" : false,
         "requiresConfirmation" : false,
         "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "panel",
+      "description" : "打开状态面板时的过渡效果。选择“无动画”后面板立即显示。",
+      "id" : "panel.behavior.openAnimation",
+      "options" : [
+        {
+          "description" : "短暂淡入，不移动。",
+          "id" : "fade",
+          "title" : "淡入",
+          "value" : "fade"
+        },
+        {
+          "description" : "从菜单栏下方轻轻落下并淡入。",
+          "id" : "drop",
+          "title" : "下移淡入",
+          "value" : "drop"
+        },
+        {
+          "description" : "从菜单栏图标一侧滑出并淡入。",
+          "id" : "slide",
+          "title" : "侧滑淡入",
+          "value" : "slide"
+        },
+        {
+          "description" : "更短的淡入，几乎立即显示。",
+          "id" : "quick",
+          "title" : "快速淡入",
+          "value" : "quick"
+        },
+        {
+          "description" : "立即显示，不做过渡。",
+          "id" : "none",
+          "title" : "无动画",
+          "value" : "none"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "panelOpenAnimation",
+      "title" : "面板打开动画",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 状态面板 › 打开动画"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "panel",
+      "defaultValue" : true,
+      "description" : "鼠标滚轮在音量、亮度与输入滑杆上滚动时调整数值；关闭后改为滚动面板，避免误改。",
+      "id" : "panel.behavior.scrollWheelAdjustsSliders",
+      "provider" : "core",
+      "storageKey" : "popupPanelScrollWheelAdjustsSliders",
+      "title" : "滚轮调节滑杆",
+      "type" : "boolean",
+      "uiPath" : "设置 › 状态面板 › 面板滚动 › 滚轮调节滑杆"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
         "transferable" : false,
         "uiAccessible" : true
       },
@@ -4383,9 +4490,19 @@
       },
       "category" : "battery",
       "defaultValue" : "four",
-      "description" : "状态面板快捷操作网格每行显示的方块数量。4 个是默认布局；5 个时每个方块变小、行高变矮，面板总高度随之降低。",
+      "description" : "状态面板快捷操作网格每行显示的方块数量，可选 2 到 5 个。只决定方块宽度，高度由 quickActions.tileHeight 单独决定。",
       "id" : "quickActions.columns",
       "options" : [
+        {
+          "id" : "two",
+          "title" : "2 个",
+          "value" : "two"
+        },
+        {
+          "id" : "three",
+          "title" : "3 个",
+          "value" : "three"
+        },
         {
           "id" : "four",
           "title" : "4 个",
@@ -4440,6 +4557,44 @@
       "title" : "快捷操作列表顺序",
       "type" : "orderedList",
       "uiPath" : "设置 › 快捷操作 › 快捷操作列表"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "defaultValue" : "loose",
+      "description" : "状态面板快捷操作方块的统一高度，与每行数量无关。紧凑等同旧的每行 5 个高度，宽松等同旧的每行 4 个高度，标准居中。",
+      "id" : "quickActions.tileHeight",
+      "options" : [
+        {
+          "id" : "compact",
+          "title" : "紧凑",
+          "value" : "compact"
+        },
+        {
+          "id" : "standard",
+          "title" : "标准",
+          "value" : "standard"
+        },
+        {
+          "id" : "loose",
+          "title" : "宽松",
+          "value" : "loose"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "quickActionTileHeight",
+      "title" : "快捷操作方块高度",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 快捷操作 › 面板"
     }
   ],
   "schemaVersion" : 1

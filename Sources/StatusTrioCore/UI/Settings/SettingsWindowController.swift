@@ -8,11 +8,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let store: SettingsStore
     private let statusStore: SystemStatusStore
     private let chargingEffectClock: ChargingEffectClock
+    /// DIY appearance comparison: the live icon presentation the previews share.
     private let iconPresentation: IconPresentationViewModel?
     private let localization: Localization
     private let inputSourceController: InputSourceController
     private let globalShortcutController: GlobalShortcutController?
     private let chargeToFullNow: ChargeToFullNowController?
+    private let legacyChargeLimit: LegacyChargeLimitController?
     private let activationPolicy: AppActivationPolicy
     private let showIconGuide: () -> Void
     private let backgroundUITesting: BackgroundUITestingConfiguration
@@ -51,6 +53,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         inputSourceController: InputSourceController? = nil,
         globalShortcutController: GlobalShortcutController? = nil,
         chargeToFullNow: ChargeToFullNowController? = nil,
+        legacyChargeLimit: LegacyChargeLimitController? = nil,
         backgroundUITesting: BackgroundUITestingConfiguration = .disabled,
         presentWindow: @escaping @MainActor (NSWindow, SettingsWindowPresentation) -> Void = {
             window, mode in mode.present(window)
@@ -64,6 +67,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         self.inputSourceController = inputSourceController ?? InputSourceController()
         self.globalShortcutController = globalShortcutController
         self.chargeToFullNow = chargeToFullNow
+        self.legacyChargeLimit = legacyChargeLimit
         self.activationPolicy = activationPolicy
         self.showIconGuide = showIconGuide
         self.backgroundUITesting = backgroundUITesting
@@ -165,6 +169,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         dockActivationLogger.notice("Settings.show existing=\(self.window != nil)")
         let window = window ?? makeWindow()
         self.window = window
+        // A window restored or resized by any path other than creation (state
+        // restoration, a stale frame from a previous version, or an external
+        // resize) must still respect the minimum that keeps the menu-bar
+        // instance switches visible.
+        if !backgroundUITesting.isEnabled {
+            Self.enforceMinimumContentSize(on: window)
+        }
         // A freshly created window has not seen the subscription yet.
         appAppearance?.applyCurrent()
         statusStore.setSettingsVisible(true)
@@ -265,10 +276,18 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     /// window's current size when it is already large enough.
     static func enforceMinimumContentSize(on window: NSWindow) {
         let current = window.contentRect(forFrameRect: window.frame).size
-        let width = max(current.width, SettingsView.minimumWidth)
-        let height = max(current.height, SettingsView.minimumHeight)
-        guard width != current.width || height != current.height else { return }
-        window.setContentSize(NSSize(width: width, height: height))
+        let clamped = contentSizeClampedToMinimum(current)
+        guard clamped != current else { return }
+        window.setContentSize(clamped)
+    }
+
+    /// Pure size policy behind `enforceMinimumContentSize`, so the clamp can be
+    /// verified without creating a window.
+    static func contentSizeClampedToMinimum(_ size: NSSize) -> NSSize {
+        NSSize(
+            width: max(size.width, SettingsView.minimumWidth),
+            height: max(size.height, SettingsView.minimumHeight)
+        )
     }
 
     private func makeWindow() -> NSWindow {
@@ -300,6 +319,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                 inputSourceController: inputSourceController,
                 globalShortcutController: globalShortcutController,
                 chargeToFullNow: chargeToFullNow,
+                legacyChargeLimit: legacyChargeLimit,
                 onShowIconGuide: showIconGuide,
                 consumePendingSection: { [weak self] in self?.takePendingSection() },
                 consumePendingSubtopic: { [weak self] in self?.takePendingSubtopic() },

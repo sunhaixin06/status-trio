@@ -7,8 +7,7 @@ import Foundation
 enum MenuBarInstancePresetSeeder {
     static func ensureBuiltIns(
         store: SettingsStore,
-        localization: Localization,
-        enableNewPresets: Bool = false
+        localization: Localization
     ) {
         var config = store.menuBarInstances
         var changed = Self.migrateLegacyWidths(&config)
@@ -34,9 +33,7 @@ enum MenuBarInstancePresetSeeder {
             guard config.instances.count < MenuBarInstancesConfiguration.maximumInstances else {
                 break
             }
-            var instance = preset.makeBuiltIn(localization: localization)
-            instance.isEnabled = enableNewPresets
-            config.instances.append(instance)
+            config.instances.append(preset.makeBuiltIn(localization: localization))
             changed = true
         }
 

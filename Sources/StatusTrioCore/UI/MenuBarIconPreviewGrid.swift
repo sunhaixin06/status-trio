@@ -457,3 +457,19 @@ struct DiskCapacitySample {
         return DiskCapacitySample(usedFraction: nil, freeBytes: nil, totalBytes: totalBytes)
     }
 }
+
+/// Builds a minimal outer ring for the split-gap scene test (#375) and the
+/// preview grid. Kept here so the pure mapping is testable without a SwiftUI
+/// host.
+enum HardwareRingSceneBuilder {
+    static func outerRing(progress: Double, color: IconRGBA, splitGapProgress: Bool) -> OuterRingState {
+        OuterRingState(
+            segments: [RingSegmentState(progress: progress, color: .custom(color))],
+            gap: .value,
+            layout: .standard,
+            accessory: nil,
+            strokeScale: 1.1,
+            gapProgressMode: splitGapProgress ? .split : .absorbed
+        )
+    }
+}

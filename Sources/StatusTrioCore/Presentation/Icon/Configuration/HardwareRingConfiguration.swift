@@ -32,7 +32,8 @@ enum HardwareRingTopContent: Codable, Equatable, Hashable, Sendable {
     /// `BatteryTopMarker` choice (bolt / plug / percentage / hidden).
     case chargingIndicator
     /// The system memory pressure percentage (100 minus the available-memory
-    /// level), drawn in the top gap independently of the configured arc metrics.
+    /// level), drawn in the top gap with the shared level colours. It is
+    /// top-marker-only: pressure is not a ring arc or hardware metric.
     case memoryPressure
     case hidden
 
@@ -346,6 +347,10 @@ struct HardwareRingConfiguration: Codable, Equatable, Hashable, Sendable {
     var topContent: HardwareRingTopContent
     /// User scale multiplier for the top marker (symbol or value), 0.6...1.6.
     var topMarkerScale: Double
+    /// How a temperature top value is spelled: "50°" (compact) or "50°C".
+    /// Compact keeps the historical narrow top gap; full widens it to clear the
+    /// extra unit glyph. Applies to menu-bar text readouts too.
+    var temperatureUnitStyle: TemperatureUnitStyle
     var color: HardwareRingColorConfiguration
     /// Sparse overrides; a missing metric uses `HardwareMetricRingOptions.default`.
     var overrides: [HardwareMonitorMetric: HardwareMetricRingOptions]
@@ -363,6 +368,7 @@ struct HardwareRingConfiguration: Codable, Equatable, Hashable, Sendable {
          secondaryMetric: HardwareMonitorMetric? = nil,
          topContent: HardwareRingTopContent = .automatic,
          topMarkerScale: Double = HardwareRingConfiguration.defaultTopMarkerScale,
+         temperatureUnitStyle: TemperatureUnitStyle = .compact,
          color: HardwareRingColorConfiguration = .init(),
          overrides: [HardwareMonitorMetric: HardwareMetricRingOptions] = [:]) {
         self.layout = layout
@@ -370,6 +376,7 @@ struct HardwareRingConfiguration: Codable, Equatable, Hashable, Sendable {
         self.secondaryMetric = secondaryMetric
         self.topContent = topContent
         self.topMarkerScale = Self.normalizedTopMarkerScale(topMarkerScale)
+        self.temperatureUnitStyle = temperatureUnitStyle
         self.color = color
         self.overrides = overrides
     }
@@ -469,7 +476,8 @@ struct HardwareRingConfiguration: Codable, Equatable, Hashable, Sendable {
     // MARK: - Lenient Codable
 
     private enum CodingKeys: String, CodingKey {
-        case layout, primaryMetric, secondaryMetric, topContent, topMarkerScale, color, overrides
+        case layout, primaryMetric, secondaryMetric, topContent, topMarkerScale
+        case temperatureUnitStyle, color, overrides
     }
 
     init(from decoder: Decoder) throws {
@@ -484,10 +492,14 @@ struct HardwareRingConfiguration: Codable, Equatable, Hashable, Sendable {
         let top = (try? container.decode(HardwareRingTopContent.self, forKey: .topContent)) ?? fallback.topContent
         let topScale = (try? container.decodeIfPresent(Double.self, forKey: .topMarkerScale)).flatMap { $0 }
             ?? fallback.topMarkerScale
+        let temperatureStyle = (try? container.decodeIfPresent(TemperatureUnitStyle.self, forKey: .temperatureUnitStyle))
+            .flatMap { $0 } ?? fallback.temperatureUnitStyle
         let color = (try? container.decode(HardwareRingColorConfiguration.self, forKey: .color)) ?? fallback.color
         let overrides = (try? container.decode([HardwareMonitorMetric: HardwareMetricRingOptions].self, forKey: .overrides)) ?? [:]
         self.init(layout: layout, primaryMetric: primary, secondaryMetric: secondary,
-                  topContent: top, topMarkerScale: topScale, color: color, overrides: overrides)
+                  topContent: top, topMarkerScale: topScale,
+                  temperatureUnitStyle: temperatureStyle,
+                  color: color, overrides: overrides)
     }
 }
 

@@ -26,6 +26,14 @@ enum HardwareRingMapper {
     }
     /// Top glyph scale for a dual ring (drawn by the compact top-marker path).
     static let topSymbolScale: Double = 2.0
+    /// The memory-pressure dot is a compact status marker, not a full-size top
+    /// glyph: at the usual top-symbol scale it overflows the ring gap and clips
+    /// against the menu-bar edge, so it uses its own smaller base (#398).
+    static let memoryPressureDotScale: Double = 0.75
+    /// The dual (left/right) ring sizes its top marker through the battery
+    /// indicator's text scale, which is much smaller per unit; this base keeps
+    /// the pressure dot visually matched to the single-ring dot.
+    static let memoryPressureDualDotScale: Double = 1.5
     /// Top glyph scale for a single ring. The standard-ring accessory path sizes
     /// symbols from the centre-symbol base point size, so it needs a smaller
     /// multiplier than the dual path to match the percentage numerals' height.
@@ -338,7 +346,8 @@ enum HardwareRingMapper {
                                        metricColors: metricColors)
             if sample.availability == .measured, sample.isFresh(at: now),
                let value = sample.value, value.isFinite {
-                return .text(IconTextState(text: formattedValue(value, unit: sample.unit),
+                return .text(IconTextState(text: formattedValue(value, unit: sample.unit,
+                                                                temperatureUnitStyle: configuration.temperatureUnitStyle),
                                            color: color, scale: scale))
             }
             return .text(IconTextState(text: "--", color: color, scale: scale))
@@ -482,14 +491,15 @@ enum HardwareRingMapper {
     }
 
     /// Compact accessory text. Percentage values render as a plain number, like
-    /// the battery percentage in the same gap; temperature shows °C; RPM uses a
-    /// compact "1.2k".
-    static func formattedValue(_ value: Double, unit: HardwareMetricUnit) -> String {
+    /// the battery percentage in the same gap; temperature follows the selected
+    /// unit style ("50°" or "50°C"); RPM uses a compact "1.2k".
+    static func formattedValue(_ value: Double, unit: HardwareMetricUnit,
+                               temperatureUnitStyle: TemperatureUnitStyle = .compact) -> String {
         switch unit {
         case .percent:
             return "\(Int(value.rounded()))"
         case .celsius:
-            return "\(Int(value.rounded()))°"
+            return temperatureUnitStyle.text(for: value)
         case .rpm:
             if value >= 1000 {
                 return String(format: "%.1fk", value / 1000)

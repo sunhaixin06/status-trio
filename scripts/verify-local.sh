@@ -154,6 +154,7 @@ else
         "APP_NAME=Status Trio (Verify Local)"
     )
     if [[ "${STATUS_TRIO_DIY_REUSE_MOBILE_BATTERY:-0}" == 1 ]]; then
+        # DIY: reuse the MobileBattery build cache under the DIY bundle identity.
         bundle_identity=(
             BUNDLE_ID=local.statustrio.diy.status-strip
             "APP_NAME=Status Trio DIY"
@@ -170,8 +171,12 @@ else
     run_step "Gitee mirror scripts (offline)" bash scripts/test-gitee-mirror.sh
     run_step "Mobile battery bundle" bash scripts/verify-mobile-battery-bundle.sh dist/StatusTrio.app
     run_step "Privileged helper bundle" bash scripts/verify-privileged-helper-bundle.sh dist/StatusTrio.app
+    if [[ -f "$ROOT/scripts/check-info-plist-version-sync.sh" ]]; then
+        run_step "Info.plist version sync" bash scripts/check-info-plist-version-sync.sh
+    fi
 
-    # Bundle checks read the shared app and native dependency build tree.
+    # Bundle-dependent checks keep the serial order: they read the app bundle,
+    # the mobile-battery build tree and the generated plists.
     BUNDLE_CHECKS=(
         "scripts/test-macos13-bundle-contract.sh"
         "scripts/test-app-icon-contract.sh"
@@ -194,6 +199,7 @@ else
         "scripts/test-macos13-deployment-contract-regressions.sh"
         "scripts/test-macos13-deployment-contract.sh"
         "scripts/test-appcast-minimum-system-version.sh"
+        "scripts/test-info-plist-version-sync.sh"
         "scripts/test-ci-diagnostics.sh"
         "scripts/test-ci-workflow.sh"
         "scripts/test-gitee-sync-workflow.sh"

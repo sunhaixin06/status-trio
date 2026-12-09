@@ -11,10 +11,38 @@ struct PopoverSectionView: View {
             // The two controls users come here for: how the panel is drawn and
             // what it shows. Everything else is secondary and follows below.
             backgroundStyleGroup
+            openAnimationGroup
             popupOrderGroup
             levelSliderGroup
             scrollDirectionGroup
             openBehaviorGroup
+        }
+    }
+
+    private var openAnimationGroup: some View {
+        SettingsGroup(localization.string(.settingsPanelOpenAnimationTitle)) {
+            SettingsMenuRow(
+                symbol: "sparkles",
+                tint: .purple,
+                title: localization.string(.settingsPanelOpenAnimationTitle),
+                subtitle: localization.string(.settingsPanelOpenAnimationDescription),
+                selection: $store.panelOpenAnimation,
+                options: PanelOpenAnimation.allCases,
+                label: { animation in
+                    switch animation {
+                    case .fade:
+                        return localization.string(.settingsPanelOpenAnimationFade)
+                    case .drop:
+                        return localization.string(.settingsPanelOpenAnimationDrop)
+                    case .slide:
+                        return localization.string(.settingsPanelOpenAnimationSlide)
+                    case .quick:
+                        return localization.string(.settingsPanelOpenAnimationQuick)
+                    case .none:
+                        return localization.string(.settingsPanelOpenAnimationNone)
+                    }
+                }
+            )
         }
     }
 
@@ -23,6 +51,13 @@ struct PopoverSectionView: View {
             localization.string(.settingsPopupVolumeScrollGroup),
             footnote: localization.string(.settingsPopupVolumeScrollDirectionDescription)
         ) {
+            SettingsToggleRow(
+                symbol: "computermouse",
+                tint: .indigo,
+                title: localization.string(.settingsPopupWheelAdjustsSliders),
+                subtitle: localization.string(.settingsPopupWheelAdjustsSlidersDescription),
+                isOn: $store.popupPanelScrollWheelAdjustsSliders
+            )
             SettingsToggleRow(
                 symbol: "arrow.up.arrow.down",
                 tint: .indigo,

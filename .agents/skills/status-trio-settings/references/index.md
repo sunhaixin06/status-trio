@@ -7,7 +7,7 @@ than hand-editing the JSON.
 
 | File | Contents |
 |---|---|
-| `settings-schema.json` | User-visible setting descriptors, including the DIY status-strip layout and indicator styles. |
+| `settings-schema.json` | All user-visible setting descriptors (167 in this cut). |
 | `feature-registry.json` | User-facing features, their parent `requires`, and the mutations they emit. |
 | `capability-registry.json` | Environment capabilities (`ui.liquidGlass`, `hardware.hasBattery`, `permission.bluetooth`, `helper.ready`, …). |
 | `action-registry.json` | One-shot operations (never auto-run by a profile). |
@@ -20,14 +20,9 @@ than hand-editing the JSON.
 
 The exporter lives at
 `Sources/StatusTrioCore/Settings/Schema/SettingsSchemaExporter.swift` and is pure
-`Foundation`. To refresh the artifacts, run from the repository root:
-
-```bash
-STATUS_TRIO_SCHEMA_EXPORT_DIR="$PWD/.agents/skills/status-trio-settings/references" \
-  bash scripts/test.sh 'SettingsSchemaArtifactConsistencyTests/exportSchemaOnRequest'
-```
-
-Change the catalog and regenerate instead of editing the JSON or module tables.
+`Foundation`. To refresh these artifacts, run it against the current catalog
+(pass the app version and output dir). Do not commit hand edits to the `.json`
+or `modules/*.md` files — change the catalog and regenerate.
 
 ## Coverage note
 

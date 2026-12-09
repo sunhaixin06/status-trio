@@ -15,6 +15,10 @@ final class MenuBarMetricRegistryTests: XCTestCase {
     func testFormats() {
         XCTAssertEqual(MenuBarMetricRegistry.format(45, for: .cpuUsage), "45%")
         XCTAssertEqual(MenuBarMetricRegistry.format(62.4, for: .cpuTemperature), "62°")
+        XCTAssertEqual(MenuBarMetricRegistry.format(62.4, for: .cpuTemperature,
+                                                   temperatureStyle: .full), "62°C")
+        XCTAssertEqual(MenuBarMetricRegistry.format(48.2, for: .gpuTemperature,
+                                                   temperatureStyle: .full), "48°C")
         XCTAssertEqual(MenuBarMetricRegistry.format(1500, for: .fanRPM), "1500 RPM")
         XCTAssertEqual(MenuBarMetricRegistry.format(80, for: .batteryLevel), "80%")
         XCTAssertEqual(MenuBarMetricRegistry.format(3.456, for: .cpuFrequency), "3.46 GHz")
@@ -44,6 +48,17 @@ final class MenuBarMetricRegistryTests: XCTestCase {
         XCTAssertEqual(MenuBarMetricRegistry.hardwareMonitorMetric(for: .batteryLevel), .batteryLevel)
         XCTAssertNil(MenuBarMetricRegistry.hardwareMonitorMetric(for: .wifiConnectionStatus))
         XCTAssertNil(MenuBarMetricRegistry.hardwareMonitorMetric(for: .diskReadSpeed))
+    }
+
+    func testMenuBarNetworkSpeedsPreserveSubKilobyteTraffic() {
+        XCTAssertEqual(MenuBarMetricRegistry.format(0, for: .networkDownload), "0 B/s")
+        XCTAssertEqual(MenuBarMetricRegistry.format(24, for: .networkUpload), "24 B/s")
+        XCTAssertEqual(MenuBarMetricRegistry.format(999, for: .networkDownload, style: .compact), "999B/s")
+        XCTAssertEqual(MenuBarMetricRegistry.format(24, for: .networkDownload, style: .minimal), "24B")
+        XCTAssertEqual(MenuBarMetricRegistry.format(999.8, for: .networkDownload), "1 KB/s")
+        XCTAssertEqual(MenuBarMetricRegistry.format(1_000, for: .networkDownload), "1 KB/s")
+        XCTAssertEqual(MenuBarMetricRegistry.format(24, for: .diskReadSpeed), "24 B/s")
+        XCTAssertEqual(MenuBarMetricRegistry.format(0, for: .diskWriteSpeed), "0 B/s")
     }
 
     func testHardwareMetricIDMapping() {
