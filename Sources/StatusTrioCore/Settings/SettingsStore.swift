@@ -105,6 +105,8 @@ final class SettingsStore: ObservableObject {
     static let iconSizeDefaultsKey = "menuBarIconSize"
     /// DIY status strip: which strip layout the menu bar draws.
     nonisolated static let statusStripLayoutDefaultsKey = "statusStripLayout"
+    /// DIY status strip: which platform language the strip is drawn in.
+    nonisolated static let statusStripStyleDefaultsKey = "statusStripStyle"
     /// DIY status strip: the footer/metric reading scale inside the strip.
     nonisolated static let footerMetricTextScaleDefaultsKey = "footerMetricTextScale"
 
@@ -689,6 +691,11 @@ final class SettingsStore: ObservableObject {
     /// DIY status strip: the menu-bar layout that replaces the circular icon.
     @Published var statusStripLayout: StatusStripLayout {
         didSet { persist(statusStripLayout.rawValue, forKey: Self.statusStripLayoutDefaultsKey) }
+    }
+
+    /// DIY status strip: HarmonyOS is the default look; HyperOS stays available.
+    @Published var statusStripStyle: StatusStripStyle {
+        didSet { persist(statusStripStyle.rawValue, forKey: Self.statusStripStyleDefaultsKey) }
     }
 
     /// DIY status strip: text scale for the footer/metric reading. Clamped to
@@ -3681,6 +3688,8 @@ final class SettingsStore: ObservableObject {
         let storedStripLayout = defaults.string(forKey: Self.statusStripLayoutDefaultsKey)
         let migratedStripLayout = storedStripLayout.flatMap(StatusStripLayout.init(storedValue:))
         self.statusStripLayout = migratedStripLayout ?? .unified
+        let storedStripStyle = defaults.string(forKey: Self.statusStripStyleDefaultsKey)
+        self.statusStripStyle = storedStripStyle.flatMap(StatusStripStyle.init(rawValue:)) ?? .harmony
         if let migratedStripLayout, migratedStripLayout.rawValue != storedStripLayout {
             defaults.set(migratedStripLayout.rawValue, forKey: Self.statusStripLayoutDefaultsKey)
         }

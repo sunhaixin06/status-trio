@@ -1,4 +1,7 @@
 "menu.version" = "Status Trio %@";
+"statusStrip.style" = "상태 표시줄 스타일";
+"statusStrip.style.harmony" = "HarmonyOS";
+"statusStrip.style.hyperOS" = "HyperOS";
 "statusStrip.layout" = "상태 레이아웃";
 "statusStrip.inline" = "컴팩트 가로줄";
 "statusStrip.unified" = "3칸 캡슐";

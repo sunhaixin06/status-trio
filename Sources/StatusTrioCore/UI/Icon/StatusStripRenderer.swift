@@ -6,10 +6,67 @@ enum StatusStripRenderer {
     private static let height: CGFloat = 24
 
     nonisolated static func width(_ strip: StatusStrip) -> CGFloat {
+        // Lanes are fixed so a reading never resizes the menu-bar item; the
+        // style only changes padding, the battery lane (HarmonyOS carries a
+        // battery mark beside the number) and the inter-group gap.
+        let m = Metrics(style: strip.style)
         switch strip.layout {
-        case .inline: 106
-        case .unified: 112
-        case .connection: 148
+        case .inline:
+            return 2 + m.batteryLane + m.gap + m.networkLane + m.gap + m.audioLane
+                + m.gap + m.meterLane + 2
+        case .unified:
+            return m.cardInset * 2 + m.padding * 2 + m.batteryLane + m.gap + m.networkLane + m.gap
+                + m.audioLane + m.gap + m.meterLane
+        case .connection:
+            let batteryCard = m.padding * 2 + m.batteryLane
+            let linkCard = m.padding * 2 + m.networkLane + 2.5 + m.bandLane
+            return m.cardInset * 2 + batteryCard + m.gap + linkCard + m.gap
+                + m.audioLane + m.gap + m.meterLane
+        }
+    }
+
+    /// Geometry and colour constants for one style. Kept as a value so the
+    /// layout maths and the painter cannot drift apart.
+    private struct Metrics {
+        let style: StatusStripStyle
+        var gap: CGFloat { style == .harmony ? 4 : 3.5 }
+        var padding: CGFloat { style == .harmony ? 5 : 6 }
+        var batteryLane: CGFloat { style == .harmony ? 46 : 36 }
+        let networkLane: CGFloat = 15
+        let audioLane: CGFloat = 16
+        let meterLane: CGFloat = 13
+        let bandLane: CGFloat = 24
+
+        /// HarmonyOS keeps a compact battery mark beside the reading.
+        var drawsBatteryGlyph: Bool { style == .harmony }
+        var containerRadius: CGFloat { style == .harmony ? 8 : 10.5 }
+        /// The container is drawn this far from the strip edge so the hairline
+        /// never lands on the outermost pixel column (it would bleed the menu-bar
+        /// item's alpha edge and fail the edge-ink guard at small rasters).
+        var cardInset: CGFloat { 3 }
+        var digitSize: CGFloat { style == .harmony ? 11 : 12 }
+        var digitWeight: NSFont.Weight { style == .harmony ? .medium : .bold }
+        var pctRatio: CGFloat { 0.68 }
+        var speakerSize: CGFloat { 15 }
+        var speakerWeight: NSFont.Weight { .semibold }
+
+        func containerFill(dark: Bool) -> CGColor {
+            switch style {
+            case .harmony: return CGColor(gray: dark ? 1 : 0, alpha: dark ? 0.12 : 0.06)
+            case .hyperOS: return CGColor(gray: dark ? 1 : 0, alpha: dark ? 0.13 : 0.09)
+            }
+        }
+
+        var containerStroke: CGFloat { style == .harmony ? 0.5 : 0 }
+
+        func accent(dark: Bool) -> CGColor {
+            switch style {
+            case .harmony:
+                return CGColor(srgbRed: dark ? 0.30 : 0.04, green: dark ? 0.58 : 0.35,
+                               blue: 0.97, alpha: 1)
+            case .hyperOS:
+                return CGColor(srgbRed: 1, green: 0.48, blue: 0, alpha: 1)
+            }
         }
     }
 
@@ -123,32 +180,191 @@ enum StatusStripRenderer {
         /// reads as a text underline, and the number already carries the level.
         func draw(phase: ChargingEffectPhase?) {
             let w = StatusStripRenderer.width(strip)
+            let m = Metrics(style: strip.style)
             switch strip.layout {
             case .inline:
-                energy(at: 16, y: 12, phase: phase)
-                center(at: 47, y: 12, symbolSize: 14, maxWidth: 20)
+                // Inline is the no-chrome layout: the three readings stand on
+                // their own, spaced by the style's gap.
+                menuBarContents(originX: m.cardInset, metrics: m, phase: phase)
+                menuBarIndicator(x: w - m.cardInset - m.audioLane - m.gap - m.meterLane,
+                                 meterX: w - m.cardInset - m.meterLane, metrics: m)
             case .unified:
-                pill(x: 1.5, width: w - 3, tint: ink)
-                // Seams sit in the middle of their gaps, not on a guessed
-                // column, so the three cells keep equal optical breathing room.
-                divider(at: 36)
-                divider(at: 68)
-                energy(at: 17, y: 12, phase: phase)
-                center(at: 50, y: 12, symbolSize: 14, maxWidth: 20)
+                card(x: m.cardInset, width: w - m.cardInset * 2, metrics: m, tint: ink)
+                menuBarContents(originX: m.cardInset + m.padding, metrics: m, phase: phase)
+                menuBarIndicator(x: w - m.cardInset - m.padding - m.audioLane - m.gap - m.meterLane,
+                                 meterX: w - m.cardInset - m.padding - m.meterLane, metrics: m)
             case .connection:
-                // Two capsules: the battery reading keeps its own cell so the
-                // link band can grow or shrink without moving the level. The
-                // link capsule is sized from its content instead of a fixed
-                // width, so a band label never leaves dead space at the rim.
-                pill(x: 1.5, width: 42.5, tint: ink)
-                let linkWidth = connectionCapsuleWidth()
-                pill(x: 48, width: linkWidth, tint: connectionTint)
-                energy(at: 22.5, y: 12, phase: phase)
-                connectionCenter(at: 63, leadingX: 63, detailX: 80, y: 12,
-                                 symbolSize: 14, detailWidth: 22)
+                let batteryCard = m.padding * 2 + m.batteryLane
+                let linkCard = m.padding * 2 + m.networkLane + 2.5 + m.bandLane
+                let batteryX = m.cardInset
+                let linkX = batteryX + batteryCard + m.gap
+                card(x: batteryX, width: batteryCard, metrics: m, tint: ink)
+                card(x: linkX, width: linkCard, metrics: m, tint: connectionTint)
+                menuBarBattery(x: batteryX + m.padding, metrics: m, phase: phase)
+                menuBarLink(x: linkX + m.padding, metrics: m)
+                let meterX = w - m.cardInset - m.meterLane
+                menuBarIndicator(x: meterX - m.gap - m.audioLane, meterX: meterX, metrics: m)
             }
-            indicator(at: w - 27, y: 12, width: 12, metricLane: (w - 44)...(w - 4),
-                      symbolSize: 14, meterGap: 3)
+        }
+
+        /// Battery, link and volume groups laid out left to right from `originX`.
+        func menuBarContents(originX: CGFloat, metrics m: Metrics, phase: ChargingEffectPhase?) {
+            menuBarBattery(x: originX, metrics: m, phase: phase)
+            let networkX = originX + m.batteryLane + m.gap
+            center(at: networkX + m.networkLane / 2, y: 12, symbolSize: 14, maxWidth: 20)
+        }
+
+        /// The reading always shows its percent sign. HarmonyOS puts a compact
+        /// battery mark in front of it; HyperOS keeps the number alone.
+        func menuBarBattery(x: CGFloat, metrics m: Metrics, phase: ChargingEffectPhase?) {
+            // Measure the group and centre it inside its lane, so the mark, the
+            // reading and the state glyph sit as one cluster instead of being
+            // pinned to separate fixed offsets.
+            let size = m.digitSize
+            let readingWidth = min(m.batteryLane - 8,
+                                   batteryReadingWidth(number, size: size, weight: m.digitWeight))
+            let stateWidth: CGFloat = strip.energy == .charging || strip.lowBattery ? 9 : 0
+            let markWidth: CGFloat = m.drawsBatteryGlyph ? 13 + 3 : 0
+            let total = markWidth + readingWidth + (stateWidth > 0 ? 4.5 + stateWidth : 0)
+            var cursor = x + (m.batteryLane - total) / 2
+            if m.drawsBatteryGlyph {
+                batteryGlyph(at: cursor + 6.5, y: 12)
+                cursor += markWidth
+            }
+            batteryReading(number, x: cursor + readingWidth / 2, y: 12, size: size,
+                           maxWidth: readingWidth, tint: batteryTint(metrics: m), weight: m.digitWeight)
+            if stateWidth > 0 {
+                power(at: cursor + readingWidth + 4.5 + stateWidth / 2, y: 12.3, phase: phase, size: 9.5)
+            }
+        }
+
+        func batteryTint(metrics m: Metrics) -> CGColor {
+            if strip.lowBattery { return palette.critical }
+            if strip.energy == .charging { return m.accent(dark: dark) }
+            return energyInk
+        }
+
+        func menuBarAudio(x: CGFloat, metrics m: Metrics) {
+            let name: String
+            if strip.muted { name = "speaker.slash.fill" }
+            else if strip.audio == .low { name = "speaker.wave.1.fill" }
+            else { name = "speaker.wave.2.fill" }
+            symbol(name, x: x + m.audioLane / 2, y: 12, size: m.speakerSize,
+                   tint: color(scene.footer?.colorRole ?? .primary), weight: m.speakerWeight)
+        }
+
+        /// The bottom indicator, honouring the chosen source: volume draws the
+        /// speaker plus meter, a hardware metric draws its own readout, and the
+        /// Wi-Fi/battery sources draw their glyph plus meter.
+        func menuBarIndicator(x: CGFloat, meterX: CGFloat, metrics m: Metrics) {
+            switch scene.bottomIndicatorSource {
+            case .hidden:
+                return
+            case .metric:
+                metricIndicator(in: x...(meterX + m.meterLane), y: 12,
+                                width: m.meterLane, verticalHeight: 13)
+            case .wifi, .battery:
+                symbol(scene.bottomIndicatorSource == .wifi ? "wifi" : "battery.75percent",
+                       x: x + m.audioLane / 2, y: 12, size: 14,
+                       tint: color(scene.footer?.colorRole ?? .primary))
+                menuBarMeter(x: meterX, metrics: m)
+            case .volume:
+                menuBarAudio(x: x, metrics: m)
+                menuBarMeter(x: meterX, metrics: m)
+            }
+        }
+
+        /// The bottom indicator. HarmonyOS paints it with its blue accent when
+        /// nothing is wrong; HyperOS keeps the ink.
+        func menuBarMeter(x: CGFloat, metrics m: Metrics) {
+            guard let footer = scene.footer else { return }
+            let tint: CGColor = m.style == .harmony && !strip.muted && !strip.lowBattery
+                ? m.accent(dark: dark) : ink
+            switch footer {
+            case let .dots(value):
+                let count = min(10, value.count)
+                guard count > 0 else { return }
+                let step = m.meterLane / CGFloat(count)
+                // The gauge-weight setting has to reach the menu bar too.
+                let weight = min(1.5, max(0.7, value.strokeScale))
+                let dot = step * min(0.8, 0.52 * weight)
+                for index in 0..<count {
+                    let rect = CGRect(x: x + CGFloat(index) * step + (step - dot) / 2,
+                                      y: 12 - dot / 2, width: dot, height: dot)
+                    rounded(rect, tint: index < value.activeCount ? tint : faded(ink, 0.25), radius: dot / 3)
+                }
+            case let .arc(value):
+                if value.isVertical {
+                    let thickness: CGFloat = 2.4 * min(1.5, max(0.7, value.strokeScale))
+                    let track = CGRect(x: x + m.meterLane / 2 - thickness / 2, y: 12 - 6.5,
+                                       width: thickness, height: 13)
+                    rounded(track, tint: faded(ink, 0.22), radius: thickness / 2)
+                    // CG draws from the bottom edge up.
+                    rounded(CGRect(x: track.minX, y: track.minY,
+                                   width: thickness, height: track.height * CGFloat(value.progress)),
+                            tint: tint, radius: thickness / 2)
+                } else {
+                    let height: CGFloat = 2.6 * min(1.5, max(0.7, value.strokeScale))
+                    let track = CGRect(x: x, y: 12 - height / 2, width: m.meterLane, height: height)
+                    rounded(track, tint: faded(ink, 0.22), radius: height / 2)
+                    rounded(CGRect(x: x, y: 12 - height / 2,
+                                   width: m.meterLane * CGFloat(value.progress), height: height),
+                            tint: tint, radius: height / 2)
+                }
+            }
+        }
+
+        func menuBarLink(x: CGFloat, metrics m: Metrics) {
+            let label = connectionLabel
+            center(at: x + m.networkLane / 2, y: 12, symbolSize: 14, maxWidth: 20)
+            if let label {
+                text(label, x: x + m.networkLane + 2.5 + m.bandLane / 2, y: 12, size: 9,
+                     maxWidth: m.bandLane, tint: ink, weight: .medium)
+            }
+        }
+
+        /// The HarmonyOS battery mark: an outline with a fill proportional to the
+        /// reading, drawn at 13 × 6.5 pt so it still reads in a menu bar.
+        func batteryGlyph(at x: CGFloat, y: CGFloat) {
+            let width: CGFloat = 13, height: CGFloat = 6.5
+            let rect = CGRect(x: x - width / 2, y: y - height / 2, width: width, height: height)
+            let tint = batteryTint(metrics: Metrics(style: strip.style))
+            context.saveGState()
+            context.setStrokeColor(tint)
+            context.setLineWidth(0.9)
+            context.addPath(CGPath(roundedRect: rect.insetBy(dx: 0.45, dy: 0.45),
+                                   cornerWidth: 2, cornerHeight: 2, transform: nil))
+            context.strokePath()
+            context.restoreGState()
+            rounded(CGRect(x: rect.maxX + 0.5, y: y - 1.3, width: 1.3, height: 2.6),
+                    tint: tint, radius: 0.65)
+            let fraction = min(1, max(0, Double(strip.battery ?? 0) / 100))
+            if fraction > 0 {
+                let inner = rect.insetBy(dx: 1.8, dy: 1.35)
+                rounded(CGRect(x: inner.minX, y: inner.minY,
+                               width: inner.width * fraction, height: inner.height),
+                        tint: tint, radius: 0.8)
+            }
+        }
+
+        /// One container for a layout: a rounded card with a hairline for
+        /// HarmonyOS, a filled capsule for HyperOS.
+        func card(x: CGFloat, width: CGFloat, metrics m: Metrics, tint: CGColor) {
+            let rect = CGRect(x: x, y: 1.5, width: width, height: 21)
+            switch strip.style {
+            case .harmony:
+                rounded(rect, tint: faded(ink, dark ? 0.12 : 0.06), radius: m.containerRadius)
+                context.saveGState()
+                context.setStrokeColor(faded(ink, dark ? 0.10 : 0.06))
+                context.setLineWidth(0.5)
+                context.addPath(CGPath(roundedRect: rect.insetBy(dx: 0.25, dy: 0.25),
+                                       cornerWidth: m.containerRadius, cornerHeight: m.containerRadius,
+                                       transform: nil))
+                context.strokePath()
+                context.restoreGState()
+            case .hyperOS:
+                rounded(rect, tint: faded(tint, dark ? 0.13 : 0.095), radius: m.containerRadius)
+            }
         }
 
         func drawDock(phase: ChargingEffectPhase?) {
@@ -470,8 +686,8 @@ enum StatusStripRenderer {
         /// keeps the digits at full menu-bar weight while the unit stops
         /// stretching the strip, and the shared baseline keeps them together.
         func batteryReading(_ value: String, x: CGFloat, y: CGFloat, size: CGFloat,
-                            maxWidth: CGFloat, tint: CGColor) {
-            let line = CTLineCreateWithAttributedString(batteryReadingString(value, size: size, tint: tint))
+                            maxWidth: CGFloat, tint: CGColor, weight: NSFont.Weight = .semibold) {
+            let line = CTLineCreateWithAttributedString(batteryReadingString(value, size: size, tint: tint, weight: weight))
             let bounds = CTLineGetBoundsWithOptions(line, [.useGlyphPathBounds])
             guard !bounds.isEmpty else { return }
             let scale = min(1, maxWidth / bounds.width)
@@ -484,20 +700,21 @@ enum StatusStripRenderer {
             context.restoreGState()
         }
 
-        func batteryReadingWidth(_ value: String, size: CGFloat) -> CGFloat {
-            let attributed = batteryReadingString(value, size: size, tint: ink)
+        func batteryReadingWidth(_ value: String, size: CGFloat, weight: NSFont.Weight = .semibold) -> CGFloat {
+            let attributed = batteryReadingString(value, size: size, tint: ink, weight: weight)
             let line = CTLineCreateWithAttributedString(attributed)
             return CGFloat(CTLineGetBoundsWithOptions(line, [.useGlyphPathBounds]).width)
         }
 
-        private func batteryReadingString(_ value: String, size: CGFloat, tint: CGColor) -> NSAttributedString {
-            let digits = roundedDigits(size: size, weight: .semibold)
-            let unit = roundedDigits(size: size * 0.68, weight: .semibold)
+        private func batteryReadingString(_ value: String, size: CGFloat, tint: CGColor,
+                                          weight: NSFont.Weight = .semibold) -> NSAttributedString {
+            let digits = roundedDigits(size: size, weight: weight)
+            let unit = roundedDigits(size: size * 0.68, weight: weight)
             let tintKey = NSAttributedString.Key(kCTForegroundColorAttributeName as String)
             let result = NSMutableAttributedString()
             if let percent = value.lastIndex(of: "%") {
                 result.append(NSAttributedString(string: String(value[..<percent]),
-                                                 attributes: [.font: digits, tintKey: tint]))
+                                                 attributes: [.font: digits, tintKey: tint, .kern: -0.7]))
                 result.append(NSAttributedString(string: String(value[percent...]),
                                                  attributes: [.font: unit, tintKey: tint]))
             } else {
@@ -519,11 +736,11 @@ enum StatusStripRenderer {
         }
 
         func text(_ text: String, x: CGFloat, y: CGFloat, size: CGFloat, maxWidth: CGFloat, tint: CGColor,
-                  relativeScale: CGFloat = 1) {
+                  relativeScale: CGFloat = 1, weight: NSFont.Weight = .semibold) {
             // Rounded design keeps monospaced digits (no jitter while a reading
             // ticks) but softens the mark so it sits beside SF Symbols without
             // looking like a second typeface.
-            let font = StatusStripRenderer.roundedDigitsFont(size: size, weight: .semibold)
+            let font = StatusStripRenderer.roundedDigitsFont(size: size, weight: weight)
             let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
                 .font: font,
                 NSAttributedString.Key(kCTForegroundColorAttributeName as String): tint

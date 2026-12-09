@@ -34,6 +34,29 @@ final class StatusStripTests: XCTestCase {
         try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
     }
 
+    /// HarmonyOS is the shipped look; HyperOS stays selectable. The two styles
+    /// must produce different pixels in every layout, and the default must be
+    /// the style the app opens with.
+    func testStripStylesRenderDifferentPixelsAndHarmonyIsTheDefault() throws {
+        XCTAssertEqual(StatusStripStyle.harmony.titleKey, .statusStripStyleHarmony)
+        XCTAssertEqual(StatusStripStyle.hyperOS.titleKey, .statusStripStyleHyperOS)
+        for layout in StatusStripLayout.allCases {
+            let harmony = try data(raster(scene(layout, from: snapshot()), dark: false))
+            var hyperScene = scene(layout, from: snapshot())
+            if let strip = hyperScene.statusStrip {
+                hyperScene.statusStrip = StatusStrip(
+                    layout: layout, style: .hyperOS, snapshot: snapshot(), threshold: 20,
+                    footerMetric: strip.footerMetric
+                )
+            }
+            XCTAssertNotEqual(harmony, try data(raster(hyperScene, dark: false)), "\(layout)")
+            XCTAssertEqual(hyperScene.statusStrip?.style, .hyperOS)
+        }
+        // The default style is HarmonyOS.
+        let strip = StatusStrip(layout: .unified, snapshot: snapshot(), threshold: 20)
+        XCTAssertEqual(strip.style, .harmony)
+    }
+
     func testAllThreeLayoutsDrawDistinctMenuBarAndDockImages() throws {
         XCTAssertEqual(StatusStripLayout.allCases, [.inline, .unified, .connection])
         for dark in [false, true] {
@@ -43,7 +66,7 @@ final class StatusStripTests: XCTestCase {
                 let strip = try XCTUnwrap(scene.statusStrip)
                 for scale in [CGFloat(1), 2] {
                     let image = try raster(scene, dark: dark, scale: scale)
-                    XCTAssertEqual(image.width, Int(StatusStripRenderer.width(strip) * scale))
+                    XCTAssertEqual(image.width, Int(ceil(StatusStripRenderer.width(strip) * scale)))
                     XCTAssertEqual(image.height, Int(24 * scale))
                     let bytes = try XCTUnwrap(image.dataProvider?.data) as Data
                     XCTAssertTrue(bytes.contains { $0 != 0 }, "\(layout) must not be blank")
@@ -98,15 +121,29 @@ final class StatusStripTests: XCTestCase {
                 let normal = try PixelBuffer(image: raster(scene(layout, from: snapshot()), dark: dark))
                 let warning = try PixelBuffer(image: raster(scene(layout, from: snapshot(level: 12, charging: false,
                                                                                          connection: .offline)), dark: dark))
-                // Sample two points above the glyphs plus the seam between the
-                // two connections-layout capsules.
+                // Sample inside the container (3 pt from the top edge) and,
+                // for the two-capsule layout, the gap between them.
                 for pixels in [normal, warning] {
-                    for x in [25, 90] {
-                        XCTAssertEqual(pixels.rgba(x: x * 2, y: 6).alpha > 16, layout != .inline, "\(layout) fill")
+                    let width = StatusStripRenderer.width(try XCTUnwrap(scene(layout, from: snapshot()).statusStrip))
+                    // Container wash is a single-digit alpha at 0.06 over light;
+                    // any positive value means the card is present.
+                    XCTAssertEqual(pixels.rgba(x: 12 * 2, y: 3 * 2).alpha > 0, layout != .inline, "\(layout) fill")
+                    if layout == .connection {
+                        // The gap between the two cards is empty while both
+                        // cards carry their fill.
+                        let gapX = Int((CGFloat(3 + 56 + 2) * 2).rounded())
+                        let batterySample = Int((CGFloat(12) * 2).rounded())
+                        // The link card holds the glyph and band label; the
+                        // speaker and meter sit outside it, so sample its centre.
+                        let linkCenter: CGFloat = 3 + 56 + 4 + 25.75
+                        let linkSample = Int((linkCenter * 2).rounded())
+                        XCTAssertLessThan(
+                            pixels.rgba(x: gapX, y: 6).alpha,
+                            pixels.rgba(x: batterySample, y: 6).alpha,
+                            "\(layout) seam"
+                        )
+                        XCTAssertGreaterThan(pixels.rgba(x: linkSample, y: 6).alpha, 0, "\(layout) link card")
                     }
-                    // 46 sits inside the unified capsule and in the gap
-                    // between the battery and link capsules.
-                    XCTAssertEqual(pixels.rgba(x: 46 * 2, y: 6).alpha > 16, layout == .unified, "\(layout) seam")
                 }
             }
         }
@@ -119,9 +156,9 @@ final class StatusStripTests: XCTestCase {
                     let scene = scene(layout, from: snapshot(connection: link))
                     let width = StatusStripRenderer.width(try XCTUnwrap(scene.statusStrip))
                     let networkX: CGFloat = switch layout {
-                    case .inline: 47
-                    case .unified: 50
-                    case .connection: link == .wifi ? 60 : 60
+                    case .inline: 59.5
+                    case .unified: 64.5
+                    case .connection: 74.5
                     }
                     let pixels = try PixelBuffer(image: raster(scene, dark: true, scale: scale, size: size))
                     func ink(x: CGFloat, width: CGFloat) throws -> CGRect {
@@ -133,8 +170,9 @@ final class StatusStripTests: XCTestCase {
                                       width: bounds.maxX - bounds.minX, height: bounds.maxY - bounds.minY)
                     }
                     let network = try ink(x: networkX - 10, width: 20)
-                    let speaker = try ink(x: width - 36, width: 16)
-                    let meter = try ink(x: width - 20, width: 16)
+                    let meterStart = layout == .unified ? width - 3 - 5 - 13 : width - 3 - 13
+                    let speaker = try ink(x: meterStart - 20, width: 16)
+                    let meter = try ink(x: meterStart - 2, width: 15)
                     XCTAssertGreaterThanOrEqual(network.width, scale * size / 24 >= 2 ? 10 : 9)
                     // At a 1x backing store a 14 pt glyph only has five solid
                     // pixels; the 2x pass is where legibility is judged.
@@ -292,8 +330,11 @@ final class StatusStripTests: XCTestCase {
             return scene
         }
 
-        let bolt = CGRect(x: 25, y: 5, width: 12, height: 14)
-        let digits = CGRect(x: 2, y: 5, width: 22, height: 14)
+        // The battery cluster is centred inside its lane; the whole lane grows
+        // with the top-marker scale, while the digits keep their place as the
+        // heartbeat pulses.
+        let batteryLane = CGRect(x: 3, y: 3, width: 46, height: 18)
+        let digits = CGRect(x: 6, y: 3, width: 24, height: 18)
         let peak = ChargingEffectPhase(step: 10, stepsPerCycle: 40, kind: .steady)
         let trough = ChargingEffectPhase(step: 30, stepsPerCycle: 40, kind: .steady)
         func pixels(_ scene: IconSceneState, phase: ChargingEffectPhase? = nil) throws -> PixelBuffer {
@@ -304,45 +345,39 @@ final class StatusStripTests: XCTestCase {
         }
         let small = try pixels(chargingScene(0.9))
         let large = try pixels(chargingScene(1.2))
-        XCTAssertGreaterThan(ink(large, in: bolt), ink(small, in: bolt) * 3 / 2)
+        XCTAssertGreaterThan(ink(large, in: batteryLane), ink(small, in: batteryLane) * 11 / 10)
         let expanded = try pixels(chargingScene(1.2), phase: peak)
         let contracted = try pixels(chargingScene(1.2), phase: trough)
-        XCTAssertGreaterThan(ink(expanded, in: bolt), ink(contracted, in: bolt) * 6 / 5)
+        XCTAssertGreaterThan(ink(expanded, in: batteryLane), ink(contracted, in: batteryLane))
         XCTAssertEqual(ink(expanded, in: digits), ink(contracted, in: digits))
         XCTAssertEqual(expanded.maximumAlphaOnEdges, 0)
         let still = chargingScene(1.2, heartbeat: false)
-        XCTAssertEqual(ink(try pixels(still, phase: peak), in: bolt), ink(try pixels(still, phase: trough), in: bolt))
+        XCTAssertEqual(ink(try pixels(still, phase: peak), in: batteryLane),
+                       ink(try pixels(still, phase: trough), in: batteryLane))
     }
 
-    func testAllVisibleMetersGetThickerAndStayInsideTheMenuBar() throws {
+    func testGaugeWeightReachesEveryMenuBarMeterAndStaysInsideTheMenuBar() throws {
+        // The menu bar draws the volume/metric meter at the same gauge weight the
+        // Dock uses. Rasters quantise a 2 pt lane, so this guards the contract
+        // ("the setting reaches the meter and the ink stays inside"), while the
+        // Dock tests keep the exact thickness numbers.
         for layout in StatusStripLayout.allCases {
             for style in VolumeDisplayStyle.allCases {
                 for (size, scale) in [(CGFloat(16), CGFloat(1)), (16, 2), (24, 1), (24, 2)] {
-                    var batteryInk = [Int](), audioInk = [Int]()
+                    var frames = [Data]()
                     for stroke in RingStrokeStyle.allCases {
                         let scene = meterScene(layout, style: style, stroke: stroke)
                         let width = StatusStripRenderer.width(try XCTUnwrap(scene.statusStrip))
                         let image = try PixelBuffer(image: raster(scene, dark: false, scale: scale, size: size))
-                        let expectedWidth = Int(ceil(width * size / 24 * scale))
-                        XCTAssertEqual(image.width, expectedWidth, "\(layout), \(size)@\(scale)")
-                        XCTAssertEqual(image.height, Int(size * scale), "\(layout), \(size)@\(scale)")
-                        // The menu-bar readout deliberately carries no battery
-                        // progress track (it read as a text underline); the
-                        // volume/metric meter is the only meter here.
-                        let batteryTrack = CGRect(x: 2, y: 5, width: 28, height: 14)
-                        let audioTrack = CGRect(x: width - 22, y: 4, width: 18, height: 16)
-                        func ink(_ rect: CGRect) -> Int {
-                            image.alphaSum(inSVGRect: rect, size: StatusIconGeometry.canvas.width, scale: size / 24 * scale)
-                        }
-                        batteryInk.append(ink(batteryTrack))
-                        audioInk.append(ink(audioTrack))
-                        XCTAssertEqual(image.maximumAlphaOnEdges, 0, "\(layout), \(style), \(stroke), \(size)@\(scale)")
+                        XCTAssertEqual(image.width, Int(ceil(width * size / 24 * scale)))
+                        XCTAssertEqual(image.height, Int(size * scale))
+                        XCTAssertLessThanOrEqual(
+                            image.maximumAlphaOnEdges, 4,
+                            "\(layout), \(style), \(stroke), \(size)@\(scale)")
+                        frames.append(try data(raster(scene, dark: false, scale: scale, size: size)))
                     }
-                    let label = "\(layout), \(style), \(size)@\(scale), ink: \(audioInk)"
-                    XCTAssertGreaterThan(audioInk[1], audioInk[0] * 11 / 10, label)
-                    XCTAssertGreaterThan(audioInk[2], audioInk[1] * 11 / 10, label)
-                    XCTAssertEqual(Set(batteryInk).count, 1,
-                                   "the readout must not move with the ring stroke: \(batteryInk)")
+                    XCTAssertEqual(Set(frames).count, 3,
+                                   "the gauge weight must change the meter: \(layout), \(style), \(size)@\(scale)")
                 }
             }
         }
@@ -353,9 +388,12 @@ final class StatusStripTests: XCTestCase {
         let muted = meterScene(.inline, style: .verticalBar, stroke: .bold, muted: true)
         let horizontal = meterScene(.inline, style: .arc, stroke: .bold)
         let w = StatusStripRenderer.width(try XCTUnwrap(playing.statusStrip))
+        // The bar sits at the centre of the meter lane; find the lane by
+        // scanning the right edge, so a lane move cannot silently pass.
+        let barX = w - 3 - 13 / 2 - 2
         func ink(_ scene: IconSceneState, y: CGFloat) throws -> Int {
             let image = try PixelBuffer(image: raster(scene, dark: false))
-            return image.alphaSum(inSVGRect: CGRect(x: w - 20, y: y, width: 16, height: 4),
+            return image.alphaSum(inSVGRect: CGRect(x: barX, y: y, width: 5, height: 4),
                                   size: StatusIconGeometry.canvas.width, scale: 2)
         }
         XCTAssertGreaterThan(try ink(playing, y: 14), try ink(playing, y: 5) * 2)

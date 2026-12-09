@@ -6,6 +6,20 @@ import XCTest
 
 @MainActor
 final class SettingsStoreTests: XCTestCase {
+    /// The strip style ships as HarmonyOS, persists, and an unknown stored value
+    /// falls back to it instead of leaving the menu bar in an undefined look.
+    func testStatusStripStyleDefaultsPersistsAndFallsBack() {
+        let suite = makeSuite()
+        let store = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(store.statusStripStyle, .harmony)
+
+        store.statusStripStyle = .hyperOS
+        XCTAssertEqual(SettingsStore(defaults: suite.defaults).statusStripStyle, .hyperOS)
+
+        suite.defaults.set("unknown-style", forKey: SettingsStore.statusStripStyleDefaultsKey)
+        XCTAssertEqual(SettingsStore(defaults: suite.defaults).statusStripStyle, .harmony)
+    }
+
     func testDefaultsMatchSpecifiedRange() {
         XCTAssertEqual(SettingsStore.iconSizeRange, 16...36)
 

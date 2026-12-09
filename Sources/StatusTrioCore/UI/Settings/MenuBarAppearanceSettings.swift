@@ -182,6 +182,20 @@ struct MenuBarAppearanceSettings: View {
                     .accessibilityIdentifier("appIcon.appearanceFooterGauge")
                 }
             }
+            // The strip style is a look, not a layout: HarmonyOS is the default,
+            // HyperOS stays available for anyone who wants the bolder capsule.
+            field(.statusStripStyle) {
+                Picker(selection: $store.statusStripStyle) {
+                    ForEach(StatusStripStyle.allCases) { style in
+                        Text(localization.string(style.titleKey)).tag(style)
+                    }
+                } label: {
+                    Text(localization.string(.statusStripStyle))
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("appIcon.statusStripStyle")
+            }
             field(.settingsRingStrokeStyle) {
                 choice(.settingsRingStrokeStyle, selection: $store.ringStrokeStyle,
                        options: RingStrokeStyle.allCases) { style in
@@ -305,7 +319,8 @@ enum MenuBarAppearancePreview {
             statusColors: scene.statusColors, bluetoothIconColor: scene.bluetoothIconColor,
             bottomIndicatorSource: source,
             statusStrip: StatusStrip(
-                layout: layout, snapshot: snapshot, threshold: Int(store.batteryCriticalThreshold.rounded()),
+                layout: layout, style: store.statusStripStyle,
+                snapshot: snapshot, threshold: Int(store.batteryCriticalThreshold.rounded()),
                 showsVolume: source == .volume, footerMetric: metric, footerMetricTextScale: store.footerMetricTextScale
             )
         )

@@ -199,11 +199,12 @@ for every layout. Geometry and type rules:
 | --- | --- |
 | Canvas | 24 pt tall; widths 106 (compact row) / 112 (three cells) / 148 (dual link capsules) |
 | One centre line | Every reading and glyph is centred at y = 12; nothing rides a baseline |
-| Battery reading | Parentheses-free `76%` with the percent sign at 68 % of the digit size, rounded monospaced digits |
+| Battery reading | Always visible, `76%` with the percent sign at 68 % of the digit size, rounded monospaced digits. HarmonyOS adds a 13 × 6.5 pt battery mark in front of it; HyperOS keeps the number alone |
 | No progress track | The menu bar does **not** draw a battery track under the number: at this height it read as a text underline. The Dock keeps its track |
 | State glyph | Placed after the measured reading width (never a fixed offset), 5.5 pt clear of it |
 | Glyphs | 14 pt network/volume symbols, monochrome template where the scene allows it |
-| Capsules | 21 pt tall, radius 7.5, fill 0.095 (light) / 0.15 (dark) of the ink; seams are 0.7 × 13 pt at 22 % ink |
+| Styles | HarmonyOS (default): rounded card, medium digits, blue accent. HyperOS: solid capsule, bold rounded digits, orange accent. Inline carries no container in either style |
+| Capsules | 21 pt tall, radius 7.5 (HyperOS) or 8 (HarmonyOS card); fill 0.095 (light) / 0.15 (dark) for capsules, 0.06 / 0.12 for cards; 0.5 pt hairline on HarmonyOS cards |
 | Link capsule | Sized from its content: 15 pt glyph lane + 3 pt gap + band label + 8 pt padding |
 | Level meter | The bottom indicator sits 3 pt after its glyph; the strip never draws a second meter |
 

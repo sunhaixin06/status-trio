@@ -700,6 +700,7 @@ final class AppEnvironment {
                 menuBarSize: appearance.iconSize,
                 testsChargingEffect: settings.testsChargingEffect,
                 statusStripLayout: settings.statusStripLayout,
+                statusStripStyle: settings.statusStripStyle,
                 footerMetricTextScale: settings.footerMetricTextScale
             ),
             snapshots: store.$snapshot

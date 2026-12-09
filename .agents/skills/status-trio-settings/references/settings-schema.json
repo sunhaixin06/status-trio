@@ -3927,6 +3927,39 @@
     {
       "accessPolicy" : {
         "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "icon",
+      "defaultValue" : "harmony",
+      "description" : "菜单栏状态条的视觉风格：鸿蒙为默认，澎湃为胶囊粗体。",
+      "id" : "icon.statusStrip.style",
+      "options" : [
+        {
+          "id" : "harmony",
+          "title" : "鸿蒙",
+          "value" : "harmony"
+        },
+        {
+          "id" : "hyperOS",
+          "title" : "澎湃 OS",
+          "value" : "hyperOS"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "statusStripStyle",
+      "title" : "状态条风格",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 应用图标 › 整体外观 › 风格"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
         "developmentProfile" : false,
         "externalRead" : false,
         "externalWrite" : false,

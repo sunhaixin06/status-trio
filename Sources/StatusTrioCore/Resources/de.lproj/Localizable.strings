@@ -1,4 +1,7 @@
 "menu.version" = "Status Trio %@";
+"statusStrip.style" = "Leistenstil";
+"statusStrip.style.harmony" = "HarmonyOS";
+"statusStrip.style.hyperOS" = "HyperOS";
 "statusStrip.layout" = "Statuslayout";
 "statusStrip.inline" = "Kompakte Zeile";
 "statusStrip.unified" = "Dreierleiste";

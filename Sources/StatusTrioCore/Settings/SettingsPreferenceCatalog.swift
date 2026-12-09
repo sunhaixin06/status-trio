@@ -48,6 +48,11 @@ enum SettingsPreferenceCatalog {
                 let prepared = prepareBatteryColors(roles)
                 result[key] = .object(prepared.values)
                 warnings.append(contentsOf: prepared.warnings)
+            } else if key == SettingsStore.statusStripStyleDefaultsKey,
+                      case let .string(raw) = value, StatusStripStyle(rawValue: raw) != nil {
+                // Known styles round-trip; an unknown string falls through to
+                // the invalid branch so it warns and resets to the default.
+                result[key] = .string(raw)
             } else if key == SettingsStore.statusStripLayoutDefaultsKey,
                       case let .string(raw) = value, let layout = StatusStripLayout(storedValue: raw) {
                 // DIY: legacy strip layout names are accepted on import and
@@ -147,6 +152,7 @@ enum SettingsPreferenceCatalog {
     private static var iconPreferences: [Preference] {
         [
             enumeration(SettingsStore.statusStripLayoutDefaultsKey, \.statusStripLayout, default: .unified),
+            enumeration(SettingsStore.statusStripStyleDefaultsKey, \.statusStripStyle, default: .harmony),
             number(SettingsStore.footerMetricTextScaleDefaultsKey, \.footerMetricTextScale,
                    default: StatusStrip.defaultMetricTextScale, range: StatusStrip.metricTextScaleRange),
             number("iconSize", \.iconSize, default: SettingsStore.defaultIconSize, range: SettingsStore.iconSizeRange),

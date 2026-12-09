@@ -1,4 +1,7 @@
 "menu.version" = "Status Trio %@";
+"statusStrip.style" = "Стиль полосы";
+"statusStrip.style.harmony" = "HarmonyOS";
+"statusStrip.style.hyperOS" = "HyperOS";
 "statusStrip.layout" = "Вид строки состояния";
 "statusStrip.inline" = "Компактная строка";
 "statusStrip.unified" = "Три секции";

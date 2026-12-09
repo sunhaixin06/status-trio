@@ -1,4 +1,7 @@
 "menu.version" = "Status Trio %@";
+"statusStrip.style" = "ステータスバーのスタイル";
+"statusStrip.style.harmony" = "HarmonyOS";
+"statusStrip.style.hyperOS" = "HyperOS";
 "statusStrip.layout" = "ステータス配置";
 "statusStrip.inline" = "コンパクト横並び";
 "statusStrip.unified" = "3分割";

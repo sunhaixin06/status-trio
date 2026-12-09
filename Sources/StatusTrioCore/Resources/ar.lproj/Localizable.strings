@@ -1,4 +1,7 @@
 "menu.version" = "Status Trio %@";
+"statusStrip.style" = "نمط الشريط";
+"statusStrip.style.harmony" = "HarmonyOS";
+"statusStrip.style.hyperOS" = "HyperOS";
 "statusStrip.layout" = "تخطيط الحالة";
 "statusStrip.inline" = "صف مختصر";
 "statusStrip.unified" = "ثلاث خانات";

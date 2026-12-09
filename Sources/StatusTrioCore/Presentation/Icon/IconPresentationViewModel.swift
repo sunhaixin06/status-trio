@@ -74,6 +74,7 @@ struct IconPresentationSettings: Equatable, Sendable {
     var hardwareDownloadCapMbps: Double = 1000
     var hardwareUploadCapMbps: Double = 100
     var statusStripLayout: StatusStripLayout? = nil
+    var statusStripStyle: StatusStripStyle = .harmony
     var footerMetricTextScale = StatusStrip.defaultMetricTextScale
 }
 
@@ -401,7 +402,7 @@ final class IconPresentationViewModel: ObservableObject {
             if let layout = settings.statusStripLayout {
                 let outerSource = mapping.trace.outerRing.binding
                 scene.statusStrip = StatusStrip(
-                    layout: layout, snapshot: inputs.snapshot,
+                    layout: layout, style: settings.statusStripStyle, snapshot: inputs.snapshot,
                     threshold: settings.configuration.battery.criticalThreshold,
                     usesSystemBattery: outerSource?.pluginID == "builtin.system-battery",
                     prioritizesNetworkErrors: settings.iconConfiguration.composition.centerOverride.networkProblemOverridesPrimary,

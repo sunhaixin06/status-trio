@@ -138,27 +138,40 @@ final class DIYPanelScreenshotTests: XCTestCase {
     private func stripSheet(dark: Bool, store: SettingsStore) -> some View {
         VStack(alignment: .leading, spacing: DIYMetrics.m) {
             Text("Menu bar status strip").font(DIYType.panelTitle)
-            ForEach(StatusStripLayout.allCases) { layout in
+            ForEach(StatusStripStyle.allCases) { style in
                 VStack(alignment: .leading, spacing: DIYMetrics.xs) {
-                    Text(layout.rawValue.capitalized)
-                        .font(DIYType.sectionLabel)
+                    Text(style == .harmony ? "HarmonyOS (default)" : "HyperOS")
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
-                    HStack(spacing: DIYMetrics.s) {
-                        ForEach(MenuBarAppearanceScenario.allCases) { scenario in
-                            self.stripChip(
-                                scene: MenuBarAppearancePreview.scene(
-                                    layout: layout, scenario: scenario, store: store
-                                ),
-                                dark: dark
-                            )
+                    ForEach(StatusStripLayout.allCases) { layout in
+                        HStack(spacing: DIYMetrics.s) {
+                            Text(layout.rawValue.capitalized)
+                                .font(DIYType.caption)
+                                .foregroundStyle(.tertiary)
+                                .frame(width: 66, alignment: .leading)
+                            ForEach(MenuBarAppearanceScenario.allCases) { scenario in
+                                self.stripChip(
+                                    scene: Self.scene(layout: layout, style: style,
+                                                      scenario: scenario, store: store),
+                                    dark: dark
+                                )
+                            }
                         }
                     }
                 }
             }
         }
         .padding(DIYMetrics.l)
-        .frame(width: 620, alignment: .leading)
+        .frame(width: 760, alignment: .leading)
         .background(dark ? Color(white: 0.08) : Color(white: 0.96))
+    }
+
+    private static func scene(layout: StatusStripLayout, style: StatusStripStyle,
+                              scenario: MenuBarAppearanceScenario, store: SettingsStore) -> IconSceneState {
+        let previous = store.statusStripStyle
+        store.statusStripStyle = style
+        defer { store.statusStripStyle = previous }
+        return MenuBarAppearancePreview.scene(layout: layout, scenario: scenario, store: store)
     }
 
     private func stripChip(scene: IconSceneState, dark: Bool) -> some View {
@@ -175,7 +188,7 @@ final class DIYPanelScreenshotTests: XCTestCase {
                 Text("—").font(DIYType.caption).foregroundStyle(.secondary)
             }
         }
-        .frame(width: 140, height: 28)
+        .frame(width: 152, height: 28)
     }
 
     func testPanelScreenshotsCanBeWritten() throws {
@@ -209,7 +222,7 @@ final class DIYPanelScreenshotTests: XCTestCase {
             )
 
             let isDark = schemeName == "dark"
-            let stripData = try capture(stripSheet(dark: isDark, store: store), width: 620, appearance: appearance)
+            let stripData = try capture(stripSheet(dark: isDark, store: store), width: 760, appearance: appearance)
             try stripData.write(
                 to: outputDirectory.appendingPathComponent("diy-strip-\(schemeName).png")
             )

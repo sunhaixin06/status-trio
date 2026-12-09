@@ -37,3 +37,4 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `icon.ringStrokeStyle` | 圆环描边粗细 | `enumeration` | — | ringStrokeStyle |
 | `icon.slotBindings` | 图标槽位绑定 | `object` | — | (virtual) |
 | `icon.statusStrip.layout` | 状态条布局 | `enumeration` | `unified` | statusStripLayout |
+| `icon.statusStrip.style` | 状态条风格 | `enumeration` | `harmony` | statusStripStyle |

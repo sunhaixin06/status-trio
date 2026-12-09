@@ -1861,4 +1861,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case statusStripPreviewLowAndOffline = "statusStrip.preview.lowAndOffline"
     case settingsFooterMetricTextSize = "settings.audio.footerMetricTextSize"
     case settingsAirPodsIconBackgroundDescription = "settings.ringContent.airPodsBackground.description"
+    // DIY strip styles.
+    case statusStripStyle = "statusStrip.style"
+    case statusStripStyleHarmony = "statusStrip.style.harmony"
+    case statusStripStyleHyperOS = "statusStrip.style.hyperOS"
 }

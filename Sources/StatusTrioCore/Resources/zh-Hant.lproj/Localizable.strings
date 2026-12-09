@@ -1,4 +1,7 @@
 "menu.version" = "Status Trio %@";
+"statusStrip.style" = "狀態列風格";
+"statusStrip.style.harmony" = "鴻蒙";
+"statusStrip.style.hyperOS" = "澎湃";
 "statusStrip.layout" = "狀態版面";
 "statusStrip.inline" = "極簡橫排";
 "statusStrip.unified" = "一體三格";

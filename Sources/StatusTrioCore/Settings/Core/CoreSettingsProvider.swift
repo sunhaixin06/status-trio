@@ -128,6 +128,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "icon.footer.metricTextScale",
         "icon.footer.source",
         "icon.statusStrip.layout",
+        "icon.statusStrip.style",
         "icon.gpuRingCenterContent",
         "icon.inputSourceMarkerStyle",
         "icon.localPluginDirectories",
@@ -230,6 +231,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .number(store.footerMetricTextScale)
         case "icon.statusStrip.layout":
             return .string(store.statusStripLayout.rawValue)
+        case "icon.statusStrip.style":
+            return .string(store.statusStripStyle.rawValue)
         case "hardware.rings.enabled":
             return .bool(store.showsHardwareRings)
         case "hardware.summary.enabled":
@@ -588,6 +591,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
         case "icon.statusStrip.layout":
             if case .string(let raw) = value, let parsed = StatusStripLayout(rawValue: raw) {
                 store.statusStripLayout = parsed
+            }
+        case "icon.statusStrip.style":
+            if case .string(let raw) = value, let parsed = StatusStripStyle(rawValue: raw) {
+                store.statusStripStyle = parsed
             }
         case "hardware.rings.enabled":
             if case .bool(let flag) = value { store.showsHardwareRings = flag }

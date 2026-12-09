@@ -374,6 +374,14 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
+        pref("icon.statusStrip.style", "状态条风格", "icon", .enumeration, "菜单栏状态条的视觉风格：鸿蒙为默认，澎湃为胶囊粗体。") { d in
+            d.uiPath = "设置 › 应用图标 › 整体外观 › 风格"
+            d.defaultValue = s("harmony")
+            d.options = [opt("harmony", "鸿蒙"), opt("hyperOS", "澎湃 OS")]
+            d.storageKey = SettingsStore.statusStripStyleDefaultsKey
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
         pref("icon.footer.metricTextScale", "自定义读数大小", "icon", .number, "自定义指标的数值与单位的字号倍率。") { d in
             d.uiPath = "设置 › 应用图标 › 底部显示 › 读数大小"
             d.defaultValue = n(StatusStrip.defaultMetricTextScale)
