@@ -25,7 +25,7 @@ Cliquez sur l’icône pour ouvrir le panneau : batterie et flux d’alimentatio
 
 ## Installer la version DIY locale
 
-Le paquet local vérifié est **1.10.6 (build 79) pour Apple Silicon**. Ouvrez `Status-Trio-DIY-1.10.6-79-arm64.dmg` et faites glisser **Status Trio DIY.app** dans **Applications**. Son identifiant `local.statustrio.diy.status-strip` est distinct de celui de l’app d’origine.
+Le paquet local vérifié est **1.12.0 (build 121) pour Apple Silicon**. Ouvrez `Status-Trio-DIY-1.12.0-121-arm64.dmg` et faites glisser **Status Trio DIY.app** dans **Applications**. Son identifiant `local.statustrio.diy.status-strip` est distinct de celui de l’app d’origine.
 
 - Le paquet a une signature ad hoc et n’est pas notarié par Apple. Les réglages d’alimentation qui nécessitent l’assistant privilégié ne fonctionnent pas avec cette signature.
 - Le paquet DIY désactive les mises à jour automatiques du projet amont et la télémétrie de production. Homebrew et les versions officielles installent Status Trio, pas DIY.
@@ -39,12 +39,12 @@ Utilisez Swift 6 et le SDK macOS 26 ou ultérieur. Pour compiler l’assistant d
 git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 79 ./dist/diy
+bash scripts/package-diy.sh 121 ./dist/diy
 ```
 
 Le script génère un paquet pour l’architecture du Mac sans lancer, installer ni publier l’application. Choisissez un numéro supérieur à celui de `Support/Info.plist`. Si le DMG existe déjà, changez de numéro ou de dossier de sortie. Pour la documentation seule, lancez `bash scripts/verify-local.sh docs`.
 
-Le build 79 adapte une sélection des changements du `main` amont jusqu’à `dfbfdbcf` sans fusion de branches. Les tests locaux complets, la compilation Release, les contrôles du paquet et le montage du DMG en lecture seule ont réussi. L’interface visible et les accessoires physiques n’ont pas été testés.
+Le build 121 intègre le `main` amont (`bfd2653`) dans `diy/tech-bold` fichier par fichier, en conservant la bande d’état DIY au lieu de remplacer la branche. Les 1444 tests Swift, `verify-local.sh full`, la compilation Release, les contrats du paquet et le montage du DMG en lecture seule ont réussi. L’interface visible et les accessoires physiques n’ont pas été testés.
 
 ## Projet d’origine et licence
 

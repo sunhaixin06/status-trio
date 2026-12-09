@@ -25,7 +25,7 @@ Ein Klick öffnet das Statuspanel mit Akkudetails, Energiefluss, Netzwerk, Bluet
 
 ## Lokalen DIY-Build installieren
 
-Das geprüfte lokale Paket ist **1.10.6 (Build 79) für Apple Silicon**. Öffne `Status-Trio-DIY-1.10.6-79-arm64.dmg` und ziehe **Status Trio DIY.app** nach **Programme**. Die Bundle-ID `local.statustrio.diy.status-strip` unterscheidet sich vom Original.
+Das geprüfte lokale Paket ist **1.12.0 (Build 121) für Apple Silicon**. Öffne `Status-Trio-DIY-1.12.0-121-arm64.dmg` und ziehe **Status Trio DIY.app** nach **Programme**. Die Bundle-ID `local.statustrio.diy.status-strip` unterscheidet sich vom Original.
 
 - Das Paket ist Ad-hoc-signiert und nicht von Apple notarisiert. Energieoptionen, die den privilegierten Helfer benötigen, funktionieren mit dieser Signatur nicht.
 - Das DIY-Paket deaktiviert automatische Upstream-Updates und Produktionstelemetrie. Homebrew und die offiziellen Releases installieren das Original, nicht DIY.
@@ -39,12 +39,12 @@ Benötigt werden Swift 6 und das macOS-SDK 26 oder neuer. Für einen erstmaligen
 git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 79 ./dist/diy
+bash scripts/package-diy.sh 121 ./dist/diy
 ```
 
 Das Skript baut für die Architektur des Macs, startet oder installiert die App aber nicht und veröffentlicht nichts. Die Buildnummer muss über der Basisnummer in `Support/Info.plist` liegen. Existiert die DMG schon, verwende eine andere Buildnummer oder ein anderes Ausgabeverzeichnis. Für reine Dokumentationsänderungen: `bash scripts/verify-local.sh docs`.
 
-Build 79 übernimmt ausgewählte Änderungen aus dem Upstream-Stand `dfbfdbcf` von `main` ohne Branch-Merge. Lokale Tests, Release-Build, Paketprüfung und schreibgeschützte DMG-Prüfung waren erfolgreich. Die sichtbare Oberfläche und physische Geräte wurden nicht getestet.
+Build 121 integriert das Upstream-`main` (`bfd2653`) Datei für Datei in `diy/tech-bold` und behält den DIY-Statusstreifen statt den Branch zu ersetzen. Alle 1444 Swift-Tests, `verify-local.sh full`, der Release-Build, die Paketverträge und die schreibgeschützte DMG-Prüfung waren erfolgreich. Sichtbare Oberfläche und physische Geräte wurden nicht getestet.
 
 ## Upstream-Projekt und Lizenz
 

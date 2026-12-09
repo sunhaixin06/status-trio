@@ -25,7 +25,7 @@ Status Trio DIY は、Status Trio をベースにした macOS ネイティブの
 
 ## ローカル DIY 版のインストール
 
-検証済みのローカルパッケージは **Apple Silicon 向け 1.10.6（ビルド 79）**です。`Status-Trio-DIY-1.10.6-79-arm64.dmg` を開き、**Status Trio DIY.app** を **アプリケーション**にドラッグしてください。バンドル ID はオリジナルと異なる `local.statustrio.diy.status-strip` です。
+検証済みのローカルパッケージは **Apple Silicon 向け 1.12.0（ビルド 121）**です。`Status-Trio-DIY-1.12.0-121-arm64.dmg` を開き、**Status Trio DIY.app** を **アプリケーション**にドラッグしてください。バンドル ID はオリジナルと異なる `local.statustrio.diy.status-strip` です。
 
 - ローカル用のアドホック署名であり、Apple の公証は受けていません。特権ヘルパーを必要とする電源制御はこの署名では使えません。
 - アップストリームの自動更新と本番用テレメトリーは無効です。公式の Homebrew Cask とリリースは DIY 版ではなく Status Trio をインストールします。
@@ -39,12 +39,12 @@ Swift 6 と macOS 26 以降の SDK が必要です。スマートフォンのバ
 git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 79 ./dist/diy
+bash scripts/package-diy.sh 121 ./dist/diy
 ```
 
 パッケージはビルドに使う Mac のアーキテクチャ向けに生成されます。アプリの起動、インストール、公開は行いません。ビルド番号は `Support/Info.plist` の基準値より大きくしてください。同名の DMG がある場合は番号か出力先を変えます。ドキュメントだけの変更は `bash scripts/verify-local.sh docs` で検証できます。
 
-ビルド 79 はブランチをマージせず、アップストリームの `main`（`dfbfdbcf`）までの変更を選んで適用しています。全ローカルテスト、Release ビルド、バンドルのチェック、DMG の読み取り専用マウントに合格しました。実画面および実機アクセサリーでのテストは未実施です。
+ビルド 121 はアップストリームの `main`（`bfd2653`）を `diy/tech-bold` にファイル単位で統合し、ブランチを置き換えずに DIY ステータスストリップを維持しています。1444 件の Swift テスト、`verify-local.sh full`、Release ビルド、バンドル契約、DMG の読み取り専用マウントに合格しました。実画面および実機アクセサリーでのテストは未実施です。
 
 ## オリジナルプロジェクトとライセンス
 

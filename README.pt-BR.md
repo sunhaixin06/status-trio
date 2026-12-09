@@ -25,7 +25,7 @@ Clique no ícone para abrir o painel com detalhes da bateria, fluxo de energia, 
 
 ## Instalar a versão local DIY
 
-O pacote local verificado é **1.10.6 (build 79) para Apple Silicon**. Abra `Status-Trio-DIY-1.10.6-79-arm64.dmg` e arraste **Status Trio DIY.app** para **Aplicativos**. O identificador do pacote é `local.statustrio.diy.status-strip`, diferente do original.
+O pacote local verificado é **1.12.0 (build 121) para Apple Silicon**. Abra `Status-Trio-DIY-1.12.0-121-arm64.dmg` e arraste **Status Trio DIY.app** para **Aplicativos**. O identificador do pacote é `local.statustrio.diy.status-strip`, diferente do original.
 
 - O pacote tem assinatura ad hoc e não foi notarizado pela Apple. Os controles de energia que exigem o auxiliar privilegiado não funcionam com essa assinatura.
 - O pacote DIY desativa as atualizações automáticas do projeto original e a telemetria de produção. O Homebrew e as versões oficiais instalam Status Trio, não DIY.
@@ -39,12 +39,12 @@ São necessários o Swift 6 e o SDK do macOS 26 ou posterior. Para compilar o au
 git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 79 ./dist/diy
+bash scripts/package-diy.sh 121 ./dist/diy
 ```
 
 O script gera o pacote para a arquitetura do Mac sem abrir, instalar ou publicar o app. O número do build deve ser maior que o de `Support/Info.plist`. Se o DMG já existir, use outro número ou diretório. Para alterações só na documentação, execute `bash scripts/verify-local.sh docs`.
 
-O build 79 aplica alterações selecionadas da branch `main` do projeto original até `dfbfdbcf`, sem mesclar branches. Os testes locais completos, a compilação Release, as verificações do pacote e a montagem do DMG em modo somente leitura passaram. A interface visível e os acessórios físicos não foram testados.
+O build 121 integra o `main` do projeto original (`bfd2653`) em `diy/tech-bold` arquivo por arquivo, mantendo a faixa de status DIY em vez de substituir a branch. Passaram os 1444 testes Swift, o `verify-local.sh full`, a compilação Release, os contratos do pacote e a montagem do DMG em modo somente leitura. A interface visível e os acessórios físicos não foram testados.
 
 ## Projeto original e licença
 

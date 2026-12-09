@@ -25,7 +25,7 @@ Click the status icon to open the panel. The panel retains battery details and p
 
 ## Install the local DIY build
 
-The verified local package is **1.10.6 (build 79), Apple Silicon**, named `Status-Trio-DIY-1.10.6-79-arm64.dmg`. Open the DMG and drag **Status Trio DIY.app** to **Applications**. The DIY bundle ID is `local.statustrio.diy.status-strip`, separate from the upstream app.
+The verified local package is **1.12.0 (build 121), Apple Silicon**, named `Status-Trio-DIY-1.12.0-121-arm64.dmg`. Open the DMG and drag **Status Trio DIY.app** to **Applications**. The DIY bundle ID is `local.statustrio.diy.status-strip`, separate from the upstream app.
 
 - The package is ad-hoc signed, not notarized, and intended for local use. Power controls that require the privileged helper do not work with this signature.
 - The DIY package disables upstream automatic updates and production telemetry. The official Homebrew cask and upstream releases install **Status Trio**, not this DIY build.
@@ -39,12 +39,12 @@ Build with a Swift 6 toolchain and macOS 26 SDK or later. For a fresh build of t
 git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 79 ./dist/diy
+bash scripts/package-diy.sh 121 ./dist/diy
 ```
 
 The packaging script builds for the current Mac's architecture; it does not launch, install, or publish the app. Use a build number above the base number in `Support/Info.plist` and a new number or output location if the DMG already exists. For documentation-only edits, run `bash scripts/verify-local.sh docs`.
 
-Build 79 incorporates selected changes through upstream `main` snapshot `dfbfdbcf` without merging branches. Full local tests, release compilation, bundle checks, and read-only DMG verification passed. Visible UI and physical accessories were not tested.
+Build 121 integrates upstream `main` (`bfd2653`) into `diy/tech-bold` file by file, keeping the DIY status strip instead of replacing the branch. All 1444 Swift tests, the `verify-local.sh full` profile, release compilation, bundle contracts and read-only DMG verification passed. Visible UI and physical accessories were not tested.
 
 ## Upstream and licensing
 

@@ -25,7 +25,7 @@ Haz clic en el icono para abrir el panel con detalles de batería, flujo de ener
 
 ## Instalar la compilación local DIY
 
-El paquete local verificado es **1.10.6 (compilación 79) para Apple Silicon**. Abre `Status-Trio-DIY-1.10.6-79-arm64.dmg` y arrastra **Status Trio DIY.app** a **Aplicaciones**. Su identificador `local.statustrio.diy.status-strip` es distinto del de la aplicación original.
+El paquete local verificado es **1.12.0 (compilación 121) para Apple Silicon**. Abre `Status-Trio-DIY-1.12.0-121-arm64.dmg` y arrastra **Status Trio DIY.app** a **Aplicaciones**. Su identificador `local.statustrio.diy.status-strip` es distinto del de la aplicación original.
 
 - El paquete tiene firma ad hoc, sin notarización de Apple. Los controles de energía que requieren el asistente con privilegios no funcionan con esta firma.
 - El paquete DIY desactiva las actualizaciones automáticas del proyecto original y la telemetría de producción. Homebrew y las publicaciones oficiales instalan Status Trio, no DIY.
@@ -39,12 +39,12 @@ Se requieren Swift 6 y el SDK de macOS 26 o posterior. Para compilar desde cero 
 git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 79 ./dist/diy
+bash scripts/package-diy.sh 121 ./dist/diy
 ```
 
 El script genera un paquete para la arquitectura del Mac sin abrir, instalar ni publicar la aplicación. El número de compilación debe ser mayor que el de `Support/Info.plist`. Si el DMG ya existe, elige otro número o directorio. Para cambios exclusivamente de documentación, ejecuta `bash scripts/verify-local.sh docs`.
 
-La compilación 79 incorpora cambios seleccionados de `main` del proyecto original hasta `dfbfdbcf`, sin fusionar ramas. Pasaron las pruebas locales, la compilación Release, las comprobaciones del paquete y el montaje del DMG en modo de solo lectura. No se probaron la interfaz visible ni los accesorios físicos.
+La compilación 121 integra el `main` del proyecto original (`bfd2653`) en `diy/tech-bold` archivo por archivo, conservando la franja de estado DIY en lugar de reemplazar la rama. Pasaron las 1444 pruebas Swift, `verify-local.sh full`, la compilación Release, los contratos del paquete y el montaje del DMG en modo de solo lectura. No se probaron la interfaz visible ni los accesorios físicos.
 
 ## Proyecto original y licencia
 
