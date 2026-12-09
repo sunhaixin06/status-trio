@@ -10,9 +10,10 @@ DIY_WRITE_STYLE_PROPOSALS=1 swift test --filter DIYStyleProposalTests
 | Block | Style | Container | Digits | Glyphs | Accent |
 | --- | --- | --- | --- | --- | --- |
 | D | Current (build 124) | capsule per layout, measured offsets | 11 pt semibold rounded, 0.68 % | 14 pt | system |
-| A | iOS / macOS native | near-invisible wash + hairline | 11.5 pt semibold | 13.5 pt semibold, system | system green |
+| A | HarmonyOS (鸿蒙) | rounded card (8 pt) + hairline, none in Inline | 11.5 pt medium | 13.5 pt medium | HarmonyOS blue |
 | B | Xiaomi HyperOS | solid capsule | 12.5 pt bold rounded | 13.5 pt bold, filled | orange charging |
 | C | OPPO ColorOS | hairline capsule | 11.5 pt semibold rounded | 13.5 pt semibold, light | green meter |
 
 Shared geometry of the tight build: 24 pt canvas, 3–3.5 pt between groups,
-4.5 pt inside a capsule, 5 pt capsule padding, level dots 2.4 pt at 1.3 pt gap.
+4.5 pt inside a container, 5 pt container padding, level dots 2.4 pt at 1.3 pt gap,
+speaker 15 pt filled, Inline carries no container in any style.
