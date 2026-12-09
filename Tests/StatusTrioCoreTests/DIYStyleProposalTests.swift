@@ -125,6 +125,9 @@ final class DIYStyleProposalTests: XCTestCase {
                 Text("Three layouts × four moments per style. Row four of each block is the compact variant (level bar instead of dots).")
                     .font(.system(size: 11))
                     .foregroundStyle(.tertiary)
+                Text("Tight build: 3–3.5 pt between groups, 4.5 pt inside a capsule, 5 pt capsule padding, 13.5 pt semibold glyphs, ink 0.99 / 0.04.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.tertiary)
             }
 
             currentBlock(dark: dark)
@@ -202,13 +205,14 @@ final class DIYStyleProposalTests: XCTestCase {
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua) ?? NSAppearance.currentDrawing()
         let image = StatusStripRenderer.image(scene: scene, size: 23, scale: 2, appearance: appearance, phase: nil)
         return VStack(alignment: .leading, spacing: 3) {
-            ZStack {
+            ZStack(alignment: .trailing) {
                 RoundedRectangle(cornerRadius: 6, style: .continuous).fill(menuBarFill(dark: dark))
                 if let image {
                     Image(nsImage: image).interpolation(.high)
+                        .padding(.trailing, 8)
                 }
             }
-            .frame(width: 218, height: 40)
+            .frame(width: 186, height: 34)
             Text(moment.title)
                 .font(.system(size: 8))
                 .foregroundStyle(.tertiary)
@@ -235,14 +239,14 @@ final class DIYStyleProposalTests: XCTestCase {
                        dark: Bool, compact: Bool) -> some View {
         let state = MockState(moment)
         return VStack(alignment: .leading, spacing: 3) {
-            ZStack {
+            ZStack(alignment: .trailing) {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(menuBarFill(dark: dark))
                 strip(style: style, layout: layout, state: state, compact: compact, dark: dark)
-                    .frame(height: 24)
                     .fixedSize()
+                    .padding(.trailing, 8)
             }
-            .frame(width: 218, height: 40)
+            .frame(width: 186, height: 34)
             Text(moment.title)
                 .font(.system(size: 8))
                 .foregroundStyle(.tertiary)
@@ -260,13 +264,17 @@ final class DIYStyleProposalTests: XCTestCase {
         return HStack(spacing: gap(for: style)) {
             switch layout {
             case .inline:
-                battery(style: style, state: state, accent: accent, dark: dark)
-                network(style: style, state: state, dark: dark)
-                audio(style: style, state: state, dark: dark)
-                meter(style: style, state: state, compact: compact, dark: dark)
+                clamp(style: style, dark: dark) {
+                    HStack(spacing: 5) {
+                        battery(style: style, state: state, accent: accent, dark: dark)
+                        network(style: style, state: state, dark: dark)
+                        audio(style: style, state: state, dark: dark)
+                        meter(style: style, state: state, compact: compact, dark: dark)
+                    }
+                }
             case .unified:
                 clamp(style: style, dark: dark) {
-                    HStack(spacing: 7) {
+                    HStack(spacing: 4.5) {
                         battery(style: style, state: state, accent: accent, dark: dark)
                         seam(style: style, dark: dark)
                         network(style: style, state: state, dark: dark)
@@ -280,7 +288,7 @@ final class DIYStyleProposalTests: XCTestCase {
                     battery(style: style, state: state, accent: accent, dark: dark)
                 }
                 clamp(style: style, dark: dark) {
-                    HStack(spacing: 3) {
+                    HStack(spacing: 2.5) {
                         network(style: style, state: state, dark: dark)
                         if state.isOffline {
                             // offline keeps the band label hidden
@@ -351,11 +359,11 @@ final class DIYStyleProposalTests: XCTestCase {
                 }
                 .frame(width: 14, height: 3)
             } else {
-                HStack(spacing: 1.7) {
+                HStack(spacing: 1.3) {
                     ForEach(0..<4, id: \.self) { index in
                         Circle()
-                            .fill(index < filled ? tint.opacity(0.85) : tint.opacity(0.22))
-                            .frame(width: 2.2, height: 2.2)
+                            .fill(index < filled ? tint : tint.opacity(0.25))
+                            .frame(width: 2.4, height: 2.4)
                     }
                 }
             }
@@ -364,30 +372,36 @@ final class DIYStyleProposalTests: XCTestCase {
 
     private func seam(style: Style, dark: Bool) -> some View {
         Rectangle()
-            .fill(ink(dark: dark).opacity(style == .ios ? 0.28 : 0.16))
-            .frame(width: style == .ios ? 0.5 : 0.7, height: style == .ios ? 11 : 10)
+            .fill(ink(dark: dark).opacity(0.18))
+            .frame(width: 0.6, height: 11)
     }
 
     // MARK: - Containers
 
+    /// Every layout is wrapped in the style's container, including the inline
+    /// one: one continuous surface is what makes the strip read as a single
+    /// object instead of a row of loose glyphs.
     @ViewBuilder
     private func clamp<Content: View>(style: Style, dark: Bool, @ViewBuilder content: () -> Content) -> some View {
         switch style {
         case .ios:
             content()
+                .padding(.horizontal, 5)
+                .padding(.vertical, 2.5)
+                .background(Capsule().fill(dark ? Color.white.opacity(0.07) : Color.black.opacity(0.045)))
         case .hyperOS:
             content()
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(Capsule().fill(ink(dark: dark).opacity(0.10)))
+                .padding(.horizontal, 5)
+                .padding(.vertical, 2.5)
+                .background(Capsule().fill(dark ? Color.white.opacity(0.13) : Color.black.opacity(0.09)))
         case .colorOS:
             content()
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(Capsule().fill(dark ? Color.white.opacity(0.07) : Color.black.opacity(0.03)))
+                .padding(.horizontal, 5)
+                .padding(.vertical, 2.5)
+                .background(Capsule().fill(dark ? Color.white.opacity(0.07) : Color.black.opacity(0.035)))
                 .overlay {
                     Capsule().strokeBorder(
-                        dark ? Color.white.opacity(0.16) : Color.black.opacity(0.10),
+                        dark ? Color.white.opacity(0.18) : Color.black.opacity(0.12),
                         lineWidth: 0.6
                     )
                 }
@@ -398,7 +412,7 @@ final class DIYStyleProposalTests: XCTestCase {
 
     private func digitFont(for style: Style) -> Font {
         switch style {
-        case .ios: .system(size: 11, weight: .medium).monospacedDigit()
+        case .ios: .system(size: 11.5, weight: .semibold).monospacedDigit()
         case .hyperOS: .system(size: 12.5, weight: .bold, design: .rounded).monospacedDigit()
         case .colorOS: .system(size: 11.5, weight: .semibold, design: .rounded).monospacedDigit()
         }
@@ -421,23 +435,28 @@ final class DIYStyleProposalTests: XCTestCase {
     }
 
     private func glyphFont(for style: Style) -> Font {
+        // Heavier than the first proposal: a 13.5 pt semibold mark holds up on
+        // a busy menu bar, where a light glyph disappears.
         switch style {
-        case .ios: .system(size: 13, weight: .regular)
-        case .hyperOS: .system(size: 13.5, weight: .semibold)
-        case .colorOS: .system(size: 13, weight: .light)
+        case .ios: .system(size: 13.5, weight: .semibold)
+        case .hyperOS: .system(size: 13.5, weight: .bold)
+        case .colorOS: .system(size: 13.5, weight: .semibold)
         }
     }
 
     private func gap(for style: Style) -> CGFloat {
+        // Tight cluster: the groups read as one unit, not as three separate icons.
         switch style {
-        case .ios: 6
-        case .hyperOS: 7
-        case .colorOS: 8
+        case .ios: 3
+        case .hyperOS: 3
+        case .colorOS: 3.5
         }
     }
 
     private func ink(dark: Bool) -> Color {
-        dark ? Color(white: 0.96) : Color(white: 0.10)
+        // Brighter than a plain label: menu-bar marks sit on top of wallpaper
+        // and need the extra contrast of a near-pure ink.
+        dark ? Color(white: 0.99) : Color(white: 0.04)
     }
 
     private func accent(for style: Style, state: MockState, dark: Bool) -> Color {
