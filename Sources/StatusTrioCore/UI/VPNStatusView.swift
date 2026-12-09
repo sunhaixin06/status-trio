@@ -2,6 +2,7 @@ import SwiftUI
 
 struct VPNStatusView: View {
     @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
+    @Environment(\.colorScheme) private var scheme
     let state: PanelSummaryState
     var onSetPower: (Bool) -> Void = { _ in }
 
@@ -48,7 +49,7 @@ struct VPNStatusView: View {
             PanelActionGlyph(systemName: "power", size: PanelSummaryActionMetrics.actionSlot)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(power.isOn ? Color.accentColor : Color.secondary)
+        .foregroundStyle(power.isOn ? DIYPalette.signal(scheme) : Color.secondary)
         .disabled(!power.canSetPower || power.isChanging)
         .help(power.isChanging
             ? power.changingHelp

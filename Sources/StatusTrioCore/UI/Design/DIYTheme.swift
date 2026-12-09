@@ -108,7 +108,7 @@ enum DIYPalette {
     static func cardFill(_ scheme: ColorScheme) -> Color {
         scheme == .dark
             ? Color.white.opacity(0.07)
-            : Color.black.opacity(0.045)
+            : Color.black.opacity(0.05)
     }
 
     /// A slightly stronger fill for the focused/expanded card.

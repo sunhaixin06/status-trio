@@ -3,6 +3,7 @@ import SwiftUI
 
 struct NetworkStatusView: View {
     @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
+    @Environment(\.colorScheme) private var scheme
     @EnvironmentObject private var localization: Localization
     var showsWiFiPowerControl = false
     var wifiPowerIsOn = false
@@ -124,7 +125,7 @@ struct NetworkStatusView: View {
             PanelActionGlyph(systemName: "power", size: PanelSummaryActionMetrics.actionSlot)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(wifiPowerIsOn ? Color.accentColor : Color.secondary)
+        .foregroundStyle(wifiPowerIsOn ? DIYPalette.signal(scheme) : Color.secondary)
         .disabled(!wifiPowerCanSet)
         .help(
             WiFiPowerTogglePolicy.accessibilityLabel(isOn: wifiPowerIsOn, localization: localization)

@@ -9,8 +9,20 @@ and regenerate the reference sheets in the same change.
 ![DIY design language, light](diy-theme-light.png)
 ![DIY design language, dark](diy-theme-dark.png)
 
-Regenerate both sheets with
-`DIY_WRITE_DESIGN_SHEET=1 swift test --filter DIYDesignSheetTests`.
+The shipping panel and the DIY appearance page are captured from the real view
+tree (an `NSHostingView` backing store; `ImageRenderer` cannot rasterize a
+`ScrollView`):
+
+| Light | Dark |
+| --- | --- |
+| ![Panel summary, light](diy-panel-summary-light.png) | ![Panel summary, dark](diy-panel-summary-dark.png) |
+| ![Appearance page, light](diy-settings-appearance-light.png) | ![Appearance page, dark](diy-settings-appearance-dark.png) |
+| ![Status strip states, light](diy-strip-light.png) | ![Status strip states, dark](diy-strip-dark.png) |
+
+Regenerate the component sheets with
+`DIY_WRITE_DESIGN_SHEET=1 swift test --filter DIYDesignSheetTests`, and the panel, appearance
+and status-strip captures with
+`DIY_WRITE_PANEL_SHEET=1 swift test --filter DIYPanelScreenshotTests`.
 
 It adapts the upstream BAMA `mac-design`, `layout-grid`, and `design-system`
 skills to this project. Read `.agents/rules/native-design.md` first; the project
@@ -158,6 +170,7 @@ proportional system face.
 | --- | --- |
 | Hover | `.diyHoverHighlight()` only where interaction is otherwise invisible (footer actions, preview rows); filled cards and content rows do not animate on hover |
 | Selected | Signal fill at `activeSelectionOpacity` (0.22) in the key window; sidebar rows keep their ring/fill |
+| On / off state | A powered-on radio, VPN or service glyph uses the signal colour; the system accent stays on `Toggle`/`Picker`/system buttons |
 | Disabled | System `.disabled`; keep contrast, do not gray out explanatory text that is still needed |
 | Focus | System focus ring; do not draw a custom one on top of AppKit/SwiftUI controls |
 | Warning / error | Text plus symbol or color already used by the feature; never color alone |
@@ -175,6 +188,8 @@ The panel is a stack of instrument cards, not a list with separators.
 | Footer | A command bar: settings action with signal glyph and hover highlight, monospaced version, overflow menu. One hairline above it, `panelInset` around it |
 | Detail pages | Keep their existing card surfaces (`panelCardSurface`, hardware-monitor surface). Do not re-tint them; metric colour belongs to the ring and the value, not the card |
 
+The quick-actions grid is the one unwrapped section: its tiles already carry the
+card surface, so wrapping the grid in a second card double-framed every action.
 When adding a summary section, wrap it like the others (padding → `diyCard()`);
 do not reintroduce separators or per-section backgrounds.
 

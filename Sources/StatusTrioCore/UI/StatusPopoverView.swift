@@ -216,11 +216,18 @@ struct StatusPopoverView: View {
         // stack of instruments instead of a single long list.
         return VStack(alignment: .leading, spacing: DIYMetrics.cardGap) {
             ForEach(sections) { section in
-                popupSection(section)
-                    .padding(.horizontal, DIYMetrics.cardPaddingH)
-                    .padding(.vertical, DIYMetrics.cardPaddingV)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .diyCard()
+                if section == .quickActions {
+                    // The action tiles carry their own surface; a card around
+                    // the grid double-frames every tile.
+                    popupSection(section)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    popupSection(section)
+                        .padding(.horizontal, DIYMetrics.cardPaddingH)
+                        .padding(.vertical, DIYMetrics.cardPaddingV)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .diyCard()
+                }
             }
         }
         // The volume device list is summary-only: keep its lifecycle tied to

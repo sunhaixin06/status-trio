@@ -6,6 +6,7 @@ struct MenuBarAppearanceSettings: View {
     @ObservedObject var store: SettingsStore
     @EnvironmentObject private var localization: Localization
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.colorScheme) private var scheme
     @State private var scenario: MenuBarAppearanceScenario = .normal
 
     var body: some View {
@@ -88,7 +89,7 @@ struct MenuBarAppearanceSettings: View {
                         .opacity(selected ? 1 : 0)
                     Spacer(minLength: 0)
                 }
-                .foregroundStyle(selected ? Color.accentColor : .primary)
+                .foregroundStyle(selected ? DIYPalette.signal(scheme) : .primary)
 
                 HStack(spacing: 5) {
                     thumbnail(scene, dark: false)
@@ -96,10 +97,17 @@ struct MenuBarAppearanceSettings: View {
                 }
             }
             .padding(5)
-            .background(Color.accentColor.opacity(selected ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 6))
+            .background(
+                DIYPalette.signalWash(scheme).opacity(selected ? 1 : 0),
+                in: RoundedRectangle(cornerRadius: DIYRadius.control)
+            )
             .overlay {
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(selected ? Color.accentColor.opacity(0.60) : Color(nsColor: .separatorColor).opacity(0.48))
+                RoundedRectangle(cornerRadius: DIYRadius.control)
+                    .strokeBorder(
+                        selected
+                            ? DIYPalette.signal(scheme).opacity(0.55)
+                            : Color(nsColor: .separatorColor).opacity(0.48)
+                    )
             }
             .contentShape(Rectangle())
         }
@@ -121,6 +129,12 @@ struct MenuBarAppearanceSettings: View {
             }
         }
         .frame(minWidth: 110, maxWidth: .infinity, minHeight: 25, maxHeight: 25)
+        // A dark preview on a dark card needs its own edge; without it the
+        // thumbnail melts into the card fill.
+        .overlay {
+            RoundedRectangle(cornerRadius: 4)
+                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
+        }
         .accessibilityHidden(true)
     }
 
