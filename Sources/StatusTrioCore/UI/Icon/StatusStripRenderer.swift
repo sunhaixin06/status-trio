@@ -7,9 +7,9 @@ enum StatusStripRenderer {
 
     nonisolated static func width(_ strip: StatusStrip) -> CGFloat {
         switch strip.layout {
-        case .inline: 114
-        case .unified: 122
-        case .connection: 150
+        case .inline: 106
+        case .unified: 112
+        case .connection: 148
         }
     }
 
@@ -93,6 +93,15 @@ enum StatusStripRenderer {
         return Painter(context: context, scene: scene, strip: strip, dark: dark, ink: ink, palette: palette)
     }
 
+    /// Monospaced digits in the rounded design: readings keep a stable advance
+    /// while the marks read softer next to SF Symbols.
+    nonisolated fileprivate static func roundedDigitsFont(size: CGFloat, weight: NSFont.Weight) -> NSFont {
+        let base = NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight)
+        guard let descriptor = base.fontDescriptor.withDesign(.rounded),
+              let rounded = NSFont(descriptor: descriptor, size: size) else { return base }
+        return rounded
+    }
+
     private struct Painter {
         let context: CGContext
         let scene: IconSceneState
@@ -107,25 +116,39 @@ enum StatusStripRenderer {
         var batteryStroke: Double { scene.outerRing?.strokeScale ?? RingStrokeStyle.regular.scale }
         var connectionTint: CGColor { strip.link == .offline ? palette.critical : ink }
 
+        /// Menu-bar composition. Three readings share one optical centre line
+        /// (y = 12): the battery number with its state glyph, the link glyph and
+        /// the volume glyph with its level meter. The battery's progress track is
+        /// deliberately absent here: at menu-bar height a track under the number
+        /// reads as a text underline, and the number already carries the level.
         func draw(phase: ChargingEffectPhase?) {
             let w = StatusStripRenderer.width(strip)
             switch strip.layout {
             case .inline:
-                center(at: 59, y: 12, maxWidth: 22)
+                energy(at: 16, y: 12, phase: phase)
+                center(at: 47, y: 12, symbolSize: 14, maxWidth: 20)
             case .unified:
-                pill(x: 2, width: w - 4, tint: ink)
-                rule(at: 49)
-                center(at: 62, y: 12, maxWidth: 21)
-                rule(at: 74)
+                pill(x: 1.5, width: w - 3, tint: ink)
+                // Seams sit in the middle of their gaps, not on a guessed
+                // column, so the three cells keep equal optical breathing room.
+                divider(at: 36)
+                divider(at: 68)
+                energy(at: 17, y: 12, phase: phase)
+                center(at: 50, y: 12, symbolSize: 14, maxWidth: 20)
             case .connection:
-                pill(x: 2, width: 46, tint: ink)
-                pill(x: 52, width: w - 54, tint: connectionTint)
-                connectionCenter(at: 77, leadingX: 64, detailX: 88, y: 12,
-                                 symbolSize: 15, detailWidth: 30)
+                // Two capsules: the battery reading keeps its own cell so the
+                // link band can grow or shrink without moving the level. The
+                // link capsule is sized from its content instead of a fixed
+                // width, so a band label never leaves dead space at the rim.
+                pill(x: 1.5, width: 42.5, tint: ink)
+                let linkWidth = connectionCapsuleWidth()
+                pill(x: 48, width: linkWidth, tint: connectionTint)
+                energy(at: 22.5, y: 12, phase: phase)
+                connectionCenter(at: 63, leadingX: 63, detailX: 80, y: 12,
+                                 symbolSize: 14, detailWidth: 22)
             }
-            energy(at: 18, y: 14, phase: phase)
-            primaryTrack(x: 5, y: 5.25, width: strip.layout == .inline ? 33 : 40, phase: phase)
-            indicator(at: w - 33, y: 12, width: 18, metricLane: (w - 42)...(w - 5))
+            indicator(at: w - 27, y: 12, width: 12, metricLane: (w - 44)...(w - 4),
+                      symbolSize: 14, meterGap: 3)
         }
 
         func drawDock(phase: ChargingEffectPhase?) {
@@ -173,16 +196,40 @@ enum StatusStripRenderer {
             StatusIconRenderer.sceneColor(for: role, foreground: ink, statusPalette: palette)
         }
 
+        /// The band label the connection capsule can show, if any.
+        var connectionLabel: String? {
+            switch strip.centerShowsNetwork ? strip.link : .unknown {
+            case let .wifi(band): return band
+            case .wired: return "LAN"
+            default: return nil
+            }
+        }
+
+        /// Ink width of the band label, clamped so a long localized band cannot
+        /// push the volume group off the strip.
+        var connectionLabelWidth: CGFloat {
+            guard let label = connectionLabel else { return 0 }
+            return min(30, measuredWidth(label, size: 9))
+        }
+
+        /// Width of the link capsule: 15 pt glyph lane, 3 pt gap, label,
+        /// 8 pt trailing padding. Without a label the capsule keeps the glyph
+        /// lane plus symmetric padding.
+        func connectionCapsuleWidth() -> CGFloat {
+            guard connectionLabel != nil else { return 50 }
+            return 33 + connectionLabelWidth
+        }
+
         func connectionCenter(at x: CGFloat, leadingX: CGFloat, detailX: CGFloat, y: CGFloat,
                               symbolSize: CGFloat, detailWidth: CGFloat) {
-            let label: String? = switch strip.centerShowsNetwork ? strip.link : .unknown {
-            case let .wifi(band): band
-            case .wired: "LAN"
-            default: nil
-            }
+            let label = connectionLabel
             let sideWarning = strip.link == .offline && !strip.showsOutageInCenter
+            // Left-to-right inside the capsule: glyph lane, 3 pt gap, label.
             center(at: label != nil || sideWarning ? leadingX : x, y: y, symbolSize: symbolSize, maxWidth: 21)
-            if let label { text(label, x: detailX, y: y, size: 9, maxWidth: detailWidth, tint: ink) }
+            if let label {
+                let width = connectionLabelWidth
+                text(label, x: 73 + width / 2, y: y, size: 9, maxWidth: width + 0.5, tint: ink)
+            }
             if sideWarning { symbol("wifi.slash", x: detailX, y: y, size: 14, tint: palette.critical) }
         }
 
@@ -196,10 +243,14 @@ enum StatusStripRenderer {
 
         func energy(at x: CGFloat, y: CGFloat, phase: ChargingEffectPhase?) {
             if strip.usesSystemBattery {
+                let fontSize = min(12.5, 11 * accessoryScale)
                 if showsBatteryReadout {
-                    text(number, x: x, y: y, size: min(12, 10 * accessoryScale), maxWidth: 29, tint: energyInk)
+                    batteryReading(number, x: x, y: y, size: fontSize, maxWidth: 26, tint: energyInk)
                 }
-                power(at: x + 22, y: y + 0.7, phase: phase)
+                // The state glyph follows the measured number width: a fixed
+                // offset collided with the % of a three-digit reading.
+                let advance = showsBatteryReadout ? min(26, batteryReadingWidth(number, size: fontSize)) : 0
+                power(at: x + advance / 2 + 5.5, y: y + 0.3, phase: phase)
             } else if !strip.airPodsLevels.isEmpty {
                 airPodsReadout(at: x + 7, y: y, width: 42, fontSize: 9.5, symbolSize: 10)
             } else if let accessory = scene.outerRing?.accessory {
@@ -241,7 +292,8 @@ enum StatusStripRenderer {
         }
 
         func indicator(at x: CGFloat, y: CGFloat, width: CGFloat, metricLane: ClosedRange<CGFloat>,
-                       symbolSize: CGFloat = 18, verticalHeight: CGFloat = 13) {
+                       symbolSize: CGFloat = 18, verticalHeight: CGFloat = 13,
+                       meterGap: CGFloat = 2) {
             let name: String
             switch scene.bottomIndicatorSource {
             case .hidden: return
@@ -258,7 +310,7 @@ enum StatusStripRenderer {
             }
             symbol(name, x: x, y: y, size: symbolSize, tint: color(scene.footer?.colorRole ?? .primary),
                    weight: scene.bottomIndicatorSource == .volume ? .semibold : nil)
-            footer(x: x + symbolSize / 2 + 2, centerY: y, width: width, verticalHeight: verticalHeight)
+            footer(x: x + symbolSize / 2 + meterGap, centerY: y, width: width, verticalHeight: verticalHeight)
         }
 
         func metricIndicator(in lane: ClosedRange<CGFloat>, y: CGFloat, width: CGFloat, verticalHeight: CGFloat) {
@@ -392,12 +444,17 @@ enum StatusStripRenderer {
         func meterThickness(_ stroke: Double) -> CGFloat { min(3.9, max(1, 1.4 + 4.4 * (stroke - 1))) }
 
         func pill(x: CGFloat, width: CGFloat, tint: CGColor) {
-            rounded(CGRect(x: x, y: 1.75, width: width, height: 20.5), tint: faded(tint, dark ? 0.17 : 0.105), radius: 7)
+            rounded(CGRect(x: x, y: 1.5, width: width, height: 21), tint: faded(tint, dark ? 0.15 : 0.095),
+                    radius: 7.5)
         }
 
-        func rule(at x: CGFloat) {
-            rounded(CGRect(x: x, y: 6, width: 0.7, height: 12), tint: faded(ink, 0.25), radius: 0.35)
+        /// A short seam inside a capsule. Kept to one hairline so the capsule
+        /// reads as one control with three readings, not three chips.
+        func divider(at x: CGFloat) {
+            rounded(CGRect(x: x, y: 5.5, width: 0.7, height: 13), tint: faded(ink, 0.22), radius: 0.35)
         }
+
+        func rule(at x: CGFloat) { divider(at: x) }
 
         func faded(_ color: CGColor, _ opacity: CGFloat) -> CGColor { color.copy(alpha: color.alpha * opacity) ?? color }
 
@@ -409,10 +466,66 @@ enum StatusStripRenderer {
             context.fillPath()
         }
 
+        /// The battery reading with a smaller percent sign. Two sizes in one run
+        /// keeps the digits at full menu-bar weight while the unit stops
+        /// stretching the strip, and the shared baseline keeps them together.
+        func batteryReading(_ value: String, x: CGFloat, y: CGFloat, size: CGFloat,
+                            maxWidth: CGFloat, tint: CGColor) {
+            let line = CTLineCreateWithAttributedString(batteryReadingString(value, size: size, tint: tint))
+            let bounds = CTLineGetBoundsWithOptions(line, [.useGlyphPathBounds])
+            guard !bounds.isEmpty else { return }
+            let scale = min(1, maxWidth / bounds.width)
+            context.saveGState()
+            context.translateBy(x: x, y: y)
+            context.scaleBy(x: scale, y: scale)
+            context.textMatrix = .identity
+            context.textPosition = CGPoint(x: -bounds.midX, y: -bounds.midY)
+            CTLineDraw(line, context)
+            context.restoreGState()
+        }
+
+        func batteryReadingWidth(_ value: String, size: CGFloat) -> CGFloat {
+            let attributed = batteryReadingString(value, size: size, tint: ink)
+            let line = CTLineCreateWithAttributedString(attributed)
+            return CGFloat(CTLineGetBoundsWithOptions(line, [.useGlyphPathBounds]).width)
+        }
+
+        private func batteryReadingString(_ value: String, size: CGFloat, tint: CGColor) -> NSAttributedString {
+            let digits = roundedDigits(size: size, weight: .semibold)
+            let unit = roundedDigits(size: size * 0.68, weight: .semibold)
+            let tintKey = NSAttributedString.Key(kCTForegroundColorAttributeName as String)
+            let result = NSMutableAttributedString()
+            if let percent = value.lastIndex(of: "%") {
+                result.append(NSAttributedString(string: String(value[..<percent]),
+                                                 attributes: [.font: digits, tintKey: tint]))
+                result.append(NSAttributedString(string: String(value[percent...]),
+                                                 attributes: [.font: unit, tintKey: tint]))
+            } else {
+                result.append(NSAttributedString(string: value, attributes: [.font: digits, tintKey: tint]))
+            }
+            return result
+        }
+
+        private func roundedDigits(size: CGFloat, weight: NSFont.Weight) -> NSFont {
+            StatusStripRenderer.roundedDigitsFont(size: size, weight: weight)
+        }
+
+        /// Ink width of a reading at the same font `text` draws, used to place a
+        /// state glyph after it instead of at a guessed offset.
+        func measuredWidth(_ text: String, size: CGFloat) -> CGFloat {
+            let font = StatusStripRenderer.roundedDigitsFont(size: size, weight: .semibold)
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+            return CGFloat(CTLineGetBoundsWithOptions(line, [.useGlyphPathBounds]).width)
+        }
+
         func text(_ text: String, x: CGFloat, y: CGFloat, size: CGFloat, maxWidth: CGFloat, tint: CGColor,
                   relativeScale: CGFloat = 1) {
+            // Rounded design keeps monospaced digits (no jitter while a reading
+            // ticks) but softens the mark so it sits beside SF Symbols without
+            // looking like a second typeface.
+            let font = StatusStripRenderer.roundedDigitsFont(size: size, weight: .semibold)
             let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: .semibold),
+                .font: font,
                 NSAttributedString.Key(kCTForegroundColorAttributeName as String): tint
             ]))
             let bounds = CTLineGetBoundsWithOptions(line, [.useGlyphPathBounds])

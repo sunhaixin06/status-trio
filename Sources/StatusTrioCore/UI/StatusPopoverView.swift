@@ -83,7 +83,7 @@ struct StatusPopoverView: View {
         .environment(\.panelCardSurfaceStyle, PanelCardSurfaceStyle.resolve(panel.effectivePanelBackgroundStyle))
         .environment(\.statusPanelDetailHost, host == .detail)
         .environment(\.statusPanelInstanceDetailOnly, host == .primary && panel.isInstanceDetailOnly)
-        .frame(width: DIYMetrics.panelWidth)
+        .frame(width: 330)
         .environment(\.statusPanelBoldTextEnabled, panel.statusPanelBoldTextEnabled)
         .environment(\.statusPanelMediumTextEnabled, panel.statusPanelMediumTextEnabled)
     }
@@ -105,8 +105,8 @@ struct StatusPopoverView: View {
                 }
             }
         }
-        .padding(.top, host == .detail ? DIYMetrics.s : DIYMetrics.panelTopInset)
-        .padding(.horizontal, DIYMetrics.panelInset)
+        .padding(.top, host == .detail ? 8 : 14)
+        .padding(.horizontal, 14)
         .padding(.bottom, routeBottomPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -205,28 +205,18 @@ struct StatusPopoverView: View {
     /// keeps 12pt so the footer's rule sits where the old in-page spacing put
     /// it; an empty summary lets the footer own the whole inset.
     private var routeBottomPadding: CGFloat {
-        guard host == .primary, panel.isSummaryVisible else { return DIYMetrics.panelBottomInset }
-        return displayedSections.isEmpty ? 0 : DIYMetrics.panelInset
+        guard host == .primary, panel.isSummaryVisible else { return 14 }
+        return displayedSections.isEmpty ? 0 : 12
     }
 
     private var summary: some View {
         let sections = displayedSections
-        // One card per summary section. Separators are gone: grouping is carried
-        // by the card surface and the gap between cards, so the page reads as a
-        // stack of instruments instead of a single long list.
-        return VStack(alignment: .leading, spacing: DIYMetrics.cardGap) {
+        return VStack(alignment: .leading, spacing: 12) {
             ForEach(sections) { section in
-                if section == .quickActions {
-                    // The action tiles carry their own surface; a card around
-                    // the grid double-frames every tile.
-                    popupSection(section)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    popupSection(section)
-                        .padding(.horizontal, DIYMetrics.cardPaddingH)
-                        .padding(.vertical, DIYMetrics.cardPaddingV)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .diyCard()
+                popupSection(section)
+
+                if section != sections.last {
+                    Divider()
                 }
             }
         }
@@ -275,18 +265,17 @@ struct StatusPopoverView: View {
 
     /// The summary footer, pinned to the panel's bottom edge (#237).
     private var pinnedFooter: some View {
-        VStack(spacing: DIYMetrics.s) {
+        VStack(spacing: 12) {
             if showsFooterRule {
-                Rectangle()
-                    .fill(Color.primary.opacity(0.08))
-                    .frame(height: DIYMetrics.hairline)
-                    .padding(.vertical, DIYMetrics.xxs)
+                Divider()
+                    .opacity(0.6)
+                    .padding(.vertical, 2)
             }
 
             PopoverFooterView(openSettings: openSettings, quit: quit, dismissPanel: dismissPanel)
         }
-        .padding(.horizontal, DIYMetrics.panelInset)
-        .padding(.bottom, DIYMetrics.panelInset)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 14)
     }
 
     @ViewBuilder

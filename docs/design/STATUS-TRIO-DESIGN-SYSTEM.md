@@ -177,21 +177,38 @@ proportional system face.
 
 ## Status panel
 
-The panel is a stack of instrument cards, not a list with separators.
+The summary is a divider list, one row group per section, inside one 330 pt
+page. A card-per-section experiment was built and reverted: with eight sections
+the cards read as a grid of tiles and cost more vertical space than the list they
+replaced. Keep the list.
 
 | Element | Rule |
 | --- | --- |
 | Width | `DIYMetrics.panelWidth` (330); the window placement maths reads the same value |
-| Page inset | `panelInset` 12 horizontally, `panelTopInset` 12 above the first card |
-| Section card | `cardPaddingH` 12 / `cardPaddingV` 10, `cardGap` 10 between cards, `.diyCard()` at `DIYRadius.card` |
-| Grouping | One card per summary section. There is no `Divider()` between sections; the gap and the card rim carry the grouping |
-| Footer | A command bar: settings action with signal glyph and hover highlight, monospaced version, overflow menu. One hairline above it, `panelInset` around it |
+| Page inset | `panelInset` 12 horizontally, `panelTopInset` 12 above the first section |
+| Section separation | `Divider()` between sections, 12 pt between rows |
+| Footer | Pinned command bar: settings action, version, overflow menu, one hairline above it |
 | Detail pages | Keep their existing card surfaces (`panelCardSurface`, hardware-monitor surface). Do not re-tint them; metric colour belongs to the ring and the value, not the card |
 
-The quick-actions grid is the one unwrapped section: its tiles already carry the
-card surface, so wrapping the grid in a second card double-framed every action.
-When adding a summary section, wrap it like the others (padding → `diyCard()`);
-do not reintroduce separators or per-section backgrounds.
+## Menu bar status strip
+
+The strip is the DIY identity: a 24 pt-tall drawing that the status item renders
+for every layout. Geometry and type rules:
+
+| Rule | Value |
+| --- | --- |
+| Canvas | 24 pt tall; widths 106 (compact row) / 112 (three cells) / 148 (dual link capsules) |
+| One centre line | Every reading and glyph is centred at y = 12; nothing rides a baseline |
+| Battery reading | Parentheses-free `76%` with the percent sign at 68 % of the digit size, rounded monospaced digits |
+| No progress track | The menu bar does **not** draw a battery track under the number: at this height it read as a text underline. The Dock keeps its track |
+| State glyph | Placed after the measured reading width (never a fixed offset), 5.5 pt clear of it |
+| Glyphs | 14 pt network/volume symbols, monochrome template where the scene allows it |
+| Capsules | 21 pt tall, radius 7.5, fill 0.095 (light) / 0.15 (dark) of the ink; seams are 0.7 × 13 pt at 22 % ink |
+| Link capsule | Sized from its content: 15 pt glyph lane + 3 pt gap + band label + 8 pt padding |
+| Level meter | The bottom indicator sits 3 pt after its glyph; the strip never draws a second meter |
+
+State colours stay semantic: charging green, low battery critical red with a
+warning triangle, muted slash, offline slash in critical red.
 
 ## Motion and smoothness
 

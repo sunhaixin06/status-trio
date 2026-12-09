@@ -252,7 +252,7 @@ private struct QuickActionTileView: View {
 
     /// Compact metrics for the five-column square. The four-column tile keeps
     /// the shipped sizes that match a hardware ring card.
-    private var tileCornerRadius: CGFloat { isCompact ? DIYRadius.control : DIYRadius.row }
+    private var tileCornerRadius: CGFloat { isCompact ? 9 : 11 }
     private var iconSize: CGFloat { isCompact ? 13 : 16 }
     private var iconHeight: CGFloat { isCompact ? 14 : 19 }
     private var titleSize: CGFloat { isCompact ? 9 : 10 }

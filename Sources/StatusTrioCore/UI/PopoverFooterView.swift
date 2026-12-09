@@ -26,7 +26,6 @@ enum PopoverFooterPresentation {
 struct PopoverFooterView: View {
     @EnvironmentObject private var localization: Localization
     @ObservedObject private var updaterManager: UpdaterManager = .shared
-    @Environment(\.colorScheme) private var scheme
     let openSettings: () -> Void
     let quit: () -> Void
     /// Closes the status panel before an action opens another window. The panel
@@ -42,42 +41,36 @@ struct PopoverFooterView: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: DIYMetrics.xs) {
+        HStack(alignment: .center, spacing: 8) {
             Button(action: openSettings) {
-                HStack(spacing: DIYMetrics.xs) {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(DIYPalette.signal(scheme).opacity(0.95))
-
-                    Text(settingsTitle)
-                        .font(DIYType.rowTitle)
+                HStack(spacing: 6) {
+                    Label(settingsTitle, systemImage: "gearshape")
                         .lineLimit(1)
                         .truncationMode(.tail)
 
                     if let developmentCodename = AppMetadata.developmentCodename {
                         Text(developmentCodename)
-                            .font(DIYType.caption)
-                            .foregroundStyle(.tertiary)
-                            .lineLimit(1)
+                            .font(.caption2)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
                             .layoutPriority(1)
                     }
 
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, DIYMetrics.s)
-                .frame(maxWidth: .infinity, minHeight: DIYMetrics.controlHeight, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .keyboardShortcut(",", modifiers: .command)
             .accessibilityLabel(settingsTitle)
-            .diyHoverHighlight(radius: DIYRadius.control)
 
-            // The running build stays visible at the trailing edge: the footer
-            // is where a test build is checked, and About is one more click.
+            // The version sits at the trailing edge rather than inside the
+            // button's label, which has to stay readable in every language.
+            // It stays visible here even though About also shows it: the footer
+            // is where the running build is checked while testing.
             Text(AppMetadata.versionDisplayString)
-                .font(DIYType.metric(10, weight: .medium))
-                .foregroundStyle(.tertiary)
                 .lineLimit(1)
                 .fixedSize()
 
@@ -86,8 +79,8 @@ struct PopoverFooterView: View {
                     dismissPanel()
                     updaterManager.checkForUpdates(preference: .githubFirst)
                 }
-                // Sparkle reports `canCheckForUpdates == false` while a check
-                // is in flight, which is exactly the disabled window the footer
+                // Sparkle reports `canCheckForUpdates == false` while a check is
+                // in flight, which is exactly the disabled window the footer
                 // wants; while idle it enables itself again.
                 .disabled(!updaterManager.canCheckForUpdates)
 
@@ -120,8 +113,7 @@ struct PopoverFooterView: View {
             .fixedSize()
             .help(localization.string(.menuMore))
         }
-        .diyHoverHighlight(radius: DIYRadius.control, isEnabled: false)
-        .font(DIYType.rowTitle)
+        .font(.callout)
         .foregroundStyle(.secondary)
     }
 }

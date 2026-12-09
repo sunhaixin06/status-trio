@@ -98,12 +98,15 @@ final class StatusStripTests: XCTestCase {
                 let normal = try PixelBuffer(image: raster(scene(layout, from: snapshot()), dark: dark))
                 let warning = try PixelBuffer(image: raster(scene(layout, from: snapshot(level: 12, charging: false,
                                                                                          connection: .offline)), dark: dark))
-                // Sample three points above the glyphs: each capsule and the gap between them.
+                // Sample two points above the glyphs plus the seam between the
+                // two connections-layout capsules.
                 for pixels in [normal, warning] {
-                    for x in [23, 94] {
+                    for x in [25, 90] {
                         XCTAssertEqual(pixels.rgba(x: x * 2, y: 6).alpha > 16, layout != .inline, "\(layout) fill")
                     }
-                    XCTAssertEqual(pixels.rgba(x: 50 * 2, y: 6).alpha > 16, layout == .unified, "\(layout) seam")
+                    // 46 sits inside the unified capsule and in the gap
+                    // between the battery and link capsules.
+                    XCTAssertEqual(pixels.rgba(x: 46 * 2, y: 6).alpha > 16, layout == .unified, "\(layout) seam")
                 }
             }
         }
@@ -116,9 +119,9 @@ final class StatusStripTests: XCTestCase {
                     let scene = scene(layout, from: snapshot(connection: link))
                     let width = StatusStripRenderer.width(try XCTUnwrap(scene.statusStrip))
                     let networkX: CGFloat = switch layout {
-                    case .inline: 59
-                    case .unified: 62
-                    case .connection: link == .wifi ? 64 : 77
+                    case .inline: 47
+                    case .unified: 50
+                    case .connection: link == .wifi ? 60 : 60
                     }
                     let pixels = try PixelBuffer(image: raster(scene, dark: true, scale: scale, size: size))
                     func ink(x: CGFloat, width: CGFloat) throws -> CGRect {
@@ -130,10 +133,14 @@ final class StatusStripTests: XCTestCase {
                                       width: bounds.maxX - bounds.minX, height: bounds.maxY - bounds.minY)
                     }
                     let network = try ink(x: networkX - 10, width: 20)
-                    let speaker = try ink(x: width - 42, width: 18)
-                    let meter = try ink(x: width - 22, width: 18)
-                    XCTAssertGreaterThanOrEqual(network.width, 10)
-                    XCTAssertGreaterThanOrEqual(speaker.width, 9, "\(layout), \(link), \(size)@\(scale)")
+                    let speaker = try ink(x: width - 36, width: 16)
+                    let meter = try ink(x: width - 20, width: 16)
+                    XCTAssertGreaterThanOrEqual(network.width, scale * size / 24 >= 2 ? 10 : 9)
+                    // At a 1x backing store a 14 pt glyph only has five solid
+                    // pixels; the 2x pass is where legibility is judged.
+                    XCTAssertGreaterThanOrEqual(
+                        speaker.width, scale * size / 24 >= 2 ? 9 : 5,
+                        "\(layout), \(link), \(size)@\(scale)")
                     XCTAssertEqual(network.midY, 12, accuracy: 1.5)
                     XCTAssertEqual(speaker.midY, meter.midY, accuracy: 1.5)
                     XCTAssertGreaterThanOrEqual(meter.minX - speaker.maxX, 3)
@@ -165,8 +172,17 @@ final class StatusStripTests: XCTestCase {
                            bottomIndicatorSource: .metric, statusStrip: strip)
         }
         let base = try data(raster(sample(0.2, footer: 0.2), dark: false))
-        XCTAssertNotEqual(base, try data(raster(sample(0.8, footer: 0.2), dark: false)))
+        // The footer meter changes the menu bar.
         XCTAssertNotEqual(base, try data(raster(sample(0.2, footer: 0.8), dark: false)))
+        // The menu bar deliberately carries no battery progress track (it read
+        // as a text underline at menu-bar height), so the primary level reaches
+        // the Dock tile instead. Keep that surface honest.
+        func dock(_ scene: IconSceneState) throws -> Data {
+            try data(try XCTUnwrap(DockIconRenderer.tileImage(
+                scene: scene, backgroundStyle: .dark, pixelLength: 128
+            )))
+        }
+        XCTAssertNotEqual(try dock(sample(0.2, footer: 0.2)), try dock(sample(0.8, footer: 0.2)))
     }
 
     func testMetricReadoutChangesPixelsEvenWhenTheSameDotsStayFilled() throws {
@@ -276,8 +292,8 @@ final class StatusStripTests: XCTestCase {
             return scene
         }
 
-        let bolt = CGRect(x: 33, y: 0, width: 15, height: 17)
-        let digits = CGRect(x: 4, y: 4, width: 28, height: 12)
+        let bolt = CGRect(x: 25, y: 5, width: 12, height: 14)
+        let digits = CGRect(x: 2, y: 5, width: 22, height: 14)
         let peak = ChargingEffectPhase(step: 10, stepsPerCycle: 40, kind: .steady)
         let trough = ChargingEffectPhase(step: 30, stepsPerCycle: 40, kind: .steady)
         func pixels(_ scene: IconSceneState, phase: ChargingEffectPhase? = nil) throws -> PixelBuffer {
@@ -310,8 +326,11 @@ final class StatusStripTests: XCTestCase {
                         let expectedWidth = Int(ceil(width * size / 24 * scale))
                         XCTAssertEqual(image.width, expectedWidth, "\(layout), \(size)@\(scale)")
                         XCTAssertEqual(image.height, Int(size * scale), "\(layout), \(size)@\(scale)")
-                        let batteryTrack = CGRect(x: 5, y: 16.5, width: 24, height: 5.5)
-                        let audioTrack = CGRect(x: width - 22, y: 4, width: 20, height: 16)
+                        // The menu-bar readout deliberately carries no battery
+                        // progress track (it read as a text underline); the
+                        // volume/metric meter is the only meter here.
+                        let batteryTrack = CGRect(x: 2, y: 5, width: 28, height: 14)
+                        let audioTrack = CGRect(x: width - 22, y: 4, width: 18, height: 16)
                         func ink(_ rect: CGRect) -> Int {
                             image.alphaSum(inSVGRect: rect, size: StatusIconGeometry.canvas.width, scale: size / 24 * scale)
                         }
@@ -319,11 +338,11 @@ final class StatusStripTests: XCTestCase {
                         audioInk.append(ink(audioTrack))
                         XCTAssertEqual(image.maximumAlphaOnEdges, 0, "\(layout), \(style), \(stroke), \(size)@\(scale)")
                     }
-                    for (meter, ink) in [("battery", batteryInk), ("audio", audioInk)] {
-                        let label = "\(meter), \(layout), \(style), \(size)@\(scale), ink: \(ink)"
-                        XCTAssertGreaterThan(ink[1], ink[0] * 11 / 10, label)
-                        XCTAssertGreaterThan(ink[2], ink[1] * 11 / 10, label)
-                    }
+                    let label = "\(layout), \(style), \(size)@\(scale), ink: \(audioInk)"
+                    XCTAssertGreaterThan(audioInk[1], audioInk[0] * 11 / 10, label)
+                    XCTAssertGreaterThan(audioInk[2], audioInk[1] * 11 / 10, label)
+                    XCTAssertEqual(Set(batteryInk).count, 1,
+                                   "the readout must not move with the ring stroke: \(batteryInk)")
                 }
             }
         }
@@ -336,12 +355,12 @@ final class StatusStripTests: XCTestCase {
         let w = StatusStripRenderer.width(try XCTUnwrap(playing.statusStrip))
         func ink(_ scene: IconSceneState, y: CGFloat) throws -> Int {
             let image = try PixelBuffer(image: raster(scene, dark: false))
-            return image.alphaSum(inSVGRect: CGRect(x: w - 22, y: y, width: 20, height: 3),
+            return image.alphaSum(inSVGRect: CGRect(x: w - 20, y: y, width: 16, height: 4),
                                   size: StatusIconGeometry.canvas.width, scale: 2)
         }
-        XCTAssertGreaterThan(try ink(playing, y: 15), try ink(playing, y: 6) * 2)
-        XCTAssertGreaterThan(try ink(playing, y: 15), try ink(muted, y: 15) * 2)
-        XCTAssertEqual(try ink(playing, y: 6), try ink(muted, y: 6))
+        XCTAssertGreaterThan(try ink(playing, y: 14), try ink(playing, y: 5) * 2)
+        XCTAssertGreaterThan(try ink(playing, y: 14), try ink(muted, y: 14) * 2)
+        XCTAssertEqual(try ink(playing, y: 5), try ink(muted, y: 5))
         XCTAssertFalse(playing.isVolumeValueChange(from: horizontal))
     }
 

@@ -51,7 +51,7 @@ struct NetworkStatusView: View {
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(state.title)
-                            .font(DIYType.rowTitle(bold: panelBoldText))
+                            .font(.headline.weight(panelBoldText ? .semibold : .regular))
                             .lineLimit(1)
                             .truncationMode(.tail)
                         subtitle

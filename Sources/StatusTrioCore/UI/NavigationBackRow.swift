@@ -35,7 +35,6 @@ struct NavigationBackRow<Trailing: View>: View {
     @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @Environment(\.statusPanelDetailHost) private var isDetailHost
     @Environment(\.statusPanelInstanceDetailOnly) private var isInstanceDetailOnly
-    @Environment(\.colorScheme) private var scheme
     @EnvironmentObject private var localization: Localization
     let accessibilityLabel: String
     let title: String
@@ -58,12 +57,8 @@ struct NavigationBackRow<Trailing: View>: View {
             Button(action: action) {
                 HStack(alignment: .center, spacing: 8) {
                     PanelActionGlyph(systemName: closes ? "xmark" : "chevron.backward", size: closes ? 24 : 32)
-                        // Back names the direction out and carries the signal
-                        // colour; close stays neutral so it does not read as an
-                        // accent action on a side window.
-                        .foregroundStyle(closes ? Color.secondary : DIYPalette.signal(scheme))
                     Text(title)
-                        .font(DIYType.rowTitle(bold: panelBoldText))
+                        .font(.headline.weight(panelBoldText ? .semibold : .regular))
                     Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

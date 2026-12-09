@@ -506,7 +506,7 @@ struct BluetoothStatusView: View {
                 .foregroundStyle(titleIconColor)
             VStack(alignment: .leading, spacing: 2) {
                 Text(localization.string(.bluetoothTitle))
-                    .font(DIYType.rowTitle(bold: panelBoldText))
+                    .font(.headline.weight(panelBoldText ? .semibold : .regular))
                 subtitle
             }
             Spacer()
