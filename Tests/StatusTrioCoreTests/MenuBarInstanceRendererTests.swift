@@ -10,11 +10,31 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         bottom: MenuBarLine? = nil,
         innerPadding: Double = 0,
         outerMargin: Double = 0,
-        readings: [MenuBarMetricID: MenuBarMetricReading] = [:]
+        readings: [MenuBarMetricID: MenuBarMetricReading] = [:],
+        batteryContext: MenuBarBatteryContext = .placeholder
     ) -> MenuBarRenderInput {
         MenuBarRenderInput(
             instance: MenuBarInstance(top: top, bottom: bottom, innerPadding: innerPadding, outerMargin: outerMargin),
-            readings: readings
+            readings: readings,
+            batteryContext: batteryContext
+        )
+    }
+
+    private func batteryContext(
+        level: Int,
+        charging: Bool = false,
+        connected: Bool = false
+    ) -> MenuBarBatteryContext {
+        MenuBarBatteryContext(
+            battery: BatteryStatus(
+                rawPercentage: level,
+                isPresent: true,
+                isCharging: charging,
+                isLowPowerMode: false,
+                isConnectedToPower: connected
+            ),
+            isHighPowerMode: false,
+            options: .standard
         )
     }
 
@@ -173,6 +193,59 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         XCTAssertTrue(hasVisiblePixels(layers.custom))
     }
 
+    func testInheritedBatteryDischargingStaysTemplateInk() {
+        // 跟随数据源 on a normally discharging battery must match the ring's
+        // system label ink, so it stays in the template layer.
+        let line = MenuBarLine(elements: [
+            MenuBarElement(content: .metric(.batteryLevel), color: .inheritSource),
+        ])
+        let layers = MenuBarInstanceRenderer.renderLayers(
+            input(
+                top: line,
+                readings: [.batteryLevel: MenuBarMetricReading(text: "80%", value: 80, availability: .measured)],
+                batteryContext: batteryContext(level: 80)
+            ),
+            appearance: appearance,
+            scale: 2
+        )
+        XCTAssertTrue(hasVisiblePixels(layers.system))
+        XCTAssertNil(layers.custom)
+    }
+
+    func testInheritedBatteryChargingUsesChromaticLayer() {
+        let line = MenuBarLine(elements: [
+            MenuBarElement(content: .metric(.batteryLevel), color: .inheritSource),
+        ])
+        let layers = MenuBarInstanceRenderer.renderLayers(
+            input(
+                top: line,
+                readings: [.batteryLevel: MenuBarMetricReading(text: "50%", value: 50, availability: .measured)],
+                batteryContext: batteryContext(level: 50, charging: true, connected: true)
+            ),
+            appearance: appearance,
+            scale: 2
+        )
+        XCTAssertNil(layers.system)
+        XCTAssertTrue(hasVisiblePixels(layers.custom))
+    }
+
+    func testInheritedBatteryCriticalUsesChromaticLayer() {
+        let line = MenuBarLine(elements: [
+            MenuBarElement(content: .metric(.batteryLevel), color: .inheritSource),
+        ])
+        let layers = MenuBarInstanceRenderer.renderLayers(
+            input(
+                top: line,
+                readings: [.batteryLevel: MenuBarMetricReading(text: "10%", value: 10, availability: .measured)],
+                batteryContext: batteryContext(level: 10)
+            ),
+            appearance: appearance,
+            scale: 2
+        )
+        XCTAssertNil(layers.system)
+        XCTAssertTrue(hasVisiblePixels(layers.custom))
+    }
+
     func testSegmentConcatenation() {
         let segmented = MenuBarInstanceRenderer.measure(
             input(
@@ -206,7 +279,10 @@ final class MenuBarInstanceRendererTests: XCTestCase {
 
     func testMinimumWidthWidensMeasurement() {
         var instance = MenuBarInstance(top: MenuBarLine(segments: [.text("CPU")]))
-        instance.minimumWidth = 220
+        if case .lines(var lines) = instance.content {
+            lines.minimumWidth = 220
+            instance.content = .lines(lines)
+        }
         let measurement = MenuBarInstanceRenderer.measure(
             MenuBarRenderInput(instance: instance, readings: [:]),
             appearance: appearance
@@ -218,7 +294,10 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         var instance = MenuBarInstance(
             top: MenuBarLine(segments: [.text(String(repeating: "8", count: 80))])
         )
-        instance.minimumWidth = 220
+        if case .lines(var lines) = instance.content {
+            lines.minimumWidth = 220
+            instance.content = .lines(lines)
+        }
         let measurement = MenuBarInstanceRenderer.measure(
             MenuBarRenderInput(instance: instance, readings: [:]),
             appearance: appearance
@@ -300,6 +379,68 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         )
         let expected = ("45%" as NSString).size(withAttributes: [.font: font]).width
         XCTAssertEqual(measured.lineWidths[0], expected, accuracy: 0.01)
+    }
+
+    func testElementFontSizeWinsOverRowFontSize() {
+        let reading = MenuBarMetricReading(text: "45%", value: 45, availability: .measured)
+        let input = MenuBarRenderInput(
+            instance: MenuBarInstance(top: MenuBarLine(
+                elements: [MenuBarElement(content: .metric(.diskCombinedUsagePercent), fontSize: 14)],
+                fontSize: 9
+            )),
+            readings: [.diskCombinedUsagePercent: reading]
+        )
+        let measured = MenuBarInstanceRenderer.measure(input, appearance: appearance)
+        let font = MenuBarFontCatalog.font(
+            family: nil, size: 14, bold: false, monospacedDigits: true
+        )
+        let expected = ("45%" as NSString).size(withAttributes: [.font: font]).width
+        XCTAssertEqual(measured.lineWidths[0], expected, accuracy: 0.01)
+    }
+
+    func testElementBoldWinsOverRowAndClearsBackToRow() throws {
+        let line = MenuBarLine(
+            elements: [
+                MenuBarElement(content: .text("CPU"), isBold: true),
+                MenuBarElement(content: .text("CPU")),
+            ],
+            isBold: false,
+            fontSize: 12
+        )
+        let measured = MenuBarInstanceRenderer.measure(input(top: line), appearance: appearance)
+        let boldFont = MenuBarFontCatalog.font(family: nil, size: 12, bold: true, monospacedDigits: true)
+        let regularFont = MenuBarFontCatalog.font(family: nil, size: 12, bold: false, monospacedDigits: true)
+        let expected = ("CPU" as NSString).size(withAttributes: [.font: boldFont]).width
+            + ("CPU" as NSString).size(withAttributes: [.font: regularFont]).width
+        XCTAssertEqual(measured.lineWidths[0], expected, accuracy: 0.01)
+
+        let cleared = try JSONDecoder().decode(
+            MenuBarElement.self,
+            from: JSONEncoder().encode(MenuBarElement(content: .text("CPU"), isBold: false, usesMonospacedDigits: false))
+        )
+        XCTAssertEqual(cleared.isBold, false)
+        XCTAssertEqual(cleared.usesMonospacedDigits, false)
+    }
+
+    func testElementStyleFieldsRoundTripThroughJSON() throws {
+        let element = MenuBarElement(
+            content: .text("CPU"),
+            fontSize: 13,
+            isBold: true,
+            usesMonospacedDigits: false
+        )
+        let decoded = try JSONDecoder().decode(
+            MenuBarElement.self,
+            from: JSONEncoder().encode(element)
+        )
+        XCTAssertEqual(decoded.fontSize, 13)
+        XCTAssertEqual(decoded.isBold, true)
+        XCTAssertEqual(decoded.usesMonospacedDigits, false)
+    }
+
+    func testElementFontSizeClampsToTheRowRange() {
+        XCTAssertEqual(MenuBarElement(content: .text("x"), fontSize: 99).fontSize, 18)
+        XCTAssertEqual(MenuBarElement(content: .text("x"), fontSize: 1).fontSize, 8)
     }
 
     func testFontFamiliesRoundTripThroughJSON() throws {

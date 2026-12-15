@@ -46,6 +46,27 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
         }
     }
 
+    func testAppearanceToggleKeepsAutomaticRoundTrips() {
+        withStore { source, defaults in
+            // Pinning an explicit theme stays the shipped default (#439).
+            XCTAssertFalse(source.appearanceToggleKeepsAutomatic)
+            XCTAssertEqual(
+                SettingsPreferenceCatalog.snapshot(source)["appearanceToggleKeepsAutomatic"],
+                .bool(false)
+            )
+            source.appearanceToggleKeepsAutomatic = true
+            XCTAssertEqual(
+                defaults.object(forKey: "appearanceToggleKeepsAutomatic") as? Bool,
+                true
+            )
+            let snapshot = SettingsPreferenceCatalog.snapshot(source)
+            withStore { target, _ in
+                SettingsPreferenceCatalog.apply(snapshot, to: target)
+                XCTAssertTrue(target.appearanceToggleKeepsAutomatic)
+            }
+        }
+    }
+
     func testSnapshotUsesAnExplicitPortableAllowlist() {
         withStore { store, defaults in
             defaults.set("private-value", forKey: "unrecognizedFutureSetting")
@@ -55,13 +76,13 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "statusTrioAppearance",
                 "panelLevelSliderColor", "panelLevelSliderMatchesBrightnessThickness",
                 "popupPanelScrollWheelAdjustsSliders",
-                "quickActionColumns", "quickActionTileHeight",
+                "quickActionColumns", "quickActionTileHeight", "appearanceToggleKeepsAutomatic",
                 "menuBarRightClickAction", "iconSize", "statusStripLayout", "statusStripStyle",
-                "footerMetricTextScale",
-                "batteryOnBatteryMarker",
+                "footerMetricTextScale", "batteryOnBatteryMarker",
                 "batteryChargingMarker", "batteryConnectedMarker", "batteryNoBatteryMarker",
                 "showsBatteryPowerFlow", "showsBatteryPowerInfoBar", "showsHighEnergyApps",
                 "showsPanelDetailsAlongside", "showsPanelOnHover", "panelOpenAnimation",
+                "includesPurgeableInMemoryUsed",
                 "highEnergyAppsRefreshIntervalSeconds", "showsChargeToFullNowButton",
                 "showsBatteryPowerModeButtons",
                 "showsMenuBarChargingEffect", "showsDockChargingEffect", "showsChargingBoltHeartbeat",
@@ -69,17 +90,18 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "batteryBottomIndicatorStyle", "metricBottomIndicatorStyle",
                 "batterySplitGapProgress", "usesBatteryStatusColors", "monochromeChargingRing",
                 "batteryStatusColors", "batterySymbolScale", "batteryCriticalThreshold",
-                "autoLowPowerThreshold", "batteryFullThreshold",
+                "autoLowPowerThreshold", "lowPowerAutoDisableThreshold", "batteryFullThreshold",
                 "showsWiFiIconForEthernet", "showsWiFiIconForHotspot",
                 "showsWiFiIconForTemporaryConnection", "showsWiFiIconForInternetSharing",
                 "showsLocalIPAddress", "showsSpatialAudioControls", "showsConversationAwarenessControls",
-                "connectionCenterSource", "inputSourceMarkerStyle", "prioritizesNetworkErrors",
+                "connectionCenterSource", "connectionCenterCustomIcon", "connectionCenterMetric", "inputSourceMarkerStyle", "prioritizesNetworkErrors",
                 "bluetoothIconColor", "usesBluetoothAudioVolumeColor", "bluetoothVolumeColor", "showsBluetoothBatteryLevels",
                 "showsWiFiPowerControl", "confirmsWiFiPowerOff", "showsBluetoothPowerControl",
-                "autoEnablesLowPowerMode", "showsAppleDevicesAndBattery",
+                "autoEnablesLowPowerMode", "autoDisablesLowPowerModeAtThreshold",
+                "showsAppleDevicesAndBattery",
                 "refreshesAppleBatteriesInBackground", "appleBatteryRefreshIntervalMinutes",
                 "showsBluetoothListeningMode", "bluetoothAudioIconChoiceRawValue", "wifiSymbolScale",
-                "volumeDisplayStyle", "ringStrokeStyle", "hardwareBackgroundHistoryEnabled", "hardwareCPUUsageRefreshSeconds", "hardwareGPUUsageRefreshSeconds", "hardwareMemoryRefreshSeconds", "hardwareNetworkRefreshSeconds", "hardwareTemperatureRefreshSeconds", "hardwareDiskRefreshSeconds", "hardwareCPUFrequencyRefreshSeconds", "hardwareDiskCapacityRefreshSeconds", "hardwareTopAppsRefreshSeconds", "hardwareUIRefreshIntervalSeconds", "hardwareCPUUsageForegroundRefreshSeconds", "hardwareCPUUsageBackgroundRefreshSeconds", "hardwareCPUFrequencyForegroundRefreshSeconds", "hardwareCPUFrequencyBackgroundRefreshSeconds", "hardwareGPUUsageForegroundRefreshSeconds", "hardwareGPUUsageBackgroundRefreshSeconds", "hardwareMemoryForegroundRefreshSeconds", "hardwareMemoryBackgroundRefreshSeconds", "hardwareNetworkForegroundRefreshSeconds", "hardwareNetworkBackgroundRefreshSeconds", "hardwareDiskForegroundRefreshSeconds", "hardwareDiskBackgroundRefreshSeconds", "hardwareDiskCapacityForegroundRefreshSeconds", "hardwareDiskCapacityBackgroundRefreshSeconds", "hardwareTemperatureForegroundRefreshSeconds", "hardwareTemperatureBackgroundRefreshSeconds", "hardwareFanForegroundRefreshSeconds", "hardwareFanBackgroundRefreshSeconds", "hardwareHistoryWindowMinutes", "hardwareDownloadCapMbps", "hardwareUploadCapMbps", "hardwareSpeedUnitStyle", "hardwareTemperatureUnitStyle", "hardwareNetworkChartFixedScale", "showsHardwareRings", "showsHardwareSummaryRow", "showsHardwareTopApps", "enabledHardwareRingSlots", "enabledHardwareSummaryMetrics", "memoryRingDisplayMode", "ssdRingDisplayMode", "hardwareRingSplitGapProgress", "hardwareTemperatureMonitoringEnabled", "cpuRingCenterContent", "gpuRingCenterContent", "refreshIntervalOnBatterySeconds",
+                "volumeDisplayStyle", "ringShape", "ringStrokeStyle", "hardwareBackgroundHistoryEnabled", "hardwareCPUUsageRefreshSeconds", "hardwareGPUUsageRefreshSeconds", "hardwareMemoryRefreshSeconds", "hardwareNetworkRefreshSeconds", "hardwareTemperatureRefreshSeconds", "hardwareDiskRefreshSeconds", "hardwareCPUFrequencyRefreshSeconds", "hardwareDiskCapacityRefreshSeconds", "hardwareTopAppsRefreshSeconds", "hardwareUIRefreshIntervalSeconds", "hardwareCPUUsageForegroundRefreshSeconds", "hardwareCPUUsageBackgroundRefreshSeconds", "hardwareCPUFrequencyForegroundRefreshSeconds", "hardwareCPUFrequencyBackgroundRefreshSeconds", "hardwareGPUUsageForegroundRefreshSeconds", "hardwareGPUUsageBackgroundRefreshSeconds", "hardwareMemoryForegroundRefreshSeconds", "hardwareMemoryBackgroundRefreshSeconds", "hardwareNetworkForegroundRefreshSeconds", "hardwareNetworkBackgroundRefreshSeconds", "hardwareDiskForegroundRefreshSeconds", "hardwareDiskBackgroundRefreshSeconds", "hardwareDiskCapacityForegroundRefreshSeconds", "hardwareDiskCapacityBackgroundRefreshSeconds", "hardwareTemperatureForegroundRefreshSeconds", "hardwareTemperatureBackgroundRefreshSeconds", "hardwareFanForegroundRefreshSeconds", "hardwareFanBackgroundRefreshSeconds", "hardwareHistoryWindowMinutes", "hardwareDownloadCapMbps", "hardwareUploadCapMbps", "hardwareSpeedUnitStyle", "hardwareTemperatureUnitStyle", "hardwareNetworkChartFixedScale", "showsHardwareRings", "showsHardwareSummaryRow", "showsHardwareTopApps", "enabledHardwareRingSlots", "enabledHardwareSummaryMetrics", "memoryRingDisplayMode", "ssdRingDisplayMode", "hardwareRingSplitGapProgress", "hardwareTemperatureMonitoringEnabled", "cpuRingCenterContent", "gpuRingCenterContent", "refreshIntervalOnBatterySeconds",
                 "refreshIntervalOnPowerSeconds", "maxVisibleOutputDevices", "alwaysShowsAllOutputDevices",
                 "maxVisibleInputDevices", "alwaysShowsAllInputDevices", "showsBluetoothDeviceList",
                 "maxVisibleBluetoothDevices", "hidesGhostBluetoothDevices", "popupSectionOrder",

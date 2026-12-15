@@ -935,6 +935,23 @@ final class BottomIndicatorSourceTests: XCTestCase {
         XCTAssertEqual(d.color, .custom(custom))
     }
 
+    func testStripThemePublishesWithoutChangingLayoutOrMetricSize() {
+        let store = SettingsStore(defaults: makeSuite().defaults)
+        store.statusStripLayout = .inline
+        store.footerMetricTextScale = 1.15
+        var latest: IconPresentationSettings?
+        let observation = store.iconPresentationPublisher.sink { latest = $0 }
+        defer { observation.cancel() }
+
+        XCTAssertEqual(latest?.statusStripStyle, .harmony)
+        store.statusStripStyle = .hyperOS
+        XCTAssertEqual(latest?.statusStripStyle, .hyperOS)
+        XCTAssertEqual(latest?.statusStripLayout, .inline)
+        XCTAssertEqual(latest?.footerMetricTextScale, 1.15)
+        store.statusStripStyle = .harmony
+        XCTAssertEqual(latest?.statusStripStyle, .harmony)
+    }
+
     func testReadingSizePublishesWithTheCustomFooterSettings() {
         let store = SettingsStore(defaults: makeSuite().defaults)
         store.bottomIndicatorSource = .metric

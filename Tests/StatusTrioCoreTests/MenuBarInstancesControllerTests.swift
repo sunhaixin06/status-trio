@@ -7,7 +7,10 @@ final class MenuBarInstancesControllerTests: XCTestCase {
     @MainActor
     final class FakeHandle: MenuBarStatusItemHandle {
         var length: CGFloat = 0
-        var isVisible = true
+        var isVisible = true {
+            didSet { visibilityHistory.append(isVisible) }
+        }
+        private(set) var visibilityHistory: [Bool] = []
         var autosaveName: String?
         var hasRemovalBehavior = false
         var image: NSImage? {
@@ -18,6 +21,10 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         private(set) var imageAssignmentCount = 0
         var button: NSStatusBarButton? { nil }
         var onVisibilityChange: ((Bool) -> Void)?
+
+        func resetVisibilityHistory() {
+            visibilityHistory.removeAll()
+        }
     }
 
     @MainActor
@@ -49,6 +56,24 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         let (controller, _) = makeController()
         controller.sync(MenuBarInstancesConfiguration(instances: [instance(.cpuUsage), instance(.gpuUsage)]))
         XCTAssertEqual(controller.itemIDs.count, 2)
+    }
+
+    func testRepairDetachedItemsReaddsVisibleItemsWithoutWindow() {
+        let (controller, _) = makeController()
+        let a = instance(.cpuUsage)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        guard let handle = controller.item(for: a.id) as? FakeHandle else {
+            return XCTFail("expected a fake handle")
+        }
+        handle.resetVisibilityHistory()
+
+        controller.repairDetachedItems()
+
+        XCTAssertEqual(
+            handle.visibilityHistory,
+            [false, true],
+            "a detached status item should be hidden and re-added"
+        )
     }
 
     func testAutosaveNamePerInstance() {
@@ -113,8 +138,22 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         let (controller, _) = makeController()
         let a = instance(.cpuUsage)
         controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        // A user drag flips the item before KVO reports it; the report then
+        // matches the handle's current value and is judged normally.
+        controller.item(for: a.id)?.isVisible = false
         controller.notifyExternalVisibilityChange(id: a.id, newVisible: false)
         XCTAssertEqual(removed, [a.id])
+    }
+
+    func testStaleExternalReportIsIgnored() {
+        let (controller, _) = makeController()
+        let a = instance(.cpuUsage)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        XCTAssertTrue(controller.item(for: a.id)?.isVisible == true)
+        // A delayed report that no longer matches the handle describes a state
+        // the item already left (our own hide-then-show); it is not a removal.
+        controller.notifyExternalVisibilityChange(id: a.id, newVisible: false)
+        XCTAssertTrue(removed.isEmpty)
     }
 
     func testDeletingInstanceRemovesItem() {
@@ -151,8 +190,11 @@ final class MenuBarInstancesControllerTests: XCTestCase {
             purgeAutosaveState: { purged.append($0) }
         )
         var a = instance(.cpuUsage)
-        a.top = nil
-        a.bottom = nil
+        if case .lines(var lines) = a.content {
+            lines.top = nil
+            lines.bottom = nil
+            a.content = .lines(lines)
+        }
         controller.sync(MenuBarInstancesConfiguration(instances: [a]))
         // Still configured, just not displayable: the saved position must
         // survive so refilling the lines restores the item where it was.

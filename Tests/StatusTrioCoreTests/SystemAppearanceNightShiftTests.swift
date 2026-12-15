@@ -48,6 +48,53 @@ final class SystemAppearanceNightShiftTests: XCTestCase {
         XCTAssertEqual(controller.mode, .light)
     }
 
+    func testAppearanceToggleCanKeepAutomaticAndOnlyFlipTheTheme() {
+        let access = QuickActionsAppearanceAccess()
+        access.snapshot = SystemAppearanceSnapshot(isDark: true, isAutomatic: true)
+        let controller = SystemAppearanceController(access: access)
+
+        controller.toggle(keepingAutomatic: true)
+
+        XCTAssertTrue(controller.isAutomatic, "the automatic policy must survive a temporary toggle")
+        XCTAssertFalse(controller.isDark)
+        XCTAssertEqual(controller.mode, .automatic)
+
+        controller.toggle(keepingAutomatic: true)
+
+        XCTAssertTrue(controller.isAutomatic)
+        XCTAssertTrue(controller.isDark)
+    }
+
+    func testAppearanceToggleKeepingAutomaticStillPinsWhenThePolicyIsManual() {
+        let access = QuickActionsAppearanceAccess()
+        let controller = SystemAppearanceController(access: access)
+
+        controller.toggle(keepingAutomatic: true)
+
+        XCTAssertTrue(controller.isDark)
+        XCTAssertFalse(controller.isAutomatic)
+        XCTAssertEqual(controller.mode, .dark)
+    }
+
+    func testAppearanceRefreshesWhenTheSystemThemeChangesExternally() {
+        let access = QuickActionsAppearanceAccess()
+        let notifications = NotificationCenter()
+        access.snapshot = SystemAppearanceSnapshot(isDark: false, isAutomatic: true)
+        let controller = SystemAppearanceController(access: access, notificationCenter: notifications)
+        XCTAssertFalse(controller.isDark)
+
+        // System Settings / Control Center changed the theme behind our back.
+        access.snapshot = SystemAppearanceSnapshot(isDark: true, isAutomatic: true)
+        notifications.post(
+            name: SystemAppearanceController.appearanceChangedNotification,
+            object: nil
+        )
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+
+        XCTAssertTrue(controller.isDark)
+        XCTAssertTrue(controller.isAutomatic)
+    }
+
     func testAppearanceCanReturnToAutomatic() {
         let access = QuickActionsAppearanceAccess()
         let controller = SystemAppearanceController(access: access)
@@ -288,5 +335,6 @@ private final class StuckAppearanceAccess: SystemAppearanceAccessing {
 
     func read() -> SystemAppearanceSnapshot? { snapshot }
     func setDark(_ dark: Bool) -> Bool { false }
+    func setTheme(_ dark: Bool) -> Bool { false }
     func setAutomatic(_ automatic: Bool) -> Bool { false }
 }
