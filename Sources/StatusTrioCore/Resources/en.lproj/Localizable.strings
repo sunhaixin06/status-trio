@@ -22,7 +22,13 @@
 "menu.checkViaGitee" = "Check via Gitee";
 "menu.openMenuBarSettings" = "Open Menu Bar Settings";
 "settings.title" = "Settings";
-"settings.sidebar.group.iconAndMenuBar" = "Icon & Menu Bar";
+"settings.search.placeholder" = "Search Settings";
+"settings.search.noResults" = "No matching settings";
+"settings.search.pagesHeader" = "Pages";
+"settings.search.settingsHeader" = "Settings";
+"settings.search.prerequisite" = "Set “%1$@” to “%2$@” first";
+"settings.search.groupBadge" = "Group";
+"settings.sidebar.group.iconAndMenuBar" = "Appearance";
 "settings.sidebar.group.systemAndDevices" = "System & Devices";
 "settings.sidebar.group.monitoringAndData" = "Monitoring & Data";
 "settings.sidebar.group.panelAndApp" = "Panel & App";
@@ -66,6 +72,11 @@
 "settings.ringStrokeStyle.light" = "Light";
 "settings.ringStrokeStyle.regular" = "Regular";
 "settings.ringStrokeStyle.bold" = "Bold";
+"settings.ringShape" = "Ring Shape";
+"settings.ringShape.description" = "The outline every ring icon draws. Menu Bar and Dock use the same shape.";
+"settings.ringShape.circle" = "Circle";
+"settings.ringShape.roundedSquare" = "Rounded Square";
+"settings.ringShape.square" = "Sharp Square";
 "settings.statusIcon.title" = "Status Icon";
 "settings.tab.appIcon" = "App Icon";
 "settings.tab.battery" = "Battery";
@@ -80,14 +91,22 @@
 "settings.appIcon.middleIcon.source" = "Middle Icon";
 "settings.appIcon.middleIcon.description" = "Choose what the status icon shows in the middle. Only one source is shown at a time.";
 "settings.appIcon.middleIcon.network" = "Network";
-"settings.appIcon.middleIcon.bluetooth" = "Bluetooth Device";
-"settings.appIcon.middleIcon.inputSource" = "Current Input Source";
-"settings.appIcon.middleIcon.batteryPercentage" = "Battery Percentage";
-"settings.appIcon.middleIcon.power" = "Power (Watts)";
-"settings.appIcon.middleIcon.chargingStatus" = "Charging status";
+"settings.appIcon.middleIcon.bluetooth" = "Bluetooth";
+"settings.appIcon.middleIcon.inputSource" = "Input Source";
+"settings.appIcon.middleIcon.batteryPercentage" = "Battery";
+"settings.appIcon.middleIcon.power" = "Power";
+"settings.appIcon.middleIcon.chargingStatus" = "Charging";
 "settings.appIcon.middleIcon.chargingStatus.description" = "Uses charging state instead of the percentage. The top arc's charging indicator turns off to avoid a duplicate.";
+"settings.appIcon.middleIcon.hardwareMetric" = "Hardware";
+"settings.appIcon.middleIcon.custom" = "Custom";
+"settings.appIcon.middleIcon.customPicker" = "Choose Middle Icon";
+"settings.appIcon.middleIcon.customIcon" = "Custom Icon";
+"settings.appIcon.middleIcon.customIcon.choose" = "Choose Icon…";
+"settings.appIcon.middleIcon.customIcon.empty" = "No icon chosen";
+"settings.appIcon.middleIcon.metric" = "Metric";
+"settings.appIcon.middleIcon.metric.description" = "The number shown in the middle: CPU or GPU usage, memory, temperature, fan speed, network speed, volume, Wi-Fi signal or battery level.";
 "settings.appIcon.middleIcon.size" = "Middle Icon Size";
-"settings.appIcon.middleIcon.size.description" = "One size for every middle content: Wi-Fi, Bluetooth, input source, and numbers.";
+"settings.appIcon.middleIcon.size.description" = "One size for every middle content: Wi-Fi, Bluetooth, input source, numbers, and custom icons.";
 "settings.appIcon.middleIcon.networkWarnings" = "Show network problems instead";
 "settings.appIcon.middleIcon.networkWarnings.description" = "When the Mac is genuinely offline, the middle shows the network state instead of the selected source.";
 "settings.appIcon.middleIcon.inputSourceMarker" = "Pinyin icon";
@@ -504,6 +523,7 @@
 "quickActions.lidSleep.failureCode" = " (code %@)";
 "quickActions.lidSleep.unreadable" = "Couldn’t read the “keep awake with lid closed” state; left unchanged.";
 "quickActions.lidSleep.externalNamed" = "“Keep awake with lid closed” is already on, possibly by: %@. Status Trio won’t override it.";
+"quickActions.lidSleep.protectionLost" = "“Keep awake with lid closed” was turned off by another app and couldn’t be restored. Protection has been lost.";
 "quickActions.timer.thirtyMinutes" = "30 minutes";
 "quickActions.timer.oneHour" = "1 hour";
 "quickActions.timer.twoHours" = "2 hours";
@@ -556,12 +576,12 @@
 "settings.popup.volumeScroll.natural" = "Natural Scrolling";
 "settings.popup.volumeScroll.natural.description" = "Scroll up to raise the value under the pointer; off follows the system direction. Applies to vertical scrolling only: horizontal scrolling always matches the slider, right raises and left lowers. If it still moves the wrong way after turning this on, add Status Trio to the exception/ignore list of MOS, Scroll Reverser, or LinearMouse.";
 "settings.popup.wheelAdjustsSliders" = "Wheel Adjusts Sliders";
-"settings.popup.wheelAdjustsSliders.description" = "When on, scrolling over the volume, brightness or input slider changes its value. Turn off to scroll the panel instead and avoid changing levels by accident.";
+"settings.popup.wheelAdjustsSliders.description" = "When on, scrolling the mouse wheel over the volume, brightness, or audio input slider adjusts its value. When off, the wheel scrolls the panel in those spots instead, so levels don't change by accident.";
 "settings.audio.volumeFeedbackTitle" = "Volume feedback";
 "settings.audio.volumeFeedback" = "Play a sound when scrolling to change the volume";
 "settings.audio.volumeFeedbackDescription" = "Plays the tick when you change the volume by scrolling. By default it follows the macOS “Play feedback when volume is changed” setting; toggling this here overrides it for Status Trio only.";
 "settings.popup.volumeScroll.direction" = "Scroll Direction";
-"settings.popup.volumeScroll.direction.description" = "Applies to the volume, brightness, and input sliders.";
+"settings.popup.volumeScroll.direction.description" = "Applies to the volume, brightness, and audio input sliders.";
 "settings.popup.volumeScroll.direction.up" = "Scroll Up";
 "settings.popup.volumeScroll.direction.down" = "Scroll Down";
 
@@ -1044,8 +1064,6 @@
 "power.infoBar.notCharging" = "Not charging";
 "battery.power.display" = "Display";
 "battery.power.usb" = "USB out";
-"battery.power.soc" = "SoC";
-"battery.power.other" = "Other";
 "battery.energy.apps" = "App Energy Impact";
 "battery.energy.appsTitle" = "App Energy · Last 1 Minute";
 "battery.energy.cpuAppsTitle" = "CPU Energy · Last 1 Minute";
@@ -1118,8 +1136,10 @@
 "brightness.backend.automatic" = "Automatic";
 "brightness.backend.directDDC" = "Direct DDC";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "Do Not Control";
 "settings.brightness.description" = "These switches only hide that display's brightness row in the status panel. Brightness control is unchanged.";
 "settings.brightness.backend" = "Brightness Control Method";
+"settings.brightness.retry" = "Retry";
 // About: community, author social links and more apps
 "settings.about.social.title" = "Follow the Author";
 "settings.about.social.douyin" = "Douyin";
@@ -1238,8 +1258,12 @@
 "settings.battery.colors.discharging" = "Discharging (not on power)";
 "battery.lowPowerMode.autoEnable" = "Auto-enable Low Power Mode";
 "battery.lowPowerMode.autoEnableDescription" = "When unplugged, Low Power Mode turns on automatically once the battery drops below the low-battery threshold. Once per low-battery cycle.";
+"battery.lowPowerMode.autoDisable" = "Auto-disable Low Power Mode";
+"battery.lowPowerMode.autoDisableDescription" = "Low Power Mode turns off automatically once the battery reaches the auto-disable level. Charging to that level counts; connecting power alone does not.";
 "settings.battery.autoLowPowerThreshold" = "Auto-enable threshold";
 "settings.battery.autoLowPowerThresholdDescription" = "Low Power Mode turns on when the battery drops to this level while on battery.";
+"settings.battery.autoLowPowerDisableThreshold" = "Auto-disable threshold";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "Low Power Mode turns off when the battery reaches this level. Independent of the auto-enable threshold.";
 "battery.highPowerMode.toggle" = "High Power Mode";
 "battery.details.highPower.unsupported" = "Not supported";
 "battery.highPowerMode.toggleDescription" = "Runs the fans faster for higher sustained performance, at the cost of more fan noise.";
@@ -1262,10 +1286,6 @@
 "wifi.power.offConfirmMessage" = "The current network will disconnect. You can turn Wi-Fi back on from this panel or System Settings.";
 "wifi.power.offConfirmAction" = "Turn Off";
 // Settings subpage labels
-"settings.subtopic.appIcon.appearance" = "Overall Appearance";
-"settings.subtopic.appIcon.ring" = "Top Arc";
-"settings.subtopic.appIcon.bottomIndicator" = "Bottom Indicator";
-"settings.subtopic.appIcon.middleIcon" = "Middle Icon";
 "settings.subtopic.battery.charging" = "Charging";
 "settings.subtopic.battery.powerMode" = "Power Mode";
 "settings.subtopic.battery.energy" = "Energy Info";
@@ -1320,7 +1340,6 @@
 "hardware.monitor.settings.showInPanel.description" = "Adds the hardware monitor card to the status panel.";
 "hardware.monitor.settings.metrics" = "Metrics";
 "hardware.monitor.settings.metrics.description" = "Choose which metrics to show and drag to reorder. The last enabled metric can’t be turned off.";
-"hardware.monitor.battery" = "Battery";
 
 // MARK: - Hardware monitor ring (system monitoring)
 "settings.ringContent.hardwareMonitor" = "Custom";
@@ -1396,6 +1415,8 @@
 "hardware.monitor.settings.showRings.description" = "Show the CPU, GPU, memory and disk-capacity rings; each can be turned off independently.";
 "hardware.monitor.settings.splitGapProgress" = "Split Ring Progress";
 "hardware.monitor.settings.splitGapProgress.description" = "Left half 0–50%, right half 50–100%, so the value at the top no longer hides progress.";
+"hardware.monitor.settings.includePurgeable" = "Include Purgeable in Memory Used";
+"hardware.monitor.settings.includePurgeable.description" = "Match Activity Monitor by counting purgeable memory as used; turn off to subtract it and read lower.";
 "hardware.monitor.settings.showSummaryRow" = "Show bottom bar";
 
 /* Status-panel per-item visibility */
@@ -1579,6 +1600,7 @@
 "menubar.metric.diskCombinedUsagePercent" = "All Disks Usage";
 "menubar.metric.diskCombinedFree" = "All Disks Free";
 "menubar.metric.diskFree" = "Disk Free";
+"menubar.metric.wifiStatus" = "Wi-Fi Status";
 "menubar.metric.wifiConnected" = "Connected";
 "menubar.metric.wifiDisconnected" = "Disconnected";
 "menubar.instance.disable" = "Disable This Instance";
@@ -1603,6 +1625,7 @@
 "menubar.editor.systemDefault" = "System default";
 "menubar.editor.leadingIcon" = "Leading icon";
 "menubar.editor.customIcon" = "Custom Icon";
+"menubar.editor.close" = "Close";
 "menubar.editor.chooseIcon" = "Choose Icon";
 "menubar.editor.searchIcons" = "Search icons";
 "menubar.editor.iconSize" = "Icon size";
@@ -1624,6 +1647,7 @@
 "menubar.editor.importSummary" = "Import complete";
 "menubar.editor.importSummaryDetail" = "Imported %d instances; %d files failed; %d skipped at the limit.";
 "menubar.editor.importUnreadableEntries" = "Skipped %d unreadable entries; they may come from a newer app version.";
+"menubar.editor.importRingHint" = "%d ring icons were added to the App Icon page.";
 "menubar.editor.importInstance" = "Import Instance…";
 "menubar.editor.imported" = "(Imported)";
 "menubar.editor.importFailed" = "Couldn’t Import Instance";
@@ -1845,3 +1869,49 @@
 "settings.quickActions.height.compact" = "Compact";
 "settings.quickActions.height.standard" = "Standard";
 "settings.quickActions.height.loose" = "Loose";
+"settings.quickActions.appearance.keepsAutomatic" = "Keep Automatic when switching Dark Mode";
+"settings.quickActions.appearance.keepsAutomatic.description" = "While the appearance is Automatic, clicking the Dark Mode tile switches the current theme temporarily: Automatic stays on and keeps following its schedule. Turn this off to pin Light or Dark instead.";
+
+// App Icon instances page
+"settings.appIcon.mainIcon" = "Main Icon";
+"settings.appIcon.ringName" = "Ring %d";
+"settings.appIcon.rowDisabled" = "Disabled";
+"settings.appIcon.addRing" = "New Ring";
+"settings.appIcon.limit" = "The %d-icon limit has been reached.";
+"settings.appIcon.sharedAppearanceHint" = "Charging effect, metric colors and plugin sources are shared by all icons. Change them in Main Icon.";
+"settings.appIcon.dockBadge" = "Dock";
+"settings.appIcon.rename" = "Rename";
+"settings.appIcon.renameDescription" = "Enter a new name for this icon.";
+"settings.appIcon.listTitle" = "Icons";
+"settings.appIcon.rowMenu" = "More actions";
+"settings.appIcon.segment.appearance" = "Appearance";
+"settings.appIcon.segment.arc" = "Arc";
+"settings.appIcon.segment.middle" = "Middle Icon";
+"settings.appIcon.segment.bottom" = "Bottom";
+"settings.appIcon.segment.interaction" = "Interaction";
+"common.save" = "Save";
+"settings.appIcon.importRing" = "Import Icon Instances…";
+"settings.appIcon.importRingEmpty" = "No importable icon instances in the selected document.";
+"settings.appIcon.exportRings" = "Export All Icon Instances…";
+"settings.tab.dock" = "Dock";
+"settings.appIcon.dockOnlyInstancesHint" = "The main icon is Dock-only. %d menu bar instances stay visible; they are independent of this setting.";
+"settings.appIconPlacement.dockOnly" = "Dock Only";
+"settings.appIcon.dockOnlyHiddenHint" = "The menu bar is hidden too: the main icon and your %d instances keep their settings but draw no status items.";
+"menubar.editor.rightClick" = "Right Click";
+"menubar.editor.rightClick.description" = "What a right-click on this instance does.";
+"settings.tab.colors" = "Colors";
+"settings.colors.group.airPods" = "AirPods";
+"settings.colors.hint" = "These colors apply to the main icon. If the related feature is off, turn it on to see the change.";
+"settings.colors.defaultSwatch" = "Default";
+"settings.colors.primary" = "Primary";
+"settings.colors.primaryHint" = "Primary: follows the system appearance - white in dark, black in light.";
+
+"quickActions.personal.cleanKeyboard" = "Key Clean";
+"quickActions.personal.cleanKeyboardHelp" = "Block typing. Click this tile again to unlock.";
+"quickActions.personal.permission" = "Allow Accessibility access in System Settings, then try again.";
+"quickActions.personal.interrupted" = "System interrupted the action.";
+"quickActions.personal.cleaningKeyboardExitHint" = "Keyboard cleaning is on. Press %@ to end screen cleaning.";
+"quickActions.personal.permissionShort" = "Needs access";
+"quickActions.personal.permissionTitle" = "Accessibility access needed";
+"quickActions.personal.permissionOpen" = "Open System Settings";
+"quickActions.personal.keyboardCleaningHint" = "Keyboard cleaning is on. Turn it off in the Status Trio panel.";

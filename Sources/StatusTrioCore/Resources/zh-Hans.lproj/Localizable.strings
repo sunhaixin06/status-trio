@@ -22,7 +22,13 @@
 "menu.checkViaGitee" = "通过 Gitee 更新";
 "menu.openMenuBarSettings" = "打开系统菜单栏";
 "settings.title" = "设置";
-"settings.sidebar.group.iconAndMenuBar" = "图标与菜单栏";
+"settings.search.placeholder" = "搜索设置";
+"settings.search.noResults" = "未找到匹配的设置";
+"settings.search.pagesHeader" = "页面";
+"settings.search.settingsHeader" = "设置项";
+"settings.search.prerequisite" = "需先将「%1$@」设为「%2$@」";
+"settings.search.groupBadge" = "分组";
+"settings.sidebar.group.iconAndMenuBar" = "外观";
 "settings.sidebar.group.systemAndDevices" = "系统与设备";
 "settings.sidebar.group.monitoringAndData" = "监控与数据";
 "settings.sidebar.group.panelAndApp" = "面板与应用";
@@ -66,6 +72,11 @@
 "settings.ringStrokeStyle.light" = "细";
 "settings.ringStrokeStyle.regular" = "正常";
 "settings.ringStrokeStyle.bold" = "粗";
+"settings.ringShape" = "图标形状";
+"settings.ringShape.description" = "状态环的轮廓。菜单栏和程序坞使用同一形状。";
+"settings.ringShape.circle" = "圆形";
+"settings.ringShape.roundedSquare" = "圆角方形";
+"settings.ringShape.square" = "直角方形";
 "settings.statusIcon.title" = "状态图标";
 "settings.tab.appIcon" = "应用图标";
 "settings.tab.battery" = "电池";
@@ -80,14 +91,22 @@
 "settings.appIcon.middleIcon.source" = "中间图标";
 "settings.appIcon.middleIcon.description" = "选择状态图标中间位置显示的内容。同一时间只显示一个来源。";
 "settings.appIcon.middleIcon.network" = "网络";
-"settings.appIcon.middleIcon.bluetooth" = "蓝牙设备";
-"settings.appIcon.middleIcon.inputSource" = "当前输入法";
-"settings.appIcon.middleIcon.batteryPercentage" = "电池百分比";
-"settings.appIcon.middleIcon.power" = "功耗（瓦）";
-"settings.appIcon.middleIcon.chargingStatus" = "充电状态";
+"settings.appIcon.middleIcon.bluetooth" = "蓝牙";
+"settings.appIcon.middleIcon.inputSource" = "输入法";
+"settings.appIcon.middleIcon.batteryPercentage" = "电池";
+"settings.appIcon.middleIcon.power" = "功耗";
+"settings.appIcon.middleIcon.chargingStatus" = "充电";
 "settings.appIcon.middleIcon.chargingStatus.description" = "用充电状态代替电量百分比。顶部圆弧的充电指示会自动关闭，避免重复。";
+"settings.appIcon.middleIcon.hardwareMetric" = "硬件";
+"settings.appIcon.middleIcon.custom" = "自定义";
+"settings.appIcon.middleIcon.customPicker" = "选择中间图标";
+"settings.appIcon.middleIcon.customIcon" = "自定义图标";
+"settings.appIcon.middleIcon.customIcon.choose" = "选择图标…";
+"settings.appIcon.middleIcon.customIcon.empty" = "尚未选择图标";
+"settings.appIcon.middleIcon.metric" = "指标";
+"settings.appIcon.middleIcon.metric.description" = "中间显示的具体数值：CPU/GPU 使用率、内存、温度、风扇、网速、音量、Wi-Fi 信号或电池电量。";
 "settings.appIcon.middleIcon.size" = "中间图标大小";
-"settings.appIcon.middleIcon.size.description" = "中间显示的所有内容（Wi‑Fi、蓝牙、输入法、数字）共用这个大小。";
+"settings.appIcon.middleIcon.size.description" = "中间显示的所有内容（Wi‑Fi、蓝牙、输入法、数字、自定义图标）共用这个大小。";
 "settings.appIcon.middleIcon.networkWarnings" = "优先显示网络异常";
 "settings.appIcon.middleIcon.networkWarnings.description" = "当 Mac 确实离线时，中间位置改为显示网络状态，而不是所选来源。";
 "settings.appIcon.middleIcon.inputSourceMarker" = "拼音图标";
@@ -505,6 +524,7 @@
 "quickActions.lidSleep.failureCode" = "（错误码 %@）";
 "quickActions.lidSleep.unreadable" = "暂时无法读取「合盖不睡眠」状态，未做修改。";
 "quickActions.lidSleep.externalNamed" = "系统里的「合盖不睡眠」已被其他程序开启（可能是：%@），Status Trio 不会覆盖它。";
+"quickActions.lidSleep.protectionLost" = "「合盖不睡眠」被其他程序关闭，且未能恢复，保护已失效。";
 "quickActions.timer.thirtyMinutes" = "30 分钟";
 "quickActions.timer.oneHour" = "1 小时";
 "quickActions.timer.twoHours" = "2 小时";
@@ -557,12 +577,12 @@
 "settings.popup.volumeScroll.natural" = "自然滚动";
 "settings.popup.volumeScroll.natural.description" = "向上滚动即提高指针下的数值，关闭后跟随系统方向。仅作用于垂直方向：水平滚动始终与滑杆一致，右滑增大、左滑减小。如果开启后方向仍然相反，请在 MOS、Scroll Reverser 或 LinearMouse 的例外/忽略列表中加入 Status Trio。";
 "settings.popup.wheelAdjustsSliders" = "滚轮调节滑杆";
-"settings.popup.wheelAdjustsSliders.description" = "开启后，在音量、亮度或输入滑杆上滚动会调整数值。关闭后，滚轮改为滚动面板，避免误改。";
+"settings.popup.wheelAdjustsSliders.description" = "开启后，鼠标滚轮在音量、亮度或音频输入滑杆上滚动即可调节数值；关闭后，滚轮在这些位置只滚动面板，不再调数值，避免误改。";
 "settings.audio.volumeFeedbackTitle" = "音量反馈";
 "settings.audio.volumeFeedback" = "滚动调节音量时播放提示音";
 "settings.audio.volumeFeedbackDescription" = "滚动调节音量时播放提示音。默认跟随 macOS「音量更改时播放反馈」设置；在此切换后仅对 Status Trio 生效。";
 "settings.popup.volumeScroll.direction" = "滚动方向";
-"settings.popup.volumeScroll.direction.description" = "适用于音量、亮度与输入滑杆。";
+"settings.popup.volumeScroll.direction.description" = "适用于音量、亮度与音频输入滑杆。";
 "settings.popup.volumeScroll.direction.up" = "上滑";
 "settings.popup.volumeScroll.direction.down" = "下滑";
 
@@ -1045,8 +1065,6 @@
 "power.infoBar.notCharging" = "未在充电";
 "battery.power.display" = "显示器";
 "battery.power.usb" = "USB 供电";
-"battery.power.soc" = "SoC";
-"battery.power.other" = "其他";
 "battery.energy.apps" = "应用能耗影响";
 "battery.energy.appsTitle" = "应用能耗 · 最近 1 分钟";
 "battery.energy.cpuAppsTitle" = "CPU 能耗 · 最近 1 分钟";
@@ -1119,8 +1137,10 @@
 "brightness.backend.automatic" = "自动";
 "brightness.backend.directDDC" = "直接 DDC";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "不控制";
 "settings.brightness.description" = "这些开关只隐藏对应显示器在状态面板中的亮度行，不改变亮度控制方式。";
 "settings.brightness.backend" = "亮度控制方式";
+"settings.brightness.retry" = "重新检测";
 // About: community, author social links and more apps
 "settings.about.social.title" = "关注作者，欢迎点赞留言";
 "settings.about.social.douyin" = "抖音";
@@ -1239,8 +1259,12 @@
 "settings.battery.colors.discharging" = "放电（未接电源）";
 "battery.lowPowerMode.autoEnable" = "自动开启低电量模式";
 "battery.lowPowerMode.autoEnableDescription" = "拔掉电源后，电量低于低电量阈值会自动开启低电量模式；每次低电只开一次。";
+"battery.lowPowerMode.autoDisable" = "自动退出低电量模式";
+"battery.lowPowerMode.autoDisableDescription" = "电量充到自动退出阈值后自动关闭低电量模式；只插上电源不会退出。";
 "settings.battery.autoLowPowerThreshold" = "自动开启阈值";
 "settings.battery.autoLowPowerThresholdDescription" = "使用电池时，电量降到该阈值就自动开启低电量模式。";
+"settings.battery.autoLowPowerDisableThreshold" = "自动退出阈值";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "电量达到该值就自动关闭低电量模式；与自动开启阈值各自独立。";
 "battery.highPowerMode.toggle" = "高电量模式";
 "battery.details.highPower.unsupported" = "不支持";
 "battery.highPowerMode.toggleDescription" = "提高风扇转速以获得更高的持续性能，风扇噪音会增加。";
@@ -1263,10 +1287,6 @@
 "wifi.power.offConfirmMessage" = "当前网络将断开。你可以从此面板或系统设置重新打开 Wi-Fi。";
 "wifi.power.offConfirmAction" = "关闭";
 // Settings subpage labels
-"settings.subtopic.appIcon.appearance" = "整体外观";
-"settings.subtopic.appIcon.ring" = "顶部圆弧";
-"settings.subtopic.appIcon.bottomIndicator" = "底部显示";
-"settings.subtopic.appIcon.middleIcon" = "中间图标";
 "settings.subtopic.battery.charging" = "充电";
 "settings.subtopic.battery.powerMode" = "电源模式";
 "settings.subtopic.battery.energy" = "能耗信息";
@@ -1321,7 +1341,6 @@
 "hardware.monitor.settings.showInPanel.description" = "将硬件监控卡片加入状态面板。";
 "hardware.monitor.settings.metrics" = "指标";
 "hardware.monitor.settings.metrics.description" = "选择要显示的指标，拖动可排序；最后一项不能关闭。";
-"hardware.monitor.battery" = "电池温度";
 
 // MARK: - Hardware monitor ring (system monitoring)
 "settings.ringContent.hardwareMonitor" = "自定义";
@@ -1397,6 +1416,8 @@
 "hardware.monitor.settings.showRings.description" = "显示 CPU、GPU、内存和磁盘容量圆环，可单独关闭某一项。";
 "hardware.monitor.settings.splitGapProgress" = "圆环进度左右平分";
 "hardware.monitor.settings.splitGapProgress.description" = "左半为 0–50%、右半为 50–100%，顶部的数值不再挡住进度。";
+"hardware.monitor.settings.includePurgeable" = "已用内存包含可清除内存";
+"hardware.monitor.settings.includePurgeable.description" = "与活动监视器一致时把可清除内存算进已用；关闭后从已用中减去可清除部分，读数会更低。";
 "hardware.monitor.settings.showSummaryRow" = "显示底部信息栏";
 
 /* Status-panel per-item visibility */
@@ -1580,6 +1601,7 @@
 "menubar.metric.diskCombinedUsagePercent" = "全部磁盘占用率";
 "menubar.metric.diskCombinedFree" = "全部磁盘可用";
 "menubar.metric.diskFree" = "可用磁盘";
+"menubar.metric.wifiStatus" = "Wi-Fi 状态";
 "menubar.metric.wifiConnected" = "已连接";
 "menubar.metric.wifiDisconnected" = "未连接";
 "menubar.instance.disable" = "禁用此实例";
@@ -1604,6 +1626,7 @@
 "menubar.editor.systemDefault" = "系统默认";
 "menubar.editor.leadingIcon" = "行首图标";
 "menubar.editor.customIcon" = "自定义图标";
+"menubar.editor.close" = "关闭";
 "menubar.editor.chooseIcon" = "选择图标";
 "menubar.editor.searchIcons" = "搜索图标";
 "menubar.editor.iconSize" = "图标大小";
@@ -1625,6 +1648,7 @@
 "menubar.editor.importSummary" = "导入完成";
 "menubar.editor.importSummaryDetail" = "已导入 %d 个实例；%d 个文件解析失败；%d 个因数量上限被跳过。";
 "menubar.editor.importUnreadableEntries" = "已跳过 %d 个无法读取的条目（可能来自更新的应用版本）。";
+"menubar.editor.importRingHint" = "已导入 %d 个圆环图标，可在「应用图标」页查看。";
 "menubar.editor.importInstance" = "导入实例…";
 "menubar.editor.imported" = "（导入）";
 "menubar.editor.importFailed" = "无法导入实例";
@@ -1846,3 +1870,49 @@
 "settings.quickActions.height.compact" = "紧凑";
 "settings.quickActions.height.standard" = "标准";
 "settings.quickActions.height.loose" = "宽松";
+"settings.quickActions.appearance.keepsAutomatic" = "切换深色模式时保留「自动」";
+"settings.quickActions.appearance.keepsAutomatic.description" = "「自动」外观下，点击深色模式开关为临时切换：只改变当前深浅色，不关闭「自动」，之后仍由系统的自动计划切换。关闭此项后，点击会把外观固定为浅色或深色。";
+
+// App Icon instances page
+"settings.appIcon.mainIcon" = "主图标";
+"settings.appIcon.ringName" = "圆环 %d";
+"settings.appIcon.rowDisabled" = "已禁用";
+"settings.appIcon.addRing" = "新增圆环";
+"settings.appIcon.limit" = "已达到 %d 个图标上限";
+"settings.appIcon.sharedAppearanceHint" = "充电效果、指标颜色和插件来源对所有图标共用，请到「主图标」中修改。";
+"settings.appIcon.dockBadge" = "Dock";
+"settings.appIcon.rename" = "重命名";
+"settings.appIcon.renameDescription" = "输入这个图标的新名称。";
+"settings.appIcon.listTitle" = "图标";
+"settings.appIcon.rowMenu" = "更多操作";
+"settings.appIcon.segment.appearance" = "外观";
+"settings.appIcon.segment.arc" = "圆弧";
+"settings.appIcon.segment.middle" = "中间图标";
+"settings.appIcon.segment.bottom" = "底部";
+"settings.appIcon.segment.interaction" = "交互";
+"common.save" = "保存";
+"settings.appIcon.importRing" = "导入图标实例…";
+"settings.appIcon.importRingEmpty" = "所选文件中没有可导入的图标实例。";
+"settings.appIcon.exportRings" = "导出全部图标实例…";
+"settings.tab.dock" = "程序坞";
+"settings.appIcon.dockOnlyInstancesHint" = "主图标只在程序坞显示；你在菜单栏配置的 %d 个实例仍会显示，它们不受此设置影响。";
+"settings.appIconPlacement.dockOnly" = "仅程序坞";
+"settings.appIcon.dockOnlyHiddenHint" = "菜单栏也一起隐藏：主图标和你配置的 %d 个实例仍保留设置，但不再显示。";
+"menubar.editor.rightClick" = "右键点击";
+"menubar.editor.rightClick.description" = "右键这个实例时执行的操作。";
+"settings.tab.colors" = "颜色";
+"settings.colors.group.airPods" = "AirPods";
+"settings.colors.hint" = "这些颜色作用于主图标的显示；对应功能未开启时，修改后需开启该功能才能看到效果。";
+"settings.colors.defaultSwatch" = "默认";
+"settings.colors.primary" = "主色";
+"settings.colors.primaryHint" = "主色：跟随系统外观，深色显示白色，浅色显示黑色。";
+
+"quickActions.personal.cleanKeyboard" = "清洁键盘";
+"quickActions.personal.cleanKeyboardHelp" = "屏蔽普通键盘输入，再点此方块解锁。";
+"quickActions.personal.permission" = "请在系统设置中授予辅助功能权限，然后重试。";
+"quickActions.personal.interrupted" = "操作已被系统中断。";
+"quickActions.personal.cleaningKeyboardExitHint" = "键盘清洁已开启，按 %@ 退出屏幕清洁";
+"quickActions.personal.permissionShort" = "需授权";
+"quickActions.personal.permissionTitle" = "需要辅助功能权限";
+"quickActions.personal.permissionOpen" = "打开系统设置";
+"quickActions.personal.keyboardCleaningHint" = "当前开启了键盘清洁，请在 Status Trio 面板中关闭";
