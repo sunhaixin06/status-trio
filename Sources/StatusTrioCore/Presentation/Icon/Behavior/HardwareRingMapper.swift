@@ -123,11 +123,11 @@ enum HardwareRingMapper {
             let color: IconColorRole
             switch level {
             case .normal:
-                color = .custom(configuration.color.memoryPressureNormalColor)
+                color = pressureRole(configuration.color.memoryPressureNormalColor)
             case .warning:
-                color = .custom(configuration.color.memoryPressureWarningColor)
+                color = pressureRole(configuration.color.memoryPressureWarningColor)
             case .critical:
-                color = .custom(configuration.color.memoryPressureCriticalColor)
+                color = pressureRole(configuration.color.memoryPressureCriticalColor)
             case .unknown:
                 return RingSegmentState(progress: 0, color: .inactive, position: position)
             }
@@ -249,7 +249,7 @@ enum HardwareRingMapper {
         thresholdColors: Bool,
         baseColor: IconRGBA
     ) -> IconColorRole {
-        if monochrome { return .primary }
+        if monochrome || baseColor.isPrimaryAdaptive { return .primary }
         guard thresholdColors else { return .custom(baseColor) }
         switch level {
         case .critical:
@@ -272,6 +272,8 @@ enum HardwareRingMapper {
     ) -> Double? {
         guard sample.availability == .measured, sample.isFresh(at: now) else { return nil }
         guard let value = sample.value, value.isFinite else { return nil }
+        // CPU frequency is a centre-only reading: it has no arc share.
+        if metric == .cpuFrequency { return nil }
 
         // Share the base progress math with the panel card; the ring only adds
         // its configured display range / RPM cap on top.
@@ -399,6 +401,7 @@ enum HardwareRingMapper {
         guard metric.usesStatusSnapshot, !configuration.color.monochrome else { return .primary }
         let base = metricColors[metric]
             ?? HardwareRingColorConfiguration.recommendedBaseColor(for: metric)
+        if base.isPrimaryAdaptive { return .primary }
         return .custom(base)
     }
 
@@ -434,11 +437,16 @@ enum HardwareRingMapper {
         return .text(IconTextState(text: "\(percent)", color: color, scale: scale))
     }
 
+    /// Memory-pressure colours can also be 主色 (the adaptive ink sentinel).
+    private static func pressureRole(_ rgba: IconRGBA) -> IconColorRole {
+        rgba.isPrimaryAdaptive ? .primary : .custom(rgba)
+    }
+
     private static func topPressureColor(
         _ rgba: IconRGBA,
         configuration: HardwareRingConfiguration
     ) -> IconColorRole {
-        configuration.color.monochrome ? .primary : .custom(rgba)
+        (configuration.color.monochrome || rgba.isPrimaryAdaptive) ? .primary : .custom(rgba)
     }
 
     /// Simpler, higher-contrast glyphs for the tiny ring top marker. The list and
@@ -459,6 +467,7 @@ enum HardwareRingMapper {
         case .volume: SymbolFallback.name("speaker.wave.2.fill", "speaker.wave.2")
         case .wifiSignal: "wifi"
         case .batteryLevel: SymbolFallback.name("battery.100percent", "battery.100")
+        case .cpuFrequency: "speedometer"
         }
     }
 
@@ -476,6 +485,82 @@ enum HardwareRingMapper {
         case .none: return .closed
         case .symbol: return .indicator
         case .text: return .value
+        }
+    }
+
+    /// The centre-slot reading for the `.hardwareMetric` centre source.
+    ///
+    /// It mirrors the ring's top-marker `.value` rendering (#398/#361): the same
+    /// sample lookup, the same compact formatting, and the same colour rule. A
+    /// temporarily unreadable metric keeps the slot stable and shows "--" rather
+    /// than a fake 0, exactly like the top gap.
+    static func centerValueState(
+        metric: HardwareMonitorMetric,
+        snapshot: HardwareMetricsSnapshot,
+        configuration: HardwareRingConfiguration,
+        metricColors: [HardwareMonitorMetric: IconRGBA],
+        auxiliarySamples: [HardwareMonitorMetric: HardwareMetricSample] = [:],
+        now: Date,
+        scale: Double
+    ) -> CenterState {
+        // Memory pressure is a discrete status reading, not a numeric sample:
+        // the sampler attaches it to the snapshot outside `samples`. Show the
+        // same percentage and level colours the ring's top marker uses.
+        if metric == .memoryPressure {
+            let reading = snapshot.memoryPressure.flatMap { $0.isFresh(at: now) ? $0 : nil }
+            let color: IconColorRole = switch reading?.level ?? .unknown {
+            case .normal:
+                topPressureColor(configuration.color.memoryPressureNormalColor,
+                                 configuration: configuration)
+            case .warning:
+                topPressureColor(configuration.color.memoryPressureWarningColor,
+                                 configuration: configuration)
+            case .critical:
+                topPressureColor(configuration.color.memoryPressureCriticalColor,
+                                 configuration: configuration)
+            case .unknown:
+                .inactive
+            }
+            guard let percent = reading?.percent else {
+                return .text(IconTextState(text: "--", color: color, scale: scale))
+            }
+            return .text(IconTextState(text: "\(percent)", color: color, scale: scale))
+        }
+        let sample = sample(for: metric, in: snapshot, auxiliary: auxiliarySamples)
+        let color = topMarkerColor(for: metric, configuration: configuration,
+                                   metricColors: metricColors)
+        let text: String
+        if metric == .cpuFrequency {
+            // Same compact estimated clock as the CPU ring centre ("3.5G").
+            if sample.availability == .measured, sample.isFresh(at: now),
+               let value = sample.value, value.isFinite, value > 0 {
+                text = String(format: "%.1fG", value)
+            } else {
+                text = "--"
+            }
+        } else if sample.availability == .measured, sample.isFresh(at: now),
+           let value = sample.value, value.isFinite {
+            text = formattedValue(value, unit: sample.unit,
+                                  temperatureUnitStyle: configuration.temperatureUnitStyle)
+        } else {
+            text = "--"
+        }
+        return .text(IconTextState(
+            text: text,
+            color: color,
+            scale: scale * centerValueLengthScale(text)
+        ))
+    }
+
+    /// The centre slot is narrower than the ring's top gap, so a four- or
+    /// five-character reading ("100°" / "12.5M") must shrink to stay inside the
+    /// artwork. Short readings keep the size the user set on the middle-icon
+    /// slider, exactly like the battery percentage centre.
+    static func centerValueLengthScale(_ text: String) -> Double {
+        switch text.count {
+        case ...3: 1.0
+        case 4: 0.8
+        default: 0.5
         }
     }
 

@@ -49,6 +49,10 @@ final class MenuBarInstancesController {
     private let purgeAutosaveState: (UUID) -> Void
     private var items: [UUID: MenuBarStatusItemHandle] = [:]
     private var lastVisible: [UUID: Bool] = [:]
+    /// Whether the menu bar may show the instances at all. `false` while the
+    /// App Icon placement is "Dock Only": items stay alive (and keep their
+    /// saved positions) but draw nothing.
+    private var isSurfaceVisible = true
     private var enabled: [UUID: Bool] = [:]
     /// Last image object handed to each status item. AppKit may copy the image
     /// when assigning it, so reading `button.image` back cannot prove the
@@ -57,6 +61,16 @@ final class MenuBarInstancesController {
     /// skip the status-item image write and the menu-bar replicant redraw it
     /// triggers.
     private var lastImages: [UUID: NSImage] = [:]
+    /// Ring instances hold their slot until a raster actually exists. A ring is
+    /// always "displayable" as configuration, but its image depends on the
+    /// shared icon pipeline; creating a visible item before the first frame
+    /// would leave a zero-width, image-less status item nobody can see or click.
+    private var renderedIDs: Set<UUID> = []
+    private var awaitingFirstRender: Set<UUID> = []
+    /// Content kind is tracked separately from `lastImages` so the text path
+    /// keeps accepting an image-less render state (its ink lives in subviews)
+    /// while a ring without a raster stays hidden.
+    private var ringIDs: Set<UUID> = []
     private var tracker = MenuBarInstanceVisibilityTracker()
 
     init(
@@ -73,7 +87,8 @@ final class MenuBarInstancesController {
 
     func item(for id: UUID) -> MenuBarStatusItemHandle? { items[id] }
 
-    func sync(_ configuration: MenuBarInstancesConfiguration) {
+    func sync(_ configuration: MenuBarInstancesConfiguration, menuBarVisible: Bool = true) {
+        isSurfaceVisible = menuBarVisible
         let displayable = configuration.instances.filter { $0.hasVisibleContent }
         let keep = Set(displayable.map(\.id))
         // An instance that merely lost its content stays in the configuration;
@@ -85,6 +100,9 @@ final class MenuBarInstancesController {
             lastVisible[id] = nil
             enabled[id] = nil
             lastImages[id] = nil
+            renderedIDs.remove(id)
+            awaitingFirstRender.remove(id)
+            ringIDs.remove(id)
             if !existing.contains(id) {
                 purged.append(id)
             }
@@ -102,15 +120,59 @@ final class MenuBarInstancesController {
                 handle = created
             }
             enabled[instance.id] = instance.isEnabled
+            // Ring instances wait for their first successful raster; text
+            // instances keep the historical immediate slot.
+            if instance.content.isRing {
+                ringIDs.insert(instance.id)
+                if !renderedIDs.contains(instance.id) {
+                    awaitingFirstRender.insert(instance.id)
+                }
+            } else {
+                ringIDs.remove(instance.id)
+                renderedIDs.remove(instance.id)
+                awaitingFirstRender.remove(instance.id)
+            }
             handle.onVisibilityChange = { [weak self] newVisible in
                 self?.notifyExternalVisibilityChange(id: instance.id, newVisible: newVisible)
             }
-            setVisible(handle, instance.isEnabled, id: instance.id)
+            setVisible(
+                handle,
+                isSurfaceVisible && instance.isEnabled && !awaitingFirstRender.contains(instance.id),
+                id: instance.id
+            )
         }
     }
 
     func update(id: UUID, renderState: MenuBarRenderState) {
         guard let handle = items[id] else { return }
+        if ringIDs.contains(id) {
+            // No raster means no visible slot: a failed ring render must not
+            // leave a silent zero-width item behind. The next successful
+            // render re-shows the item through `renderedIDs`.
+            guard let image = renderState.image, renderState.width > 0 else {
+                renderedIDs.remove(id)
+                if enabled[id] == true {
+                    awaitingFirstRender.insert(id)
+                }
+                setVisible(handle, false, id: id)
+                return
+            }
+            renderedIDs.insert(id)
+            if awaitingFirstRender.remove(id) != nil {
+                setVisible(handle, isSurfaceVisible && (enabled[id] ?? true), id: id)
+            }
+            if abs(handle.length - renderState.width) > 0.5 {
+                handle.length = renderState.width
+            }
+            if lastImages[id] !== image {
+                handle.image = image
+                lastImages[id] = image
+            }
+            return
+        }
+        // Text instances keep their historical update shape: the status-item
+        // image is only a transparent footprint (nil is valid) and all ink is
+        // written by the layer presenters.
         if abs(handle.length - renderState.width) > 0.5 {
             handle.length = renderState.width
         }
@@ -121,8 +183,18 @@ final class MenuBarInstancesController {
     }
 
     /// Test/integration hook: feed a KVO-reported visibility change.
+    ///
+    /// The live handle's KVO bridge hops to the main actor before reporting, so
+    /// a report can land after a later programmatic write already settled the
+    /// item. Ring instances do exactly that on their first raster: `sync` hides
+    /// the item, the same pass shows it again once the image exists, and the
+    /// delayed `false` arrives when the item is already visible. Comparing the
+    /// reported value with the handle's current value discards that stale echo;
+    /// without it the tracker would read our own hide-then-show as a user
+    /// drag-out and disable the instance.
     func notifyExternalVisibilityChange(id: UUID, newVisible: Bool) {
-        guard items[id] != nil else { return }
+        guard let handle = items[id] else { return }
+        guard handle.isVisible == newVisible else { return }
         let previous = lastVisible[id] ?? true
         let decision = tracker.evaluate(
             previousVisible: previous,
@@ -147,6 +219,20 @@ final class MenuBarInstancesController {
         lastVisible.removeAll()
         enabled.removeAll()
         lastImages.removeAll()
+        renderedIDs.removeAll()
+        awaitingFirstRender.removeAll()
+        ringIDs.removeAll()
+    }
+
+    /// Re-adds any visible item whose backing window disappeared while the
+    /// display slept. AppKit keeps the item's saved position, so toggling
+    /// visibility is enough to let the status bar materialize a fresh button.
+    func repairDetachedItems() {
+        for (id, handle) in items where lastVisible[id] == true {
+            guard handle.button?.window == nil else { continue }
+            setVisible(handle, false, id: id)
+            setVisible(handle, true, id: id)
+        }
     }
 
     private func setVisible(_ handle: MenuBarStatusItemHandle, _ visible: Bool, id: UUID) {

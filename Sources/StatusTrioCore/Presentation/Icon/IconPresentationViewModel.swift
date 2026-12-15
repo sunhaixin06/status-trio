@@ -328,10 +328,12 @@ final class IconPresentationViewModel: ObservableObject {
     private func receive(hardwareMetrics: HardwareMetricsSnapshot) {
         guard synchronizedStart else { return }
         // Re-resolve when the hardware ring is selected (primary or fallback) or a
-        // hardware metric drives the bottom indicator. Panel/card ticks never
-        // re-parse an icon that draws the Mac battery / AirPods / other source.
+        // hardware metric drives the bottom indicator or the centre. Panel/card
+        // ticks never re-parse an icon that draws the Mac battery / AirPods /
+        // other source.
         let usesHardwareRing: Bool
         let usesHardwareFooter: Bool
+        let usesHardwareCenter: Bool
         if let bindings = latestSettings.slotBindings {
             let ring = bindings.selection(for: .outerRing)
             usesHardwareRing = ring.primary?.pluginID == "builtin.hardware-monitor"
@@ -339,13 +341,18 @@ final class IconPresentationViewModel: ObservableObject {
             let footer = bindings.selection(for: .footer)
             usesHardwareFooter = footer.primary?.pluginID == "builtin.hardware-monitor"
                 || footer.fallback?.pluginID == "builtin.hardware-monitor"
+            let center = bindings.selection(for: .center)
+            usesHardwareCenter = center.primary?.pluginID == "builtin.hardware-monitor"
+                || center.fallback?.pluginID == "builtin.hardware-monitor"
         } else {
-            let composition = latestSettings.iconConfiguration.composition.outerRing
-            usesHardwareRing = composition.primary == .hardwareMonitor
-                || composition.fallback == .hardwareMonitor
+            let composition = latestSettings.iconConfiguration.composition
+            usesHardwareRing = composition.outerRing.primary == .hardwareMonitor
+                || composition.outerRing.fallback == .hardwareMonitor
             usesHardwareFooter = latestSettings.runtimeOptions?.bottomIndicatorSource == .metric
+            usesHardwareCenter = composition.center.primary == .hardwareMetric
+                || composition.center.fallback == .hardwareMetric
         }
-        guard usesHardwareRing || usesHardwareFooter else { return }
+        guard usesHardwareRing || usesHardwareFooter || usesHardwareCenter else { return }
         snapshotScheduler.cancel()
         publishLatestOutput()
     }
@@ -398,25 +405,7 @@ final class IconPresentationViewModel: ObservableObject {
             mapScene(inputs, settings.configuration, settings.iconConfiguration, settings.slotBindings)
         }
         func presented(_ mapping: IconSceneMapping, inputs: IconPresentationInputs) -> IconSceneState {
-            var scene = mapping.scene
-            if let layout = settings.statusStripLayout {
-                let outerSource = mapping.trace.outerRing.binding
-                scene.statusStrip = StatusStrip(
-                    layout: layout, style: settings.statusStripStyle, snapshot: inputs.snapshot,
-                    threshold: settings.configuration.battery.criticalThreshold,
-                    usesSystemBattery: outerSource?.pluginID == "builtin.system-battery",
-                    prioritizesNetworkErrors: settings.iconConfiguration.composition.centerOverride.networkProblemOverridesPrimary,
-                    showsVolume: scene.bottomIndicatorSource == .volume,
-                    centerShowsNetwork: mapping.trace.center.selectedSourceID == CenterSource.network.rawValue,
-                    footerMetric: scene.bottomIndicatorSource == .metric ? inputs.bottomIndicatorMetric : nil,
-                    footerMetricTextScale: settings.footerMetricTextScale,
-                    airPodsLevels: outerSource?.pluginID == "builtin.airpods-battery"
-                        ? AirPodsRingMapper.stripLevels(snapshot: inputs.sources.airPodsBattery, ring: scene.outerRing) : [],
-                    airPodsMarkerScale: settings.configuration.battery.textScale / BatteryIconOptions.defaultTextScale,
-                    showsAirPodsSymbol: settings.iconConfiguration.behaviors.showsAirPodsTopSymbol
-                )
-            }
-            return scene
+            Self.presentedScene(mapping, inputs: inputs, settings: settings)
         }
         let liveInputs = inputs(for: snapshot)
         let mapping = map(liveInputs)
@@ -443,6 +432,32 @@ final class IconPresentationViewModel: ObservableObject {
     /// the closure only ever sees a status snapshot: a missing icon file has to
     /// degrade to the source's short label on the live icon exactly as it does
     /// in the settings previews.
+    /// Adds DIY artwork to the main scene without changing the resolved ring instance scene.
+    static func presentedScene(
+        _ mapping: IconSceneMapping,
+        inputs: IconPresentationInputs,
+        settings: IconPresentationSettings
+    ) -> IconSceneState {
+        var scene = mapping.scene
+        guard let layout = settings.statusStripLayout else { return scene }
+        let outerSource = mapping.trace.outerRing.binding
+        scene.statusStrip = StatusStrip(
+            layout: layout, style: settings.statusStripStyle, snapshot: inputs.snapshot,
+            threshold: settings.configuration.battery.criticalThreshold,
+            usesSystemBattery: outerSource?.pluginID == "builtin.system-battery",
+            prioritizesNetworkErrors: settings.iconConfiguration.composition.centerOverride.networkProblemOverridesPrimary,
+            showsVolume: scene.bottomIndicatorSource == .volume,
+            centerShowsNetwork: mapping.trace.center.selectedSourceID == CenterSource.network.rawValue,
+            footerMetric: scene.bottomIndicatorSource == .metric ? inputs.bottomIndicatorMetric : nil,
+            footerMetricTextScale: settings.footerMetricTextScale,
+            airPodsLevels: outerSource?.pluginID == "builtin.airpods-battery"
+                ? AirPodsRingMapper.stripLevels(snapshot: inputs.sources.airPodsBattery, ring: scene.outerRing) : [],
+            airPodsMarkerScale: settings.configuration.battery.textScale / BatteryIconOptions.defaultTextScale,
+            showsAirPodsSymbol: settings.iconConfiguration.behaviors.showsAirPodsTopSymbol
+        )
+        return scene
+    }
+
     static func resolvedInputs(
         snapshot: StatusSnapshot,
         inputSource: InputSourceDescriptor?,
@@ -479,6 +494,8 @@ final class IconPresentationViewModel: ObservableObject {
             // even after the settings page switched to arc.
             bottomIndicatorMetric: settingsRuntimeOptions?.bottomIndicatorMetric
                 ?? inputs.bottomIndicatorMetric,
+            centerMetric: settingsRuntimeOptions?.connectionCenterMetric
+                ?? inputs.centerMetric,
             bottomIndicatorStyle: settingsRuntimeOptions?.bottomIndicatorStyle
                 ?? inputs.bottomIndicatorStyle
         )

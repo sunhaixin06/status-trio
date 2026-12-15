@@ -15,7 +15,7 @@ enum MemoryPressureFooterMapper {
         let validPercent = level == .unknown ? nil : percent.flatMap { (0...100).contains($0) ? $0 : nil }
         let progress = Double(validPercent ?? 0) / 100
         let color: IconColorRole = if validPercent != nil, let resolved = color(for: level, colors: colors) {
-            .custom(resolved)
+            resolved.isPrimaryAdaptive ? .primary : .custom(resolved)
         } else {
             .inactive
         }

@@ -250,7 +250,7 @@ enum DockIconRenderer {
         }
 
         let margin = chargingEffectInkMargin(strokeScale: ring.strokeScale)
-        let ink = StatusIconGeometry.batteryTrack()
+        let ink = StatusIconGeometry.batteryTrack(shape: ring.shape)
             .boundingBoxOfPath
             .insetBy(dx: -margin, dy: -margin)
         let tile = CGRect(x: 0, y: 0, width: CGFloat(pixelLength), height: CGFloat(pixelLength))

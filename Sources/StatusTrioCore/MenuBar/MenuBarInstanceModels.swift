@@ -1,9 +1,18 @@
 import Foundation
+import OSLog
 
-// Menu-bar custom instances: persisted, display-only configuration models (v2).
-// A line is now an ordered list of independent elements (metric / text / icon),
-// each with a stable id so the editor can drag and reorder them. Legacy v1
-// (`segments` + line `icon`) still decodes into elements.
+private let menuBarInstanceBlobLogger = Logger(
+    subsystem: "com.lingsmbp.StatusTrio",
+    category: "menubar-instances"
+)
+
+// Menu-bar custom instances: persisted, display-only configuration models (v3).
+// An instance now carries either text lines (schema v2's shape, nested under
+// `MenuBarInstanceContent.lines`) or a ring icon's three-layer fields
+// (`MenuBarInstanceContent.ring`). A line is an ordered list of independent
+// elements (metric / text / icon), each with a stable id so the editor can drag
+// and reorder them. Legacy v1 (`segments` + line `icon`) still decodes into
+// elements.
 
 struct ColorValue: Codable, Equatable, Sendable {
     var red: Double
@@ -34,14 +43,14 @@ enum LineAlignment: String, Codable, CaseIterable, Sendable {
     case trailing
 }
 
-enum MenuBarIconSource: Codable, Equatable, Sendable {
+enum MenuBarIconSource: Codable, Equatable, Hashable, Sendable {
     case sfSymbol(String)
     case character(String)
     case emoji(String)
     case asset(String)
 }
 
-struct MenuBarIconSpec: Codable, Equatable, Sendable {
+struct MenuBarIconSpec: Codable, Equatable, Hashable, Sendable {
     var source: MenuBarIconSource
     /// Only meaningful for SF Symbols, characters and template assets; emoji
     /// ignore it.
@@ -72,6 +81,7 @@ enum MenuBarMetricID: String, Codable, CaseIterable, Identifiable, Sendable {
     case cpuTemperature
     case gpuUsage
     case gpuTemperature
+    case batteryTemperature
     case memoryUsage
     case memoryUsed
     case memoryFree
@@ -133,6 +143,16 @@ enum MenuBarElementContent: Equatable, Sendable {
 }
 
 struct MenuBarElement: Equatable, Identifiable, Sendable {
+    /// Explicit point-size range shared with the row style slider.
+    static let fontSizeRange: ClosedRange<Double> = 8...18
+
+    /// Clamps one point size into `fontSizeRange`; a non-finite stored value
+    /// falls back to the minimum instead of poisoning the layout maths.
+    static func clampedFontSize(_ value: Double) -> Double {
+        guard value.isFinite else { return fontSizeRange.lowerBound }
+        return min(fontSizeRange.upperBound, max(fontSizeRange.lowerBound, value))
+    }
+
     var id: UUID
     var content: MenuBarElementContent
     /// Per-element colour. `nil` falls back to the legacy line colour so old
@@ -141,17 +161,32 @@ struct MenuBarElement: Equatable, Identifiable, Sendable {
     /// Per-element font family, used by text and metric elements. It wins over
     /// the data-source and row font; nil follows those fallbacks.
     var fontFamily: String?
+    /// Per-element point size. When set it overrides the row's `fontSize` (and
+    /// the layout default); nil follows the row.
+    var fontSize: Double?
+    /// Per-element bold face. When set it overrides the row's `isBold`; nil
+    /// follows the row.
+    var isBold: Bool?
+    /// Per-element monospaced-digit choice. When set it overrides the row's
+    /// `usesMonospacedDigits`; nil follows the row.
+    var usesMonospacedDigits: Bool?
 
     init(
         id: UUID = UUID(),
         content: MenuBarElementContent,
         color: LineColor? = nil,
-        fontFamily: String? = nil
+        fontFamily: String? = nil,
+        fontSize: Double? = nil,
+        isBold: Bool? = nil,
+        usesMonospacedDigits: Bool? = nil
     ) {
         self.id = id
         self.content = content
         self.color = color
         self.fontFamily = fontFamily
+        self.fontSize = fontSize.map { Self.clampedFontSize($0) }
+        self.isBold = isBold
+        self.usesMonospacedDigits = usesMonospacedDigits
     }
 }
 
@@ -194,7 +229,9 @@ extension MenuBarElementContent: Codable {
 }
 
 extension MenuBarElement: Codable {
-    private enum CodingKeys: String, CodingKey { case id, content, color, fontFamily }
+    private enum CodingKeys: String, CodingKey {
+        case id, content, color, fontFamily, fontSize, isBold, usesMonospacedDigits
+    }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -202,6 +239,10 @@ extension MenuBarElement: Codable {
         content = try container.decode(MenuBarElementContent.self, forKey: .content)
         color = try container.decodeIfPresent(LineColor.self, forKey: .color)
         fontFamily = try container.decodeIfPresent(String.self, forKey: .fontFamily)
+        fontSize = try container.decodeIfPresent(Double.self, forKey: .fontSize)
+            .map { Self.clampedFontSize($0) }
+        isBold = try container.decodeIfPresent(Bool.self, forKey: .isBold)
+        usesMonospacedDigits = try container.decodeIfPresent(Bool.self, forKey: .usesMonospacedDigits)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -210,6 +251,9 @@ extension MenuBarElement: Codable {
         try container.encode(content, forKey: .content)
         try container.encodeIfPresent(color, forKey: .color)
         try container.encodeIfPresent(fontFamily, forKey: .fontFamily)
+        try container.encodeIfPresent(fontSize, forKey: .fontSize)
+        try container.encodeIfPresent(isBold, forKey: .isBold)
+        try container.encodeIfPresent(usesMonospacedDigits, forKey: .usesMonospacedDigits)
     }
 }
 
@@ -386,6 +430,31 @@ extension MenuBarLine {
             alignment: alignment
         )
     }
+
+    /// The shape `v1.12.0` writes. Per-element size/bold/monospaced overrides
+    /// did not exist then; omit them so an old edit round-trips without looking
+    /// like a changed row merely because new fields disappeared.
+    var legacyReadableProjection: MenuBarLine {
+        MenuBarLine(
+            elements: elements.map { element in
+                MenuBarElement(
+                    id: element.id,
+                    content: element.content,
+                    color: element.color,
+                    fontFamily: element.fontFamily
+                )
+            },
+            leadingIcon: leadingIcon,
+            leadingIconSize: leadingIconSize,
+            leadingIconColor: leadingIconColor,
+            color: color,
+            isBold: isBold,
+            fontSize: fontSize,
+            fontFamily: fontFamily,
+            usesMonospacedDigits: usesMonospacedDigits,
+            alignment: alignment
+        )
+    }
 }
 
 enum SystemSettingsPane: String, Codable, CaseIterable, Sendable {
@@ -406,10 +475,13 @@ enum InstanceRightClick: Codable, Equatable, Sendable {
     case quickAction(String)
 }
 
-struct MenuBarInstance: Equatable, Identifiable, Sendable {
-    var id: UUID
-    var name: String
-    var isEnabled: Bool
+/// The text-instance payload: everything schema v2 stored directly on
+/// `MenuBarInstance`.
+///
+/// Schema v3 nests these fields under `MenuBarInstanceContent.lines` so the same
+/// instance can also carry a ring icon. The field meanings are unchanged; only
+/// their position in the stored JSON moved.
+struct MenuBarLineContent: Equatable, Sendable {
     var layoutMode: MenuBarLayoutMode
     var top: MenuBarLine?
     var bottom: MenuBarLine?
@@ -417,6 +489,98 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
     var innerPadding: Double
     var outerMargin: Double
     var minimumWidth: Double?
+
+    init(
+        layoutMode: MenuBarLayoutMode = .doubleLine,
+        top: MenuBarLine? = nil,
+        bottom: MenuBarLine? = nil,
+        leadingIcon: MenuBarIconSpec? = nil,
+        innerPadding: Double = 0,
+        outerMargin: Double = 4,
+        minimumWidth: Double? = nil
+    ) {
+        self.layoutMode = layoutMode
+        self.top = top
+        self.bottom = bottom
+        self.leadingIcon = leadingIcon
+        self.innerPadding = innerPadding
+        self.outerMargin = outerMargin
+        self.minimumWidth = minimumWidth
+    }
+}
+
+extension MenuBarLineContent: Codable {}
+
+extension MenuBarLineContent {
+    var legacyReadableProjection: MenuBarLineContent {
+        MenuBarLineContent(
+            layoutMode: layoutMode,
+            top: top?.legacyReadableProjection,
+            bottom: bottom?.legacyReadableProjection,
+            leadingIcon: leadingIcon,
+            innerPadding: innerPadding,
+            outerMargin: outerMargin,
+            minimumWidth: minimumWidth
+        )
+    }
+}
+
+/// What a menu-bar instance shows: the historical text lines or a ring icon's
+/// three-layer configuration.
+enum MenuBarInstanceContent: Equatable, Sendable {
+    case lines(MenuBarLineContent)
+    case ring(IconLayerFields)
+
+    var isRing: Bool {
+        if case .ring = self { return true }
+        return false
+    }
+
+    var lines: MenuBarLineContent? {
+        if case .lines(let lines) = self { return lines }
+        return nil
+    }
+
+    var ring: IconLayerFields? {
+        if case .ring(let fields) = self { return fields }
+        return nil
+    }
+}
+
+extension MenuBarInstanceContent: Codable {
+    private enum CodingKeys: String, CodingKey { case type, lines, ring }
+    private enum Kind: String, Codable { case lines, ring }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        switch try container.decode(Kind.self, forKey: .type) {
+        case .lines:
+            self = .lines(try container.decode(MenuBarLineContent.self, forKey: .lines))
+        case .ring:
+            self = .ring(try container.decode(IconLayerFields.self, forKey: .ring))
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .lines(let lines):
+            try container.encode(Kind.lines, forKey: .type)
+            try container.encode(lines, forKey: .lines)
+        case .ring(let ring):
+            try container.encode(Kind.ring, forKey: .type)
+            try container.encode(ring, forKey: .ring)
+        }
+    }
+}
+
+struct MenuBarInstance: Equatable, Identifiable, Sendable {
+    var id: UUID
+    var name: String
+    var isEnabled: Bool
+    /// Text lines (schema v2) or a ring icon (schema v3). Everything that used
+    /// to read the line fields directly now goes through this sum type.
+    var content: MenuBarInstanceContent
     var clickAction: InstanceActivation
     var hoverAction: InstanceActivation
     var rightClick: InstanceRightClick
@@ -429,6 +593,30 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
 
     var isBuiltInPreset: Bool { presetID != nil }
 
+    init(
+        id: UUID = UUID(),
+        name: String = "",
+        isEnabled: Bool = true,
+        content: MenuBarInstanceContent,
+        clickAction: InstanceActivation = .panel("summary"),
+        hoverAction: InstanceActivation = .none,
+        rightClick: InstanceRightClick = .sameAsMainIcon,
+        presetID: String? = nil,
+        nameOverride: String? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.isEnabled = isEnabled
+        self.content = content
+        self.clickAction = clickAction
+        self.hoverAction = hoverAction
+        self.rightClick = rightClick
+        self.presetID = presetID
+        self.nameOverride = nameOverride
+    }
+
+    /// Schema v2 signature: the line fields become a `.lines` payload. Kept so
+    /// text-instance callers and decoded v2 data keep their exact shape.
     init(
         id: UUID = UUID(),
         name: String = "",
@@ -446,21 +634,25 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
         presetID: String? = nil,
         nameOverride: String? = nil
     ) {
-        self.id = id
-        self.name = name
-        self.isEnabled = isEnabled
-        self.layoutMode = layoutMode
-        self.top = top
-        self.bottom = bottom
-        self.leadingIcon = leadingIcon
-        self.innerPadding = innerPadding
-        self.outerMargin = outerMargin
-        self.minimumWidth = minimumWidth
-        self.clickAction = clickAction
-        self.hoverAction = hoverAction
-        self.rightClick = rightClick
-        self.presetID = presetID
-        self.nameOverride = nameOverride
+        self.init(
+            id: id,
+            name: name,
+            isEnabled: isEnabled,
+            content: .lines(MenuBarLineContent(
+                layoutMode: layoutMode,
+                top: top,
+                bottom: bottom,
+                leadingIcon: leadingIcon,
+                innerPadding: innerPadding,
+                outerMargin: outerMargin,
+                minimumWidth: minimumWidth
+            )),
+            clickAction: clickAction,
+            hoverAction: hoverAction,
+            rightClick: rightClick,
+            presetID: presetID,
+            nameOverride: nameOverride
+        )
     }
 
     static func `default`() -> MenuBarInstance {
@@ -473,20 +665,32 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
         )
     }
 
-    /// Lines actually rendered for the current layout mode.
+    /// Lines actually rendered for the current layout mode. A ring instance has
+    /// no line payload, so the text renderer and line-only UI see nothing.
     var renderedLines: [(slot: MenuBarLineSlot, line: MenuBarLine)] {
-        switch layoutMode {
+        guard let lines = content.lines else { return [] }
+        switch lines.layoutMode {
         case .singleLine:
-            return top.map { [(.top, $0)] } ?? []
+            return lines.top.map { [(.top, $0)] } ?? []
         case .doubleLine, .doubleLineLargeTop, .doubleLineLargeBottom:
-            return [top, bottom].compactMap { $0 }.enumerated().map { index, line in
+            return [lines.top, lines.bottom].compactMap { $0 }.enumerated().map { index, line in
                 (index == 0 ? .top : .bottom, line)
             }
         }
     }
 
     var hasVisibleContent: Bool {
-        renderedLines.contains { !$0.line.isEmpty }
+        switch content {
+        case .lines:
+            return renderedLines.contains { !$0.line.isEmpty }
+        case .ring:
+            // A ring's three layers: the outer arc and the centre always paint
+            // something — no `OuterRingContent` or `ConnectionCenterSource`
+            // value means "nothing" — and only `bottomIndicatorSource` can be
+            // `.hidden`. So a ring is never empty. A future per-layer switch
+            // changes this branch.
+            return true
+        }
     }
 
     var allMetrics: Set<MenuBarMetricID> {
@@ -495,6 +699,40 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
 
     var demandedMetrics: Set<MenuBarMetricID> {
         isEnabled && hasVisibleContent ? allMetrics : []
+    }
+
+    /// `v1.12.0` can only show text rows. Ring instances therefore get one
+    /// deterministic text row carrying the instance name, while text instances
+    /// keep every field that version understood. The stable element id lets the
+    /// migration merge an old edit back onto the full instance.
+    var legacyReadableContent: MenuBarLineContent {
+        switch content {
+        case .lines(let lines):
+            return lines.legacyReadableProjection
+        case .ring:
+            let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let label = trimmedName.isEmpty ? "Ring" : String(trimmedName.prefix(64))
+            return MenuBarLineContent(
+                layoutMode: .singleLine,
+                top: MenuBarLine(elements: [
+                    MenuBarElement(id: id, content: .text(label))
+                ])
+            )
+        }
+    }
+
+    var legacyReadableInstance: MenuBarInstance {
+        MenuBarInstance(
+            id: id,
+            name: name,
+            isEnabled: isEnabled,
+            content: .lines(legacyReadableContent),
+            clickAction: clickAction,
+            hoverAction: hoverAction,
+            rightClick: rightClick,
+            presetID: presetID,
+            nameOverride: nameOverride
+        )
     }
 }
 
@@ -505,9 +743,11 @@ enum MenuBarLineSlot: String, Codable, Equatable, Sendable {
 
 extension MenuBarInstance: Codable {
     private enum CodingKeys: String, CodingKey {
-        case id, name, isEnabled, layoutMode, top, bottom, leadingIcon
-        case innerPadding, outerMargin, minimumWidth, clickAction, hoverAction, rightClick
-        case presetID, nameOverride
+        case id, name, isEnabled, content
+        // Schema v2 kept the line fields at this level. Decoding still accepts
+        // them when `content` is absent; encoding writes both shapes.
+        case layoutMode, top, bottom, leadingIcon, innerPadding, outerMargin, minimumWidth
+        case clickAction, hoverAction, rightClick, presetID, nameOverride
     }
 
     init(from decoder: Decoder) throws {
@@ -515,18 +755,13 @@ extension MenuBarInstance: Codable {
         self.id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         self.name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
         self.isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
-        self.top = try container.decodeIfPresent(MenuBarLine.self, forKey: .top)
-        self.bottom = try container.decodeIfPresent(MenuBarLine.self, forKey: .bottom)
-        if let mode = try container.decodeIfPresent(MenuBarLayoutMode.self, forKey: .layoutMode) {
-            self.layoutMode = mode
+        if let content = try container.decodeIfPresent(MenuBarInstanceContent.self, forKey: .content) {
+            self.content = content
         } else {
-            // v1 had no explicit mode; two non-nil lines meant two rows.
-            self.layoutMode = self.bottom == nil ? .singleLine : .doubleLine
+            // Schema v2 (and v1) data has no `content`; the old flat fields
+            // decode into the `.lines` payload unchanged.
+            self.content = .lines(try Self.decodeLegacyLines(from: container))
         }
-        self.leadingIcon = try container.decodeIfPresent(MenuBarIconSpec.self, forKey: .leadingIcon)
-        self.innerPadding = try container.decodeIfPresent(Double.self, forKey: .innerPadding) ?? 0
-        self.outerMargin = try container.decodeIfPresent(Double.self, forKey: .outerMargin) ?? 4
-        self.minimumWidth = try container.decodeIfPresent(Double.self, forKey: .minimumWidth)
         self.clickAction = try container.decodeIfPresent(InstanceActivation.self, forKey: .clickAction) ?? .panel("summary")
         self.hoverAction = try container.decodeIfPresent(InstanceActivation.self, forKey: .hoverAction) ?? .none
         self.rightClick = try container.decodeIfPresent(InstanceRightClick.self, forKey: .rightClick) ?? .sameAsMainIcon
@@ -534,18 +769,45 @@ extension MenuBarInstance: Codable {
         self.nameOverride = try container.decodeIfPresent(String.self, forKey: .nameOverride)
     }
 
+    private static func decodeLegacyLines(
+        from container: KeyedDecodingContainer<CodingKeys>
+    ) throws -> MenuBarLineContent {
+        let top = try container.decodeIfPresent(MenuBarLine.self, forKey: .top)
+        let bottom = try container.decodeIfPresent(MenuBarLine.self, forKey: .bottom)
+        let layoutMode: MenuBarLayoutMode
+        if let mode = try container.decodeIfPresent(MenuBarLayoutMode.self, forKey: .layoutMode) {
+            layoutMode = mode
+        } else {
+            // v1 had no explicit mode; two non-nil lines meant two rows.
+            layoutMode = bottom == nil ? .singleLine : .doubleLine
+        }
+        return MenuBarLineContent(
+            layoutMode: layoutMode,
+            top: top,
+            bottom: bottom,
+            leadingIcon: try container.decodeIfPresent(MenuBarIconSpec.self, forKey: .leadingIcon),
+            innerPadding: try container.decodeIfPresent(Double.self, forKey: .innerPadding) ?? 0,
+            outerMargin: try container.decodeIfPresent(Double.self, forKey: .outerMargin) ?? 4,
+            minimumWidth: try container.decodeIfPresent(Double.self, forKey: .minimumWidth)
+        )
+    }
+
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
         try container.encode(name, forKey: .name)
         try container.encode(isEnabled, forKey: .isEnabled)
-        try container.encode(layoutMode, forKey: .layoutMode)
-        try container.encodeIfPresent(top, forKey: .top)
-        try container.encodeIfPresent(bottom, forKey: .bottom)
-        try container.encodeIfPresent(leadingIcon, forKey: .leadingIcon)
-        try container.encode(innerPadding, forKey: .innerPadding)
-        try container.encode(outerMargin, forKey: .outerMargin)
-        try container.encodeIfPresent(minimumWidth, forKey: .minimumWidth)
+        // Keep the top-level text fields readable by `v1.12.0`. That version
+        // ignores `content`; the current version still prefers it on decode.
+        let legacy = legacyReadableContent
+        try container.encode(legacy.layoutMode, forKey: .layoutMode)
+        try container.encodeIfPresent(legacy.top, forKey: .top)
+        try container.encodeIfPresent(legacy.bottom, forKey: .bottom)
+        try container.encodeIfPresent(legacy.leadingIcon, forKey: .leadingIcon)
+        try container.encode(legacy.innerPadding, forKey: .innerPadding)
+        try container.encode(legacy.outerMargin, forKey: .outerMargin)
+        try container.encodeIfPresent(legacy.minimumWidth, forKey: .minimumWidth)
+        try container.encode(content, forKey: .content)
         try container.encode(clickAction, forKey: .clickAction)
         try container.encode(hoverAction, forKey: .hoverAction)
         try container.encode(rightClick, forKey: .rightClick)
@@ -554,17 +816,60 @@ extension MenuBarInstance: Codable {
     }
 }
 
+/// A stored menu-bar instance blob.
+///
+/// Instances are decoded one at a time: a single unreadable entry (for example
+/// an unknown enum raw value written by a newer build) is dropped and logged
+/// instead of failing the whole blob and losing every instance. `validated()`
+/// still owns the duplicate-id, clamp and limit rules.
 struct MenuBarInstancesConfiguration: Codable, Equatable, Sendable {
     static let maximumInstances = 20
     var schemaVersion: Int
     var instances: [MenuBarInstance]
 
-    init(schemaVersion: Int = 2, instances: [MenuBarInstance] = []) {
+    init(schemaVersion: Int = 3, instances: [MenuBarInstance] = []) {
         self.schemaVersion = schemaVersion
         self.instances = instances
     }
 
     static let empty = MenuBarInstancesConfiguration()
+
+    /// A text-only view of this configuration in the shape `v1.12.0` can read.
+    var legacyProjection: MenuBarInstancesConfiguration {
+        MenuBarInstancesConfiguration(
+            schemaVersion: schemaVersion,
+            instances: instances.map(\.legacyReadableInstance)
+        )
+    }
+
+    private enum CodingKeys: String, CodingKey { case schemaVersion, instances }
+
+    private struct FailableInstance: Decodable {
+        let instance: MenuBarInstance?
+
+        init(from decoder: Decoder) throws {
+            instance = try? MenuBarInstance(from: decoder)
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 2
+        let decoded = try container.decodeIfPresent([FailableInstance].self, forKey: .instances) ?? []
+        let dropped = decoded.filter { $0.instance == nil }.count
+        if dropped > 0 {
+            menuBarInstanceBlobLogger.warning(
+                "Dropped \(dropped, privacy: .public) unreadable menu-bar instance(s) while decoding the stored blob."
+            )
+        }
+        self.instances = decoded.compactMap(\.instance)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(schemaVersion, forKey: .schemaVersion)
+        try container.encode(instances, forKey: .instances)
+    }
 
     func validated(limit: Int = MenuBarInstancesConfiguration.maximumInstances) -> (config: MenuBarInstancesConfiguration, warnings: [String]) {
         var warnings: [String] = []
@@ -575,15 +880,21 @@ struct MenuBarInstancesConfiguration: Codable, Equatable, Sendable {
                 warnings.append("Dropped duplicate instance id \(instance.id.uuidString).")
                 continue
             }
-            instance.innerPadding = instance.innerPadding.clamped(to: 0...24)
-            instance.outerMargin = instance.outerMargin.clamped(to: 0...24)
-            if let width = instance.minimumWidth {
-                instance.minimumWidth = width.clamped(to: 20...400)
-            }
-            instance.top = instance.top.map { Self.normalize(line: $0, warnings: &warnings) }
-            instance.bottom = instance.bottom.map { Self.normalize(line: $0, warnings: &warnings) }
-            if instance.layoutMode == .singleLine && instance.top == nil {
-                instance.top = instance.bottom
+            switch instance.content {
+            case .lines(var lines):
+                lines.innerPadding = lines.innerPadding.clamped(to: 0...24)
+                lines.outerMargin = lines.outerMargin.clamped(to: 0...24)
+                if let width = lines.minimumWidth {
+                    lines.minimumWidth = width.clamped(to: 20...400)
+                }
+                lines.top = lines.top.map { Self.normalize(line: $0, warnings: &warnings) }
+                lines.bottom = lines.bottom.map { Self.normalize(line: $0, warnings: &warnings) }
+                if lines.layoutMode == .singleLine && lines.top == nil {
+                    lines.top = lines.bottom
+                }
+                instance.content = .lines(lines)
+            case .ring(let fields):
+                instance.content = .ring(fields.validated())
             }
             if !instance.hasVisibleContent { instance.isEnabled = false }
             kept.append(instance)
@@ -606,7 +917,10 @@ struct MenuBarInstancesConfiguration: Codable, Equatable, Sendable {
                     id: element.id,
                     content: .text(text),
                     color: element.color,
-                    fontFamily: element.fontFamily
+                    fontFamily: element.fontFamily,
+                    fontSize: element.fontSize,
+                    isBold: element.isBold,
+                    usesMonospacedDigits: element.usesMonospacedDigits
                 ))
             case .metric(let metric):
                 if MenuBarMetricID.allCases.contains(metric) {

@@ -1,9 +1,43 @@
 import AppKit
 
+/// Battery state a custom menu-bar instance needs to resolve the battery
+/// data-source colour. The icon ring and the instance both read this, so
+/// "跟随数据源" paints exactly the arc's status colour instead of a second,
+/// simplified palette.
+struct MenuBarBatteryContext: Equatable {
+    var battery: BatteryStatus
+    var isHighPowerMode: Bool
+    var options: BatteryIconOptions
+
+    static let placeholder = MenuBarBatteryContext(
+        battery: .placeholder,
+        isHighPowerMode: false,
+        options: .standard
+    )
+
+    /// The editor's preview state: the same level the sample readings show, on
+    /// battery, so the inherited colour matches what an enabled instance shows.
+    static func preview(options: BatteryIconOptions = .standard) -> MenuBarBatteryContext {
+        let level = MenuBarPreviewReadings.sampleValue(for: .batteryLevel)
+        return MenuBarBatteryContext(
+            battery: BatteryStatus(
+                rawPercentage: Int(level.rounded()),
+                isPresent: true,
+                isCharging: false,
+                isLowPowerMode: false,
+                isConnectedToPower: false
+            ),
+            isHighPowerMode: false,
+            options: options
+        )
+    }
+}
+
 struct MenuBarRenderInput: Equatable {
     var instance: MenuBarInstance
     var readings: [MenuBarMetricID: MenuBarMetricReading]
     var colorOverrides: [HardwareMonitorMetric: IconRGBA] = [:]
+    var batteryContext: MenuBarBatteryContext = .placeholder
 }
 
 struct MenuBarInstanceMeasurement: Equatable {
@@ -66,8 +100,20 @@ enum MenuBarInstanceRenderer {
 
     static func measure(_ input: MenuBarRenderInput, appearance: NSAppearance) -> MenuBarInstanceMeasurement {
         let instance = input.instance
-        let twoLine = instance.layoutMode.isDoubleLine && instance.top != nil && instance.bottom != nil
-        let lines: [MenuBarLine?] = twoLine ? [instance.top, instance.bottom] : [instance.top, nil]
+        guard let lineContent = instance.content.lines else {
+            // This renderer draws `.lines` instances only; a ring instance is
+            // measured by its own renderer. Measuring it as empty keeps the
+            // text path inert instead of crashing on a ring payload.
+            return MenuBarInstanceMeasurement(
+                lineWidths: [],
+                contentWidth: 0,
+                totalWidth: 0,
+                lineHeights: [],
+                totalHeight: 0
+            )
+        }
+        let twoLine = lineContent.layoutMode.isDoubleLine && lineContent.top != nil && lineContent.bottom != nil
+        let lines: [MenuBarLine?] = twoLine ? [lineContent.top, lineContent.bottom] : [lineContent.top, nil]
         var lineWidths: [Double] = []
         var lineHeights: [Double] = []
 
@@ -87,9 +133,9 @@ enum MenuBarInstanceRenderer {
                 lineHeights.append(0)
                 continue
             }
-            let defaultSize = instance.layoutMode.defaultFontSize(isTopRow: index == 0)
+            let defaultSize = lineContent.layoutMode.defaultFontSize(isTopRow: index == 0)
             let style = style(for: line, baseSize: CGFloat(defaultSize))
-            let fonts = elementFonts(line: line, style: style, input: input)
+            let fonts = elementFonts(line: line, style: style)
             let iconHeight = line.leadingIcon == nil ? 0 : CGFloat(line.leadingIconSize)
             let elementsWidth = elementWidths(
                 line: line, style: style, fonts: fonts, readings: input.readings
@@ -105,8 +151,8 @@ enum MenuBarInstanceRenderer {
         // only widened the item asymmetrically instead of separating it from
         // neighbouring status items. Keep the stored field for compatibility,
         // but do not let it inflate the measured width.
-        let naturalWidth = contentWidth + CGFloat(instance.innerPadding * 2)
-        let minimumWidth = instance.minimumWidth.map { CGFloat($0) } ?? 0
+        let naturalWidth = contentWidth + CGFloat(lineContent.innerPadding * 2)
+        let minimumWidth = lineContent.minimumWidth.map { CGFloat($0) } ?? 0
         // A configured width is a lower bound: longer readings grow the item
         // instead of being clipped.
         let totalWidth = max(naturalWidth, minimumWidth)
@@ -171,27 +217,37 @@ enum MenuBarInstanceRenderer {
         ceil(font.ascender - font.descender + font.leading) + 1
     }
 
-    /// One font per element. A metric's data-source family wins over the row
-    /// family; text and inline icons follow the row family.
+    /// One font per element. Each element's own size / bold / monospaced-digit
+    /// overrides win over the row style; a metric's data-source family wins over
+    /// the row family, and text and inline icons follow the row family.
     private static func elementFonts(
         line: MenuBarLine,
-        style: LineStyle,
-        input: MenuBarRenderInput
+        style: LineStyle
     ) -> [NSFont] {
-        let size = style.font.pointSize
-        let bold = line.isBold
-        let mono = line.usesMonospacedDigits
-        return line.elements.map { element in
-            let family: String?
-            if let elementFamily = element.fontFamily, !elementFamily.isEmpty {
-                family = elementFamily
-            } else {
-                family = line.fontFamily
-            }
-            return MenuBarFontCatalog.font(
-                family: family, size: size, bold: bold, monospacedDigits: mono
-            )
+        line.elements.map { element in
+            elementFont(element, line: line, style: style)
         }
+    }
+
+    /// Resolves the font for one element: element overrides first, then the row
+    /// style, then the data-source / row family fallbacks.
+    private static func elementFont(
+        _ element: MenuBarElement,
+        line: MenuBarLine,
+        style: LineStyle
+    ) -> NSFont {
+        let size = CGFloat(element.fontSize ?? Double(style.font.pointSize))
+        let bold = element.isBold ?? line.isBold
+        let mono = element.usesMonospacedDigits ?? line.usesMonospacedDigits
+        let family: String?
+        if let elementFamily = element.fontFamily, !elementFamily.isEmpty {
+            family = elementFamily
+        } else {
+            family = line.fontFamily
+        }
+        return MenuBarFontCatalog.font(
+            family: family, size: size, bold: bold, monospacedDigits: mono
+        )
     }
 
     static func lineHasVisibleContent(
@@ -277,27 +333,31 @@ enum MenuBarInstanceRenderer {
         let size = NSSize(width: CGFloat(measurement.totalWidth), height: CGFloat(measurement.totalHeight))
         guard size.width > 0, size.height > 0 else { return nil }
         let instance = input.instance
-        let twoLine = instance.layoutMode.isDoubleLine && instance.top != nil && instance.bottom != nil
-        let lines: [MenuBarLine?] = twoLine ? [instance.top, instance.bottom] : [instance.top, nil]
+        guard let lineContent = instance.content.lines else { return nil }
+        let twoLine = lineContent.layoutMode.isDoubleLine && lineContent.top != nil && lineContent.bottom != nil
+        let lines: [MenuBarLine?] = twoLine ? [lineContent.top, lineContent.bottom] : [lineContent.top, nil]
 
         let image = NSImage(size: size)
         image.lockFocusFlipped(false)
         defer { image.unlockFocus() }
         var didDraw = false
+        // The battery data-source colour uses the same status palette as the
+        // icon ring, which resolves its roles against the drawing appearance.
+        let darkAppearance = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         appearance.performAsCurrentDrawingAppearance {
             guard let context = NSGraphicsContext.current else { return }
             context.imageInterpolation = .high
             let columnWidth = leadingColumnWidth(for: lines)
-            let inner = CGFloat(instance.innerPadding)
+            let inner = CGFloat(lineContent.innerPadding)
             let contentWidth = size.width - inner * 2 - columnWidth
             var y = size.height
             for (index, line) in lines.enumerated() {
                 guard let line else { continue }
                 if line.isEmpty && line.leadingIcon == nil { continue }
                 guard lineHasVisibleContent(line, readings: input.readings) else { continue }
-                let defaultSize = instance.layoutMode.defaultFontSize(isTopRow: index == 0)
+                let defaultSize = lineContent.layoutMode.defaultFontSize(isTopRow: index == 0)
                 let style = style(for: line, baseSize: CGFloat(defaultSize))
-                let fonts = elementFonts(line: line, style: style, input: input)
+                let fonts = elementFonts(line: line, style: style)
                 let iconSize = line.leadingIcon == nil ? 0 : CGFloat(line.leadingIconSize)
                 let textHeight = fonts.map(height(of:)).max() ?? style.height
                 let rowHeight = max(max(style.height, textHeight), iconSize)
@@ -327,7 +387,7 @@ enum MenuBarInstanceRenderer {
                     height: rowHeight
                 )
                 if draw(line: line, in: lineRect, style: style, fonts: fonts,
-                        input: input, layer: layer) {
+                        input: input, layer: layer, darkAppearance: darkAppearance) {
                     didDraw = true
                 }
             }
@@ -342,7 +402,8 @@ enum MenuBarInstanceRenderer {
         style: LineStyle,
         fonts: [NSFont],
         input: MenuBarRenderInput,
-        layer: MenuBarInkLayer
+        layer: MenuBarInkLayer,
+        darkAppearance: Bool
     ) -> Bool {
         let widths = elementWidths(line: line, style: style, fonts: fonts, readings: input.readings)
         let totalWidth = widths.reduce(0, +)
@@ -350,7 +411,7 @@ enum MenuBarInstanceRenderer {
         var didDraw = false
         for (index, element) in line.elements.enumerated() {
             let width = widths[index]
-            let ink = ink(for: element, line: line, input: input)
+            let ink = ink(for: element, line: line, input: input, darkAppearance: darkAppearance)
             if layer.includes(isSystem: ink.isDefault) {
                 switch element.content {
                 case .metric, .text:
@@ -400,7 +461,8 @@ enum MenuBarInstanceRenderer {
     private static func ink(
         for element: MenuBarElement,
         line: MenuBarLine,
-        input: MenuBarRenderInput
+        input: MenuBarRenderInput,
+        darkAppearance: Bool
     ) -> (color: NSColor, isDefault: Bool) {
         let lineColor = element.color ?? line.color
         switch element.content {
@@ -414,11 +476,11 @@ enum MenuBarInstanceRenderer {
             let rgba = MenuBarMetricColorResolver.appliedColor(line: lineColor, source: nil)
             return (nsColor(for: rgba) ?? .labelColor, rgba == nil)
         case .metric(let metric):
-            let level = input.readings[.batteryLevel]?.value
             let source = MenuBarMetricColorResolver.sourceColor(
                 for: metric,
                 overrides: input.colorOverrides,
-                batteryLevel: level
+                batteryContext: input.batteryContext,
+                darkAppearance: darkAppearance
             )
             let rgba = MenuBarMetricColorResolver.appliedColor(line: lineColor, source: source)
             return (nsColor(for: rgba) ?? .labelColor, rgba == nil)
@@ -450,7 +512,7 @@ enum MenuBarInstanceRenderer {
         return result
     }
 
-    private static func characterFont(for spec: MenuBarIconSpec, size: CGFloat) -> NSFont {
+    static func characterFont(for spec: MenuBarIconSpec, size: CGFloat) -> NSFont {
         let bold = spec.isBold == true
         let system = NSFont.systemFont(ofSize: size, weight: bold ? .bold : .regular)
         guard let family = spec.fontFamily, !family.isEmpty else { return system }
