@@ -22,6 +22,7 @@ struct IconSizePreview: View {
         .resizable()
         .scaledToFit()
         .frame(width: 76, height: CGFloat(SettingsStore.iconSizeRange.upperBound))
+        .settingsRowAnchor("appIcon.sizePreview.\(Int(size.rounded()))")
         .accessibilityHidden(true)
     }
 }

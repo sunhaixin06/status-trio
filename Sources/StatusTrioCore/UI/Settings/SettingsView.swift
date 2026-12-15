@@ -25,9 +25,9 @@ struct SettingsView: View {
     /// controller stores the request because the first presentation can post
     /// its notification before SwiftUI has subscribed.
     var consumePendingSection: () -> Section? = { nil }
-    /// The optional leaf within `consumePendingSection`'s tab, for deep links
-    /// that target a specific subpage.
-    var consumePendingSubtopic: () -> SettingsSubtopic? = { nil }
+    /// Returns the queued instance without clearing it, so the page that owns
+    /// the id can consume it and the other instance page leaves it alone.
+    var peekPendingMenuBarInstanceID: () -> UUID? = { nil }
     /// The instance to select when the menu-bar instances tab opens.
     var consumePendingMenuBarInstance: () -> UUID? = { nil }
     /// Development-only helper that snaps the Settings window back to its
@@ -35,6 +35,14 @@ struct SettingsView: View {
     var onResetWindowSize: () -> Void = {}
 
     @StateObject private var navigation = SettingsNavigationModel()
+    /// Live text of the sidebar search field. While it is non-empty the sidebar
+    /// shows matching settings instead of the normal folder navigation.
+    @State private var searchText = ""
+    @State private var searchSession = SettingsSearchIndex.Session()
+    /// Carries the sidebar search's deep-scroll target. The sidebar and the
+    /// detail pages share it through the environment; each page scrolls only
+    /// the anchors it owns.
+    @StateObject private var searchReveal = SettingsSearchReveal()
     /// Kept above the category switch so leaving General does not discard undo or preview.
     @StateObject private var transferSession: SettingsTransferSession
 
@@ -48,7 +56,7 @@ struct SettingsView: View {
         legacyChargeLimit: LegacyChargeLimitController? = nil,
         onShowIconGuide: @escaping () -> Void,
         consumePendingSection: @escaping () -> Section? = { nil },
-        consumePendingSubtopic: @escaping () -> SettingsSubtopic? = { nil },
+        peekPendingMenuBarInstanceID: @escaping () -> UUID? = { nil },
         consumePendingMenuBarInstance: @escaping () -> UUID? = { nil },
         onResetWindowSize: @escaping () -> Void = {}
     ) {
@@ -61,7 +69,7 @@ struct SettingsView: View {
         self.legacyChargeLimit = legacyChargeLimit
         self.onShowIconGuide = onShowIconGuide
         self.consumePendingSection = consumePendingSection
-        self.consumePendingSubtopic = consumePendingSubtopic
+        self.peekPendingMenuBarInstanceID = peekPendingMenuBarInstanceID
         self.consumePendingMenuBarInstance = consumePendingMenuBarInstance
         self.onResetWindowSize = onResetWindowSize
         _transferSession = StateObject(wrappedValue: SettingsTransferSession(store: store, localization: localization))
@@ -76,6 +84,7 @@ struct SettingsView: View {
 
     enum Section: String, CaseIterable, Identifiable {
         case appIcon
+        case dock
         case battery
         case keepAwake
         case network
@@ -84,6 +93,7 @@ struct SettingsView: View {
         case brightness
         case monitor
         case collection
+        case colors
         case popover
         case general
         case menuBarInstances
@@ -99,6 +109,7 @@ struct SettingsView: View {
         var glyph: SettingsGlyph {
             switch self {
             case .appIcon: return .symbol("macwindow.on.rectangle")
+            case .dock: return .symbol("dock.rectangle")
             case .battery: return .symbol(SymbolFallback.name("battery.100percent", "battery.100"))
             case .keepAwake: return .symbol("square.grid.2x2.fill")
             case .network: return .symbol("wifi")
@@ -107,6 +118,7 @@ struct SettingsView: View {
             case .brightness: return .symbol(SymbolFallback.name("sun.max.fill", "sun.max"))
             case .monitor: return .symbol(SymbolFallback.name("gauge.with.dots.needle.bottom.50percent", "gauge"))
             case .collection: return .symbol(SymbolFallback.name("slider.horizontal.3", "gauge"))
+            case .colors: return .symbol("paintpalette.fill")
             case .popover: return .symbol("list.bullet.rectangle")
             case .general: return .symbol("gearshape.fill")
             case .menuBarInstances: return .symbol("menubar.rectangle")
@@ -119,6 +131,7 @@ struct SettingsView: View {
         var tint: Color {
             switch self {
             case .appIcon: return .indigo
+            case .dock: return .blue
             case .battery: return .green
             case .keepAwake: return .indigo
             case .network: return .blue
@@ -127,6 +140,7 @@ struct SettingsView: View {
             case .brightness: return .orange
             case .monitor: return .teal
             case .collection: return .teal
+            case .colors: return .pink
             case .popover: return .purple
             case .general: return .gray
             case .menuBarInstances: return .teal
@@ -138,6 +152,7 @@ struct SettingsView: View {
         func title(_ localization: Localization) -> String {
             switch self {
             case .appIcon: return localization.string(.settingsTabAppIcon)
+            case .dock: return localization.string(.settingsTabDock)
             case .battery: return localization.string(.settingsTabBattery)
             case .keepAwake: return localization.string(.settingsPopupOrderQuickActions)
             case .network: return localization.string(.settingsTabNetwork)
@@ -146,6 +161,7 @@ struct SettingsView: View {
             case .brightness: return localization.string(.settingsTabBrightness)
             case .monitor: return localization.string(.settingsTabMonitor)
             case .collection: return localization.string(.settingsTabCollection)
+            case .colors: return localization.string(.settingsTabColors)
             case .popover: return localization.string(.settingsTabPanel)
             case .general: return localization.string(.settingsPageGeneral)
             case .menuBarInstances: return localization.string(.settingsTabMenuBarInstances)
@@ -167,6 +183,7 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea()
         .environmentObject(localization)
+        .environment(\.settingsSearchReveal, searchReveal.current)
         .onAppear { applyRequestedSectionIfAvailable() }
         .onReceive(NotificationCenter.default.publisher(for: .settingsSelectSection)) { _ in
             applyRequestedSectionIfAvailable()
@@ -175,9 +192,8 @@ struct SettingsView: View {
 
     private func applyRequestedSectionIfAvailable() {
         guard let section = consumePendingSection() else { return }
-        let subtopic = consumePendingSubtopic()
         withAnimation(reduceMotion ? nil : .easeInOut(duration: SettingsSidebarMetrics.expandAnimationDuration)) {
-            navigation.apply(section: section, subtopic: subtopic)
+            navigation.apply(section: section)
         }
     }
 
@@ -201,48 +217,234 @@ struct SettingsView: View {
     private var sidebar: some View {
         VStack(spacing: 0) {
             // Breathing space below the traffic lights stays fixed; only the
-            // functional folder list below it scrolls.
+            // functional content below it scrolls.
             Color.clear.frame(height: SettingsSidebarMetrics.topInset)
 
-            // The status/device/monitoring folders scroll so a long expanded
-            // folder can never clip the traffic-light header, and the current
-            // page is kept in view.
-            ScrollViewReader { proxy in
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: SettingsSidebarMetrics.categoryGroupSpacing) {
-                        ForEach(SettingsSidebarGroup.scrollingGroups) { group in
-                            groupBlock(group)
+            searchField
+                .padding(.horizontal, SettingsSidebarMetrics.horizontalPadding)
+                .padding(.bottom, SettingsSidebarMetrics.searchFieldBottomPadding)
+
+            if isSearching {
+                searchResultsList
+            } else {
+                folderContent
+            }
+        }
+    }
+
+    /// The normal folder navigation: scrolling folders, the separator hairline,
+    /// and the pinned app-wide group.
+    @ViewBuilder
+    private var folderContent: some View {
+        // The status/device/monitoring folders scroll so a long expanded
+        // folder can never clip the traffic-light header, and the current
+        // page is kept in view.
+        ScrollViewReader { proxy in
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: SettingsSidebarMetrics.categoryGroupSpacing) {
+                    ForEach(SettingsSidebarGroup.scrollingGroups) { group in
+                        groupBlock(group)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, SettingsSidebarMetrics.horizontalPadding)
+                .padding(.bottom, 6)
+            }
+            .onAppear { revealSelection(proxy, animated: false) }
+            // macOS 13-compatible single-parameter onChange closures.
+            .onChange(of: navigation.selectedSection) { _ in revealSelection(proxy) }
+        }
+
+        // Subtle system hairline between the scrolling folders and the
+        // pinned app-wide group.
+        Rectangle()
+            .fill(Color(nsColor: .separatorColor))
+            .frame(height: 1 / max(NSScreen.main?.backingScaleFactor ?? 2, 1))
+            .opacity(0.6)
+            .padding(.horizontal, SettingsSidebarMetrics.groupSeparatorInset)
+
+        // The panel and app-wide pages are pinned as plain rows, exactly
+        // like the old fixed footer: they never scroll and cannot be
+        // collapsed.
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(SettingsSidebarGroup.pinnedGroup.items) { item in
+                pinnedRow(item)
+            }
+        }
+        .padding(.horizontal, SettingsSidebarMetrics.horizontalPadding)
+        .padding(.vertical, SettingsSidebarMetrics.pinnedGroupVerticalPadding)
+        .padding(.bottom, 2)
+    }
+
+    // MARK: - Search
+
+    private var isSearching: Bool {
+        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var searchResults: [SettingsSearchIndex.Result] {
+        searchSession.search(
+            searchText,
+            language: localization.resolvedLanguage,
+            localize: { localization.string($0) },
+            pageTitle: { $0.title(localization) }
+        )
+    }
+
+    private var searchField: some View {
+        SettingsSearchField(
+            text: $searchText,
+            placeholder: localization.string(.settingsSearchPlaceholder)
+        )
+        .frame(height: SettingsSidebarMetrics.searchFieldHeight)
+        .accessibilityLabel(localization.string(.settingsSearchPlaceholder))
+    }
+
+    @ViewBuilder
+    private var searchResultsList: some View {
+        let results = searchResults
+        let pageResults = results.filter { $0.entry == nil }
+        let settingResults = results.filter { $0.entry != nil }
+
+        ScrollView(.vertical, showsIndicators: true) {
+            LazyVStack(alignment: .leading, spacing: 2) {
+                if results.isEmpty {
+                    Text(localization.string(.settingsSearchNoResults))
+                        .font(.system(size: SettingsSidebarMetrics.searchResultTitleFontSize))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.top, 12)
+                } else {
+                    if results.first?.entry == nil {
+                        searchResultGroup(.settingsSearchPagesHeader, results: pageResults)
+                        searchResultGroup(.settingsSearchSettingsHeader, results: settingResults)
+                    } else {
+                        searchResultGroup(.settingsSearchSettingsHeader, results: settingResults)
+                        searchResultGroup(.settingsSearchPagesHeader, results: pageResults)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, SettingsSidebarMetrics.horizontalPadding)
+            .padding(.bottom, 8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    @ViewBuilder
+    private func searchResultGroup(
+        _ title: LocalizationKey,
+        results: [SettingsSearchIndex.Result]
+    ) -> some View {
+        if !results.isEmpty {
+            searchGroupHeader(localization.string(title))
+            ForEach(results) { result in
+                searchResultRow(result)
+            }
+        }
+    }
+
+    private func searchGroupHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.system(
+                size: SettingsSidebarMetrics.searchGroupHeaderFontSize,
+                weight: .semibold
+            ))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 8)
+            .padding(.top, 10)
+            .padding(.bottom, 2)
+    }
+
+    @ViewBuilder
+    private func searchResultRow(_ result: SettingsSearchIndex.Result) -> some View {
+        let isSelected = navigation.selectedSection == result.section
+
+        return Button {
+            selectSearchResult(result)
+        } label: {
+            HStack(spacing: SettingsSidebarMetrics.iconTextSpacing) {
+                if let entry = result.entry {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(localization.string(entry.title))
+                            .font(.system(size: SettingsSidebarMetrics.searchResultTitleFontSize))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        HStack(spacing: 4) {
+                            if entry.isGroup {
+                                Text(localization.string(.settingsSearchGroupBadge))
+                                    .font(.system(
+                                        size: SettingsSidebarMetrics.searchResultBreadcrumbFontSize,
+                                        weight: .semibold
+                                    ))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            Text(result.section.title(localization))
+                                .font(.system(
+                                    size: SettingsSidebarMetrics.searchResultBreadcrumbFontSize
+                                ))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        if let prerequisite = entry.prerequisite {
+                            Text(localization.format(
+                                .settingsSearchPrerequisite,
+                                localization.string(prerequisite.parent),
+                                localization.string(prerequisite.option)
+                            ))
+                            .font(.system(size: SettingsSidebarMetrics.searchResultBreadcrumbFontSize))
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, SettingsSidebarMetrics.horizontalPadding)
-                    .padding(.bottom, 6)
-                }
-                .onAppear { revealSelection(proxy, animated: false) }
-                // macOS 13-compatible single-parameter onChange closures.
-                .onChange(of: navigation.selectedSection) { _ in revealSelection(proxy) }
-                .onChange(of: navigation.selectedSubtopic) { _ in revealSelection(proxy) }
-            }
-
-            // Subtle system hairline between the scrolling folders and the
-            // pinned app-wide group.
-            Rectangle()
-                .fill(Color(nsColor: .separatorColor))
-                .frame(height: 1 / max(NSScreen.main?.backingScaleFactor ?? 2, 1))
-                .opacity(0.6)
-                .padding(.horizontal, SettingsSidebarMetrics.groupSeparatorInset)
-
-            // The panel and app-wide pages are pinned as plain rows, exactly
-            // like the old fixed footer: they never scroll and cannot be
-            // collapsed.
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(SettingsSidebarGroup.pinnedGroup.items) { item in
-                    pinnedRow(item)
+                    Spacer(minLength: 4)
+                } else {
+                    SettingsIcon(
+                        glyph: result.section.glyph,
+                        tint: result.section.tint,
+                        size: SettingsSidebarMetrics.tileSize
+                    )
+                    Text(result.section.title(localization))
+                        .font(.system(
+                            size: SettingsSidebarMetrics.searchResultTitleFontSize,
+                            weight: .medium
+                        ))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
                 }
             }
-            .padding(.horizontal, SettingsSidebarMetrics.horizontalPadding)
-            .padding(.vertical, SettingsSidebarMetrics.pinnedGroupVerticalPadding)
-            .padding(.bottom, 2)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .frame(minHeight: SettingsSidebarMetrics.searchResultRowHeight)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(
+                    cornerRadius: SettingsSidebarMetrics.pageRowCornerRadius,
+                    style: .continuous
+                )
+                .fill(isSelected ? selectionFill : Color.clear)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .help(result.entry.map { localization.string($0.title) }
+            ?? result.section.title(localization))
+    }
+
+    private func selectSearchResult(_ result: SettingsSearchIndex.Result) {
+        // Deep-scroll to the setting's group/segment on its page. The page
+        // reads this through the shared environment model, so the section
+        // change and the scroll land in the same commit.
+        searchReveal.post(result.entry?.reveal)
+        // Keep the query and the result list visible, like System Settings:
+        // selecting one result only changes the detail page, so the user can
+        // step through the other matches without retyping.
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: SettingsSidebarMetrics.expandAnimationDuration)) {
+            navigation.apply(section: result.section)
         }
     }
 
@@ -418,7 +620,7 @@ struct SettingsView: View {
             HStack(spacing: 0) {
                 Text(item.title(localization))
                     .font(.system(
-                        size: SettingsSidebarMetrics.subtopicFontSize,
+                        size: SettingsSidebarMetrics.pageRowFontSize,
                         weight: isSelected ? .medium : .regular
                     ))
                     .foregroundStyle(isSelected ? Color.primary : Color.secondary)
@@ -443,18 +645,18 @@ struct SettingsView: View {
                         .fixedSize()
                 }
             }
-            .padding(.horizontal, SettingsSidebarMetrics.subtopicRowHorizontalPadding)
-            .frame(minHeight: SettingsSidebarMetrics.subtopicRowHeight)
+            .padding(.horizontal, SettingsSidebarMetrics.pageRowHorizontalPadding)
+            .frame(minHeight: SettingsSidebarMetrics.pageRowHeight)
             .background(
                 RoundedRectangle(
-                    cornerRadius: SettingsSidebarMetrics.subtopicCornerRadius,
+                    cornerRadius: SettingsSidebarMetrics.pageRowCornerRadius,
                     style: .continuous
                 )
                 .fill(isSelected ? selectionFill : Color.clear)
             )
             // Inset the whole row (background included) so the highlight never
             // spans the full sidebar and the text nests under its folder.
-            .padding(.leading, SettingsSidebarMetrics.subtopicIndent)
+            .padding(.leading, SettingsSidebarMetrics.pageRowIndent)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -511,7 +713,13 @@ struct SettingsView: View {
                 inputSourceController: inputSourceController,
                 previewIsDark: previewIsDarkBinding,
                 onShowIconGuide: onShowIconGuide,
-                subtopic: subtopicIfSelectionMatches(.appIcon)
+                peekPendingMenuBarInstanceID: peekPendingMenuBarInstanceID,
+                consumePendingMenuBarInstance: consumePendingMenuBarInstance
+            )
+        case .dock:
+            DockSectionView(
+                store: store,
+                statusStore: statusStore
             )
         case .battery:
             BatterySectionView(
@@ -519,8 +727,7 @@ struct SettingsView: View {
                 statusStore: statusStore,
                 previewIsDark: previewIsDarkBinding,
                 chargeToFullNow: chargeToFullNow,
-                legacyChargeLimit: legacyChargeLimit,
-                subtopic: subtopicIfSelectionMatches(.battery)
+                legacyChargeLimit: legacyChargeLimit
             )
         case .keepAwake:
             QuickActionsSectionView(store: store)
@@ -537,15 +744,13 @@ struct SettingsView: View {
                 statusStore: statusStore,
                 bluetoothDevices: statusStore.bluetoothDevices,
                 appleDeviceDiscovery: statusStore.appleDeviceDiscovery,
-                previewIsDark: previewIsDarkBinding,
-                subtopic: subtopicIfSelectionMatches(.bluetooth)
+                previewIsDark: previewIsDarkBinding
             )
         case .audio:
             AudioSectionView(
                 store: store,
                 statusStore: statusStore,
-                previewIsDark: previewIsDarkBinding,
-                subtopic: subtopicIfSelectionMatches(.audio)
+                previewIsDark: previewIsDarkBinding
             )
         case .brightness:
             BrightnessSectionView(store: store, statusStore: statusStore)
@@ -556,6 +761,12 @@ struct SettingsView: View {
                 store: store,
                 statusStore: statusStore,
                 hardware: statusStore.hardwareMetrics
+            )
+        case .colors:
+            ColorsSectionView(
+                store: store,
+                statusStore: statusStore,
+                previewIsDark: previewIsDarkBinding
             )
         case .popover:
             PopoverSectionView(store: store, statusStore: statusStore)
@@ -575,20 +786,12 @@ struct SettingsView: View {
                 statusStore: statusStore,
                 localization: localization,
                 previewIsDark: previewIsDarkBinding,
+                peekPendingMenuBarInstanceID: peekPendingMenuBarInstanceID,
                 consumePendingMenuBarInstance: consumePendingMenuBarInstance
             )
         case .about:
             AboutSectionView()
         }
-    }
-
-    /// Reveals the active subtopic only when it belongs to the given section,
-    /// so a single-pane or cross-category selection never bleeds into detail.
-    private func subtopicIfSelectionMatches(_ section: Section) -> SettingsSubtopic? {
-        guard let selected = navigation.selectedSubtopic, selected.section == section else {
-            return nil
-        }
-        return selected
     }
 
     static let sidebarWidth: CGFloat = 196

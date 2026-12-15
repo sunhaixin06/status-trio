@@ -25,25 +25,52 @@ enum KeepAwakeHelperStatus {
 struct QuickActionsSectionView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject private var helper: PrivilegedHelperManager = .shared
+    @ObservedObject private var personal = PersonalActions.shared
     @EnvironmentObject private var localization: Localization
 
     private var sectionEnabled: Bool {
         store.enabledPopupSections.contains(.quickActions)
     }
 
+    /// Keyboard cleaning is the one action whose tile needs a system grant.
+    /// The notice only matters while it is checked in the list.
+    private var needsAccessibilityNotice: Bool {
+        store.isQuickActionEnabled(.cleanKeyboard) && !personal.accessibilityGranted
+    }
+
     var body: some View {
         SettingsPage {
+            if needsAccessibilityNotice { accessibilityNotice }
             panelGroup
             actionsGroup
             lidOptionsGroup
         }
-        .onAppear { helper.refreshForApprovalSettings() }
+        .onAppear {
+            helper.refreshForApprovalSettings()
+            personal.refreshPermissions()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            // The grant is toggled in System Settings; re-read on return.
+            personal.refreshPermissions()
+        }
+    }
+
+    private var accessibilityNotice: some View {
+        SettingsPermissionNotice(
+            title: localization.string(.personalPermissionTitle),
+            description: .personalPermission,
+            buttonKey: .personalPermissionOpen,
+            action: { AccessibilityPermission.openSettings() }
+        )
     }
 
     // MARK: - Panel section
 
     private var panelGroup: some View {
-        SettingsGroup(localization.string(.settingsPopupOrderQuickActions)) {
+        SettingsGroup(
+            localization.string(.settingsPopupOrderQuickActions),
+            revealID: "keepAwake.group.panel"
+        ) {
             SettingsToggleRow(
                 symbol: "square.grid.2x2",
                 tint: .indigo,
@@ -92,6 +119,16 @@ struct QuickActionsSectionView: View {
                 .settingsMenuPickerWidth()
                 .accessibilityIdentifier("quickActions.tileHeight")
             }
+
+            SettingsDivider()
+
+            SettingsToggleRow(
+                symbol: "circle.lefthalf.filled",
+                tint: .indigo,
+                title: localization.string(.settingsQuickActionsAppearanceKeepsAutomatic),
+                subtitle: localization.string(.settingsQuickActionsAppearanceKeepsAutomaticDescription),
+                isOn: $store.appearanceToggleKeepsAutomatic
+            )
         }
     }
 
@@ -101,10 +138,10 @@ struct QuickActionsSectionView: View {
     /// shows it, dragging rearranges the list. There is no separate "library"
     /// and no second list to keep in sync.
     private var actionsGroup: some View {
-        SettingsGroup(
-            localization.string(.settingsQuickActionsList),
+        SettingsGroup(localization.string(.settingsQuickActionsList),
             titleHint: localization.string(.settingsReorderHint),
-            footnote: localization.string(.settingsQuickActionsListHint)
+            footnote: localization.string(.settingsQuickActionsListHint),
+            revealID: "keepAwake.group.actions"
         ) {
             SettingsCustomRow {
                 List {
@@ -164,7 +201,8 @@ struct QuickActionsSectionView: View {
     private var lidOptionsGroup: some View {
         SettingsGroup(
             localization.string(.quickActionsLidSleep),
-            footnote: localization.string(.settingsKeepAwakeOnlyLid)
+            footnote: localization.string(.settingsKeepAwakeOnlyLid),
+            revealID: "keepAwake.group.lid"
         ) {
             SettingsToggleRow(
                 symbol: "powerplug",

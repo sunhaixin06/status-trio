@@ -60,7 +60,7 @@ struct NetworkStatusView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .accessibilityLabel(state.accessibilityLabel)
             .accessibilityValue(state.accessibilityValue)
 
@@ -79,7 +79,7 @@ struct NetworkStatusView: View {
                         size: PanelSummaryActionMetrics.actionSlot
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
             }
@@ -89,7 +89,7 @@ struct NetworkStatusView: View {
                     PanelActionGlyph(systemName: "gearshape", size: PanelSummaryActionMetrics.actionSlot)
                 }
                 .labelStyle(.iconOnly)
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .foregroundStyle(.secondary)
                 .help(localization.string(isWired ? .ethernetActionOpenSettings : .wifiActionOpenSettings))
                 .accessibilityLabel(
@@ -124,7 +124,7 @@ struct NetworkStatusView: View {
         } label: {
             PanelActionGlyph(systemName: "power", size: PanelSummaryActionMetrics.actionSlot)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .foregroundStyle(wifiPowerIsOn ? DIYPalette.signal(scheme) : Color.secondary)
         .disabled(!wifiPowerCanSet)
         .help(

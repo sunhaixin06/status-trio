@@ -68,7 +68,7 @@ struct QuickActionTilePresentation: Equatable {
             return controlsLowPowerMode
         case .highPowerMode:
             return highPowerMode.isSupported || highPowerMode.needsHelperUpdate
-        case .appearanceMode, .nightShift, .lockScreen, .screenSaver, .cleanScreen:
+        case .appearanceMode, .nightShift, .lockScreen, .screenSaver, .cleanScreen, .cleanKeyboard:
             // Offered actions always render; when the private entry points are
             // missing the tile explains that the Mac cannot act instead of
             // silently disappearing from a user-arranged grid.
@@ -252,6 +252,18 @@ struct QuickActionTilePresentation: Equatable {
                 localization: localization
             )
         case .cleanScreen:
+            return systemToggle(
+                action: action,
+                isOn: personal.isOn(action),
+                isSupported: true,
+                isApplying: false,
+                failed: false,
+                localization: localization
+            )
+        case .cleanKeyboard:
+            guard personal.accessibilityGranted else {
+                return permissionNeeded(action: action, localization: localization)
+            }
             return systemToggle(
                 action: action,
                 isOn: personal.isOn(action),
@@ -480,6 +492,30 @@ struct QuickActionTilePresentation: Equatable {
         )
     }
 
+    /// The action is offered but its system grant is missing. The tile stays
+    /// clickable: clicking raises the system prompt (or points at Settings),
+    /// so a disabled tile would hide the only way to fix it.
+    static func permissionNeeded(
+        action: QuickActionID,
+        localization: Localization
+    ) -> QuickActionTilePresentation {
+        let title = localization.string(action.titleKey)
+        let subtitle = localization.string(.personalPermissionShort)
+        return QuickActionTilePresentation(
+            action: action,
+            title: title,
+            shortTitle: localization.string(action.shortTitleKey),
+            subtitle: subtitle,
+            isOn: false,
+            isEnabled: true,
+            isApplying: false,
+            unavailableReason: nil,
+            help: [title, localization.string(.personalPermission)]
+                .filter { !$0.isEmpty }.joined(separator: "\n"),
+            accessibilityValue: subtitle
+        )
+    }
+
     private static func momentary(
         action: QuickActionID,
         isAvailable: Bool,
@@ -556,7 +592,7 @@ struct QuickActionGridLayout: Layout {
 
     init(
         columns: QuickActionColumns = .four,
-        tileHeight: QuickActionTileHeight = .loose
+        tileHeight: QuickActionTileHeight = .standard
     ) {
         self.columns = columns
         self.tileHeight = tileHeight

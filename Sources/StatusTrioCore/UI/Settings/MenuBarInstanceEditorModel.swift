@@ -7,10 +7,35 @@ import Foundation
 final class MenuBarInstanceEditorModel: ObservableObject {
     @Published var instance: MenuBarInstance
     private let store: SettingsStore
+    /// The live battery state the "跟随数据源" colour is resolved from. The
+    /// inspector shows the same colour the enabled instance paints, including
+    /// charging / low-power / critical, so it must not be a frozen sample.
+    private var liveBattery: BatteryStatus = .placeholder
+    private var liveHighPowerMode = false
 
     init(instance: MenuBarInstance, store: SettingsStore) {
         self.instance = instance
         self.store = store
+    }
+
+    /// The battery state ring and menu bar both use to resolve the battery
+    /// status colour.
+    var batteryContext: MenuBarBatteryContext {
+        MenuBarBatteryContext(
+            battery: liveBattery,
+            isHighPowerMode: liveHighPowerMode,
+            options: store.batteryIconOptions
+        )
+    }
+
+    /// Adopt a fresh status snapshot. Re-emits only when the battery state or
+    /// the power mode actually changed, so ordinary status ticks do not rebuild
+    /// the editor page.
+    func updateLiveBattery(_ battery: BatteryStatus, isHighPowerMode: Bool) {
+        guard liveBattery != battery || liveHighPowerMode != isHighPowerMode else { return }
+        liveBattery = battery
+        liveHighPowerMode = isHighPowerMode
+        objectWillChange.send()
     }
 
     func persist() {
@@ -27,17 +52,21 @@ final class MenuBarInstanceEditorModel: ObservableObject {
     // MARK: - Layout
 
     func setLayoutMode(_ mode: MenuBarLayoutMode) {
-        let wasAsymmetric = instance.layoutMode == .doubleLineLargeTop
-            || instance.layoutMode == .doubleLineLargeBottom
+        guard let current = instance.content.lines else { return }
+        let wasAsymmetric = current.layoutMode == .doubleLineLargeTop
+            || current.layoutMode == .doubleLineLargeBottom
         let isAsymmetric = mode == .doubleLineLargeTop
             || mode == .doubleLineLargeBottom
-        instance.layoutMode = mode
-        // 上大下小/上小下大 define a font pair for both rows. Clear any explicit
-        // per-row sizes when entering or leaving those modes so neither row keeps
-        // the previous layout's size; the renderer then uses the new defaults.
-        if wasAsymmetric || isAsymmetric {
-            instance.top?.fontSize = nil
-            instance.bottom?.fontSize = nil
+        mutateLineContent { lines in
+            lines.layoutMode = mode
+            // 上大下小/上小下大 define a font pair for both rows. Clear any
+            // explicit per-row sizes when entering or leaving those modes so
+            // neither row keeps the previous layout's size; the renderer then
+            // uses the new defaults.
+            if wasAsymmetric || isAsymmetric {
+                lines.top?.fontSize = nil
+                lines.bottom?.fontSize = nil
+            }
         }
         persist()
     }
@@ -48,21 +77,6 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         guard let hardware = MenuBarMetricRegistry.hardwareMetricID(for: metric),
               let collector = CollectionCollector.collector(for: hardware) else { return nil }
         return store.hardwareCadenceSeconds(for: collector, context: .background)
-    }
-
-    /// Representative data-source colour for a line, used by the colour well
-    /// when the line is set to 跟随数据源.
-    func dataSourceColor(for slot: MenuBarLineSlot) -> ColorValue? {
-        guard let metric = elements(slot: slot).compactMap({ element in
-            if case .metric(let metric) = element.content { return metric }
-            return nil
-        }).first else { return nil }
-        guard let color = MenuBarMetricColorResolver.sourceColor(
-            for: metric,
-            overrides: store.hardwareMonitorMetricColors,
-            batteryLevel: nil
-        ) else { return nil }
-        return ColorValue(red: color.red, green: color.green, blue: color.blue, alpha: color.alpha)
     }
 
     // MARK: - Element editing
@@ -142,12 +156,40 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         }
     }
 
-    func dataSourceColor(for element: MenuBarElement) -> ColorValue? {
+    /// Per-element point size. `nil` clears the override and follows the row.
+    func setElementFontSize(_ size: Double?, elementID: UUID, slot: MenuBarLineSlot) {
+        mutateLine(slot) { line in
+            guard let index = line.elements.firstIndex(where: { $0.id == elementID }) else { return }
+            line.elements[index].fontSize = size.map { MenuBarElement.clampedFontSize($0) }
+        }
+    }
+
+    /// Per-element bold face. `nil` clears the override and follows the row.
+    func setElementBold(_ bold: Bool?, elementID: UUID, slot: MenuBarLineSlot) {
+        mutateLine(slot) { line in
+            guard let index = line.elements.firstIndex(where: { $0.id == elementID }) else { return }
+            line.elements[index].isBold = bold
+        }
+    }
+
+    /// Per-element monospaced-digit choice. `nil` clears the override.
+    func setElementMonospacedDigits(_ on: Bool?, elementID: UUID, slot: MenuBarLineSlot) {
+        mutateLine(slot) { line in
+            guard let index = line.elements.firstIndex(where: { $0.id == elementID }) else { return }
+            line.elements[index].usesMonospacedDigits = on
+        }
+    }
+
+    /// Representative data-source colour for an element, used by the colour
+    /// well when it is set to 跟随数据源. The battery resolves through the same
+    /// status palette as the icon ring; other metrics reuse their ring colour.
+    func dataSourceColor(for element: MenuBarElement, darkAppearance: Bool) -> ColorValue? {
         guard case .metric(let metric) = element.content else { return nil }
         guard let color = MenuBarMetricColorResolver.sourceColor(
             for: metric,
             overrides: store.hardwareMonitorMetricColors,
-            batteryLevel: nil
+            batteryContext: batteryContext,
+            darkAppearance: darkAppearance
         ) else { return nil }
         return ColorValue(red: color.red, green: color.green, blue: color.blue, alpha: color.alpha)
     }
@@ -175,8 +217,8 @@ final class MenuBarInstanceEditorModel: ObservableObject {
 
     func elements(slot: MenuBarLineSlot) -> [MenuBarElement] {
         switch slot {
-        case .top: return instance.top?.elements ?? []
-        case .bottom: return instance.bottom?.elements ?? []
+        case .top: return lineContent.top?.elements ?? []
+        case .bottom: return lineContent.bottom?.elements ?? []
         }
     }
 
@@ -188,7 +230,7 @@ final class MenuBarInstanceEditorModel: ObservableObject {
     func setMonospacedDigits(_ on: Bool, slot: MenuBarLineSlot) { mutateLine(slot) { $0.usesMonospacedDigits = on } }
     func setFontSize(_ size: Double?, slot: MenuBarLineSlot) {
         mutateLine(slot) { line in
-            line.fontSize = size.map { min(18, max(8, $0)) }
+            line.fontSize = size.map { MenuBarElement.clampedFontSize($0) }
         }
     }
 
@@ -201,7 +243,7 @@ final class MenuBarInstanceEditorModel: ObservableObject {
     }
 
     func setLeadingIcon(_ icon: MenuBarIconSpec?) {
-        instance.leadingIcon = icon
+        mutateLineContent { $0.leadingIcon = icon }
         persist()
     }
 
@@ -217,21 +259,14 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         mutateLine(slot) { $0.leadingIconColor = color }
     }
 
-    func setMinimumWidth(_ width: Double) {
-        instance.minimumWidth = width <= 0 ? nil : min(400, max(20, width))
-        persist()
-    }
-
-    func setPadding(inner: Double, outer: Double) {
-        instance.innerPadding = min(24, max(0, inner))
-        instance.outerMargin = min(24, max(0, outer))
-        persist()
-    }
-
-    func setActivation(click: InstanceActivation, hover: InstanceActivation, rightClick: InstanceRightClick) {
-        instance.clickAction = click
-        instance.hoverAction = hover
-        instance.rightClick = rightClick
+    /// Adopts an edit produced by `MenuBarInstanceInteractionGroup`.
+    ///
+    /// The shared group already clamps and rounds its values, so this only takes
+    /// the edited copy and writes it back; `persist()` still lets the list's
+    /// visibility switch win over the editor's copy.
+    func applyInteractionChange(_ updated: MenuBarInstance) {
+        guard updated.id == instance.id else { return }
+        instance = updated
         persist()
     }
 
@@ -267,7 +302,8 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         let input = MenuBarRenderInput(
             instance: instance,
             readings: readings,
-            colorOverrides: store.hardwareMonitorMetricColors
+            colorOverrides: store.hardwareMonitorMetricColors,
+            batteryContext: .preview(options: store.batteryIconOptions)
         )
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua) ?? NSAppearance(named: .aqua)!
         return MenuBarInstanceRenderer.render(input, appearance: appearance, scale: 2)
@@ -290,16 +326,32 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
+    /// The text payload being edited. The line editor only hosts text
+    /// instances; a ring instance reads as the empty default so nothing is
+    /// fabricated, and `mutateLineContent` leaves it untouched.
+    var lineContent: MenuBarLineContent {
+        instance.content.lines ?? MenuBarLineContent()
+    }
+
+    private func mutateLineContent(_ body: (inout MenuBarLineContent) -> Void) {
+        guard var lines = instance.content.lines else { return }
+        body(&lines)
+        guard lines != instance.content.lines else { return }
+        instance.content = .lines(lines)
+    }
+
     private func mutateLine(_ slot: MenuBarLineSlot, persist shouldPersist: Bool = true, _ body: (inout MenuBarLine) -> Void) {
-        switch slot {
-        case .top:
-            var line = instance.top ?? MenuBarLine()
-            body(&line)
-            instance.top = line
-        case .bottom:
-            var line = instance.bottom ?? MenuBarLine()
-            body(&line)
-            instance.bottom = line
+        mutateLineContent { lines in
+            switch slot {
+            case .top:
+                var line = lines.top ?? MenuBarLine()
+                body(&line)
+                lines.top = line
+            case .bottom:
+                var line = lines.bottom ?? MenuBarLine()
+                body(&line)
+                lines.bottom = line
+            }
         }
         if shouldPersist { persist() }
     }

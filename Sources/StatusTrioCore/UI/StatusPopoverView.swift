@@ -310,6 +310,7 @@ struct StatusPopoverView: View {
                 actions: panel.settings.quickActionIDs,
                 columns: panel.settings.quickActionColumns,
                 tileHeight: panel.settings.quickActionTileHeight,
+                appearanceToggleKeepsAutomatic: panel.settings.appearanceToggleKeepsAutomatic,
                 controlsLowPowerMode: panel.settings.controlsLowPowerMode,
                 helperIsReady: helper.isReady,
                 isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower
@@ -362,7 +363,8 @@ struct StatusPopoverView: View {
                 scrollTargets: scrollTargets,
                 onOpenSoundSettings: openSoundSettings,
                 fillColor: levelSliderFillColor,
-                matchesBrightnessThickness: panel.panelLevelSliderMatchesBrightnessThickness
+                matchesBrightnessThickness: panel.panelLevelSliderMatchesBrightnessThickness,
+                onOutputRowHeightsChange: { panel.recordOutputRowHeights($0) }
             )
         case .brightness:
             BrightnessControlsView(
@@ -409,7 +411,8 @@ struct StatusPopoverView: View {
                                        hardwareTemperatureMonitoringEnabled: panel.hardwareTemperatureMonitoringEnabled,
                                        hardwareRingSplitGapProgress: panel.hardwareRingSplitGapProgress,
                                        summaryMetrics: panel.enabledHardwareSummaryMetrics,
-                                       speedUnitStyle: panel.hardwareSpeedUnitStyle)
+                                       speedUnitStyle: panel.hardwareSpeedUnitStyle,
+                                       temperatureUnitStyle: panel.hardwareTemperatureUnitStyle)
         }
     }
 

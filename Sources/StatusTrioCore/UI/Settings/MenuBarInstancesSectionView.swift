@@ -15,6 +15,9 @@ struct MenuBarInstancesSectionView: View {
     let statusStore: SystemStatusStore
     let localization: Localization
     @Binding var previewIsDark: Bool
+    /// Returns the queued instance without clearing it. Only this page's text
+    /// rows may consume it; a ring link belongs to the App Icon page.
+    var peekPendingMenuBarInstanceID: () -> UUID? = { nil }
     var consumePendingMenuBarInstance: () -> UUID? = { nil }
 
     @State private var selectedID: UUID?
@@ -40,17 +43,11 @@ struct MenuBarInstancesSectionView: View {
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
-            if let id = consumePendingMenuBarInstance(),
-               store.menuBarInstances.instances.contains(where: { $0.id == id }) {
-                selectedID = id
-            }
+            applyPendingInstance()
             synchronizeSelection()
         }
         .onReceive(NotificationCenter.default.publisher(for: .settingsSelectSection)) { _ in
-            if let id = consumePendingMenuBarInstance(),
-               store.menuBarInstances.instances.contains(where: { $0.id == id }) {
-                selectedID = id
-            }
+            applyPendingInstance()
         }
         .onChange(of: store.menuBarInstances) { _ in synchronizeSelection() }
         .onChange(of: selectedID) { _ in rebuildModel() }
@@ -83,7 +80,10 @@ struct MenuBarInstancesSectionView: View {
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.secondary)
 
-                Text("\(listModel.instances.count)")
+                // The ceiling is shared by every instance kind, including the
+                // ring rows this page hides, so the header and `canAdd` use the
+                // same total instead of the visible text-only count.
+                Text("\(listModel.totalCount) / \(MenuBarInstancesListModel.limit)")
                     .font(.system(size: 10.5))
                     .monospacedDigit()
                     .foregroundStyle(.tertiary)
@@ -98,11 +98,26 @@ struct MenuBarInstancesSectionView: View {
                 }
                 .buttonStyle(.borderless)
                 .disabled(!listModel.canAdd)
-                .help(L(.menuBarEditorNewBlankInstance))
+                .help(
+                    listModel.canAdd
+                        ? L(.menuBarEditorNewBlankInstance)
+                        : L(.menuBarEditorInstanceLimit)
+                )
                 .accessibilityLabel(L(.menuBarEditorNewBlankInstance))
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
+
+            if !listModel.canAdd {
+                Divider()
+                Text(L(.menuBarEditorInstanceLimit))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .settingsRowAnchor("menuBarInstances.limitHint")
+            }
 
             Divider()
 
@@ -179,7 +194,10 @@ struct MenuBarInstancesSectionView: View {
             }
             .disabled(index == 0)
             Button(L(.menuBarEditorMoveDown)) {
-                listModel.move(from: index, to: index + 1)
+                // `move` takes the `onMove` insertion index in the list before
+                // the removal: one step down is past the following row, i.e.
+                // `index + 2`, not `index + 1`.
+                listModel.move(from: index, to: index + 2)
             }
             .disabled(index >= lastIndex)
             Divider()
@@ -225,8 +243,13 @@ struct MenuBarInstancesSectionView: View {
                     localization: localization
                 )
             }) {
-                MenuBarInstanceEditorView(model: model, localization: localization)
+                MenuBarInstanceEditorView(
+                    model: model,
+                    statusStore: statusStore,
+                    localization: localization
+                )
                     .id(model.instance.id)
+                    .settingsRowAnchor("menuBarInstances.editor.\(model.instance.id.uuidString)")
             }
         } else {
             VStack(spacing: 12) {
@@ -245,118 +268,116 @@ struct MenuBarInstancesSectionView: View {
                 .disabled(!listModel.canAdd)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .settingsRowAnchor("menuBarInstances.editor.empty")
         }
     }
 
     // MARK: - Mutations
 
     private func exportInstance(_ instance: MenuBarInstance) {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.json]
-        panel.canCreateDirectories = true
         let base = MenuBarInstanceNaming.displayName(for: instance, localization: localization)
             .replacingOccurrences(of: "/", with: "-")
             .replacingOccurrences(of: ":", with: "-")
-        panel.nameFieldStringValue = "\(base).statustrio-instance.json"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            let data = try MenuBarInstanceTransfer.encode(instance)
-            try data.write(to: url, options: .atomic)
-        } catch {
-            presentTransferError(title: L(.menuBarEditorExportFailed), error: error)
+        MenuBarInstanceTransferService.exportDocument(
+            suggestedName: "\(base).statustrio-instance.json",
+            store: store,
+            localization: localization
+        ) {
+            try MenuBarInstanceTransfer.encode(instance)
         }
     }
 
     private func exportAllInstances() {
         guard !listModel.instances.isEmpty else { return }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.json]
-        panel.canCreateDirectories = true
-        panel.nameFieldStringValue = "Status Trio Menu Bar Instances.statustrio-instances.json"
-        panel.applyStatusTrioAppearance(store.statusTrioAppearance)
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            let data = try MenuBarInstanceTransfer.encodeAll(listModel.instances)
-            try data.write(to: url, options: .atomic)
-        } catch {
-            presentTransferError(title: L(.menuBarEditorExportFailed), error: error)
+        MenuBarInstanceTransferService.exportDocument(
+            suggestedName: "Status Trio Menu Bar Instances.statustrio-instances.json",
+            store: store,
+            localization: localization
+        ) {
+            try MenuBarInstanceTransfer.encodeAll(listModel.instances)
         }
     }
 
     private func importInstances() {
         guard listModel.canAdd else {
-            let alert = NSAlert()
-            alert.messageText = L(.menuBarEditorImportFailed)
-            alert.informativeText = L(.menuBarEditorInstanceLimit)
-            alert.alertStyle = .warning
-            alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
+            MenuBarInstanceTransferService.presentWarning(
+                title: L(.menuBarEditorImportFailed),
+                message: L(.menuBarEditorInstanceLimit),
+                store: store
+            )
             return
         }
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.json]
-        panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
-        panel.applyStatusTrioAppearance(store.statusTrioAppearance)
-        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
-
-        var decoded: [MenuBarInstance] = []
-        var failures = 0
-        var unreadable = 0
-        for url in panel.urls {
-            do {
-                let data = try Data(contentsOf: url)
-                let result = try MenuBarInstanceTransfer.decodeAllLenient(data)
-                decoded.append(contentsOf: result.instances)
-                unreadable += result.skipped
-            } catch {
-                failures += 1
-            }
+        guard let scan = MenuBarInstanceTransferService.chooseAndDecode(store: store) else {
+            return
         }
+        let decoded = scan.instances
+        let failures = scan.failedFiles
+        let unreadable = scan.unreadableEntries
         if decoded.isEmpty {
-            let alert = NSAlert()
-            alert.messageText = L(.menuBarEditorImportFailed)
-            alert.informativeText = L(.menuBarEditorImportInvalidFiles)
-            alert.alertStyle = .warning
-            alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
+            MenuBarInstanceTransferService.presentWarning(
+                title: L(.menuBarEditorImportFailed),
+                message: L(.menuBarEditorImportInvalidFiles),
+                store: store
+            )
             return
         }
 
-        let remaining = max(0, MenuBarInstancesListModel.limit - listModel.instances.count)
+        // The ceiling is shared with the hidden ring instances, so use the
+        // store's full count instead of the text-only rows.
+        let remaining = max(
+            0,
+            MenuBarInstancesListModel.limit - store.menuBarInstances.instances.count
+        )
         let accepted = Array(decoded.prefix(remaining))
         let skipped = max(0, decoded.count - accepted.count)
         var existingNames = Set(store.menuBarInstances.instances.map {
             MenuBarInstanceNaming.displayName(for: $0, localization: localization)
         })
-        var lastImportedID: UUID?
+        // A ring instance is listed on the App Icon page, not here. Importing
+        // one still succeeds, so the summary must say where it went instead of
+        // leaving the click with no visible result.
+        var lastImportedTextID: UUID?
+        var importedRingCount = 0
         for var instance in accepted {
+            let isRing = instance.content.isRing
             instance.id = UUID()
             instance.presetID = nil
             instance.nameOverride = nil
             instance.name = uniqueImportedName(for: instance.name, existing: &existingNames)
             if let imported = listModel.importInstance(instance) {
-                lastImportedID = imported.id
+                if isRing {
+                    importedRingCount += 1
+                } else {
+                    lastImportedTextID = imported.id
+                }
             }
         }
-        if let lastImportedID { selectedID = lastImportedID }
+        if let lastImportedTextID { selectedID = lastImportedTextID }
 
-        if failures > 0 || skipped > 0 || unreadable > 0 {
-            let alert = NSAlert()
-            alert.messageText = L(.menuBarEditorImportSummary)
+        if failures > 0 || skipped > 0 || unreadable > 0 || importedRingCount > 0 {
             var detail = String(
                 format: L(.menuBarEditorImportSummaryDetail),
                 accepted.count,
                 failures,
                 skipped
             )
+            if importedRingCount > 0 {
+                detail += "\n" + String(
+                    format: L(.menuBarEditorImportRingHint),
+                    importedRingCount
+                )
+            }
             if unreadable > 0 {
                 detail += "\n" + String(
                     format: L(.menuBarEditorImportUnreadableEntries),
                     unreadable
                 )
             }
-            alert.informativeText = detail
-            alert.alertStyle = .informational
-            alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
+            MenuBarInstanceTransferService.presentWarning(
+                title: L(.menuBarEditorImportSummary),
+                message: detail,
+                store: store
+            )
         }
     }
 
@@ -382,13 +403,6 @@ struct MenuBarInstancesSectionView: View {
         return unique
     }
 
-    private func presentTransferError(title: String, error: Error) {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = error.localizedDescription
-        alert.alertStyle = .warning
-        alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
-    }
 
     private func addBlankInstance() {
         guard listModel.canAdd else { return }
@@ -441,12 +455,24 @@ struct MenuBarInstancesSectionView: View {
 
     // MARK: - Selection
 
+    /// Consumes the queued deep link only when it targets a text row listed
+    /// here. A ring link belongs to the App Icon page; taking it here would
+    /// clear the request before that page can select the row.
+    private func applyPendingInstance() {
+        guard let id = peekPendingMenuBarInstanceID(),
+              listModel.instances.contains(where: { $0.id == id }) else {
+            return
+        }
+        _ = consumePendingMenuBarInstance()
+        selectedID = id
+    }
+
     private func synchronizeSelection() {
-        if let selectedID, store.menuBarInstances.instances.contains(where: { $0.id == selectedID }) {
+        if let selectedID, listModel.instances.contains(where: { $0.id == selectedID }) {
             if model == nil { rebuildModel() }
             return
         }
-        selectedID = store.menuBarInstances.instances.first?.id
+        selectedID = listModel.instances.first?.id
         rebuildModel()
     }
 

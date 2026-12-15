@@ -71,7 +71,8 @@ struct MenuBarRowCanvasView: View {
 
     private var elements: [MenuBarElement] { model.elements(slot: slot) }
     private var line: MenuBarLine? {
-        slot == .top ? model.instance.top : model.instance.bottom
+        let lines = model.instance.content.lines
+        return slot == .top ? lines?.top : lines?.bottom
     }
 
     private func L(_ key: LocalizationKey) -> String { localization.string(key) }
@@ -520,14 +521,23 @@ struct MenuBarLeadingIconPicker: View {
 
             Divider()
 
-            Button {
-                onChange(nil)
-                dismiss()
-            } label: {
-                Label(L(.menuBarEditorRemoveIcon), systemImage: "xmark.circle")
-                    .font(.system(size: 11))
+            HStack(spacing: 8) {
+                Button {
+                    onChange(nil)
+                    dismiss()
+                } label: {
+                    Label(L(.menuBarEditorRemoveIcon), systemImage: "xmark.circle")
+                        .font(.system(size: 11))
+                }
+                .buttonStyle(.borderless)
+
+                Spacer(minLength: 8)
+
+                Button(L(.menuBarEditorClose)) {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
             }
-            .buttonStyle(.borderless)
         }
         .padding(14)
         .frame(width: 380)
@@ -852,13 +862,14 @@ struct MenuBarElementPalette: View {
 
     private func L(_ key: LocalizationKey) -> String { localization.string(key) }
 
-    private var isDoubleLine: Bool { model.instance.layoutMode.isDoubleLine }
+    private var isDoubleLine: Bool { model.instance.content.lines?.layoutMode.isDoubleLine ?? false }
     private var targetSlot: MenuBarLineSlot { isDoubleLine ? selectedSlot : .top }
 
     var body: some View {
         SettingsGroup(
             L(.menuBarEditorLibrary),
-            footnote: L(.menuBarEditorPaletteHint)
+            footnote: L(.menuBarEditorPaletteHint),
+            revealID: SettingsSearchIndex.menuBarMetricPaletteReveal
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 if isDoubleLine {
@@ -1020,6 +1031,7 @@ extension MenuBarMetricID {
         case .cpuTemperature: return "thermometer.medium"
         case .gpuUsage: return "cpu.fill"
         case .gpuTemperature: return "thermometer.high"
+        case .batteryTemperature: return "thermometer.low"
         case .memoryUsage, .memoryUsed, .memoryFree, .memoryPressurePercent:
             return "memorychip"
         case .diskReadSpeed, .diskWriteSpeed, .diskTotalSpeed,

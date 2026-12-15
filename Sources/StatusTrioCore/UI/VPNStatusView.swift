@@ -48,7 +48,7 @@ struct VPNStatusView: View {
         } label: {
             PanelActionGlyph(systemName: "power", size: PanelSummaryActionMetrics.actionSlot)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .foregroundStyle(power.isOn ? DIYPalette.signal(scheme) : Color.secondary)
         .disabled(!power.canSetPower || power.isChanging)
         .help(power.isChanging

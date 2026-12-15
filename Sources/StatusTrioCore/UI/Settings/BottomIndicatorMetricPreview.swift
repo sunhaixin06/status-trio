@@ -42,8 +42,8 @@ enum BottomIndicatorMetricPreview {
             return MemoryPressureFooterMapper.state(level: .normal, percent: 25, style: style,
                                                     strokeScale: strokeScale, colors: pressureColors)
         }
-        let color = IconColorRole.custom(
-            baseColor ?? HardwareRingColorConfiguration.recommendedBaseColor(for: metric))
+        let base = baseColor ?? HardwareRingColorConfiguration.recommendedBaseColor(for: metric)
+        let color: IconColorRole = base.isPrimaryAdaptive ? .primary : .custom(base)
         let reading: (Double, HardwareMetricUnit) = switch metric {
         case .cpuTemperature, .gpuTemperature, .batteryTemperature: (52, .celsius)
         case .fan: (1800, .rpm)
@@ -63,13 +63,15 @@ enum BottomIndicatorMetricPreview {
         strokeScale: Double,
         baseColor: IconRGBA? = nil,
         pressureColors: HardwareRingColorConfiguration = .init(),
-        textScale: Double = StatusStrip.defaultMetricTextScale
+        textScale: Double = StatusStrip.defaultMetricTextScale,
+        shape: IconRingShape = .circle
     ) -> IconSceneState {
         let configuration = IconPresentationConfiguration(
             battery: .standard,
             connection: .standard,
             volume: VolumeIconOptions(displayStyle: style, ringStrokeScale: strokeScale),
-            bluetooth: .standard
+            bluetooth: .standard,
+            iconShape: shape
         )
         let base = IconPresentationMapper.scene(
             inputs: IconPresentationInputs(

@@ -36,6 +36,10 @@ struct HardwareRingStrip: View {
     var cpuCenterContent: HardwareRingCenterContent = .temperature
     var gpuCenterContent: HardwareRingCenterContent = .temperature
     var temperatureMonitoringEnabled: Bool = true
+    /// How the CPU/GPU ring centre spells temperature: "50°" (compact) or
+    /// "50°C" (full). Mirrors the menu-bar / Dock setting so every surface
+    /// agrees on the unit.
+    var temperatureUnitStyle: TemperatureUnitStyle = .compact
     /// Whether each ring's progress is split across the top gap (left half
     /// 0–50%, right half 50–100%) instead of the gap absorbing it (#375).
     var splitGapProgress: Bool = false
@@ -55,6 +59,7 @@ struct HardwareRingStrip: View {
     /// card can show the selected external total without per-frame filesystem
     /// work.
     @State private var externalVolumes: [DiskVolumeReading] = []
+    @State private var loadedExternalVolumes = false
     /// Pointer-enter glow so a clickable glass card reads as interactive
     /// (matches the quick-action tiles in QuickActionsCardView).
     @State private var hoveredSlot: HardwareRingSlot?
@@ -85,15 +90,25 @@ struct HardwareRingStrip: View {
             }
         }
         .task(id: showsSSDCapacity) {
-            // Only the visible SSD ring needs the one-shot volume lookup; a
-            // CPU-only or GPU-only strip must not touch the filesystem.
-            guard showsSSDCapacity else { return }
-            if disk.freeBytes == nil { disk = DiskCapacitySample.current() }
-            if externalVolumes.isEmpty { externalVolumes = DiskCapacityReader.externalVolumes() }
+            guard showsSSDCapacity, disk.totalBytes == nil else { return }
+            let capacity = await DiskCapacityReader.loadSummaryCapacity()
+            guard !Task.isCancelled else { return }
+            disk = capacity
+        }
+        .task(id: needsExternalVolumes) {
+            guard needsExternalVolumes, !loadedExternalVolumes else { return }
+            let volumes = await DiskCapacityReader.loadExternalVolumes()
+            guard !Task.isCancelled else { return }
+            externalVolumes = volumes
+            loadedExternalVolumes = true
         }
     }
 
     private var showsSSDCapacity: Bool { visibleSlots.contains(.ssd) }
+
+    private var needsExternalVolumes: Bool {
+        showsSSDCapacity && !ssdSelectedExternalPaths.isEmpty && (carded || ssdIncludeExternalInPercent)
+    }
 
     /// Capacity of the external volumes the user ticked, summed. Empty selection
     /// gives a zero total, so the SSD card shows no external footer by default.
@@ -289,7 +304,14 @@ struct HardwareRingStrip: View {
 
     private func temperatureText(_ id: HardwareMetricID) -> String {
         guard let sample = sample(id), let value = sample.value, value.isFinite else { return "--" }
-        return "\(Int(value.rounded()))°"
+        return Self.temperatureCenterText(value, style: temperatureUnitStyle)
+    }
+
+    /// The ring-centre temperature reading for the active unit style. Shared
+    /// with the menu-bar / Dock ring text so the panel cannot drift back to a
+    /// bare "91°" when the user picked the full "91°C" spelling.
+    static func temperatureCenterText(_ value: Double, style: TemperatureUnitStyle) -> String {
+        style.text(for: value)
     }
 
     /// Compact estimated CPU clock for the ring center, e.g. "3.2G".
@@ -405,17 +427,31 @@ struct AnimatedSceneIcon: View {
         }
     }
 
+    /// Splits a centre reading into the large numeric part and the small unit
+    /// suffix drawn as a superscript. Frequency ("3.2G"), "--" and other
+    /// readings return a nil unit and keep the plain centred treatment.
+    static func centerValueParts(_ center: String) -> (number: String, unit: String?) {
+        guard center.count > 1 else { return (center, nil) }
+        if center.hasSuffix("°C") {
+            return (String(center.dropLast(2)), "°C")
+        }
+        if center.hasSuffix("°") {
+            return (String(center.dropLast()), "°")
+        }
+        return (center, nil)
+    }
+
     @ViewBuilder
     private func centerValueText(side: CGFloat) -> some View {
         let fontSize = side * 0.285 * centerScale
-        if center.count > 1, center.hasSuffix("°") {
-            let number = String(center.dropLast())
-            Text(number)
+        let parts = Self.centerValueParts(center)
+        if let unit = parts.unit {
+            Text(parts.number)
                 .font(.system(size: fontSize, weight: .regular))
                 .monospacedDigit()
                 .foregroundStyle(.primary)
                 .overlay(alignment: .topTrailing) {
-                    Text("°")
+                    Text(unit)
                         .font(.system(size: fontSize * 0.5, weight: .regular))
                         .foregroundStyle(.primary)
                         .offset(x: fontSize * 0.35, y: -fontSize * 0.05)
@@ -431,7 +467,7 @@ struct AnimatedSceneIcon: View {
 
 /// Disk capacity for the SSD preview. `FileManager` volume keys are cheap enough
 /// to read once when the preview appears; no polling is added.
-struct DiskCapacitySample {
+struct DiskCapacitySample: Sendable {
     let usedFraction: Double?
     let freeBytes: Int64?
     let totalBytes: Int64?

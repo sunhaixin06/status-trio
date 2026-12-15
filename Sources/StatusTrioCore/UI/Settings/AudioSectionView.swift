@@ -5,9 +5,6 @@ struct AudioSectionView: View {
     @ObservedObject var store: SettingsStore
     let statusStore: SystemStatusStore
     @Binding var previewIsDark: Bool
-    /// When non-`nil` the pane shows only that leaf subtopic beneath the Audio
-    /// category; `nil` keeps the original full-pane layout.
-    var subtopic: SettingsSubtopic? = nil
     @EnvironmentObject private var localization: Localization
     /// The page renders device listings and control sources, never the live
     /// scalar. These slices skip scalar-only publishes so a volume drag in the
@@ -127,7 +124,10 @@ struct AudioSectionView: View {
     /// Quick show/hide of the audio modules (output volume and input) in the
     /// status panel.
     private var panelVisibilityGroup: some View {
-        SettingsGroup(localization.string(.settingsNetworkPanelGroup)) {
+        SettingsGroup(
+            localization.string(.settingsNetworkPanelGroup),
+            revealID: "audio.group.panel"
+        ) {
             SettingsToggleRow(
                 symbol: "speaker.wave.2",
                 tint: .cyan,
@@ -148,7 +148,10 @@ struct AudioSectionView: View {
     }
 
     private var volumeFeedbackGroup: some View {
-        SettingsGroup(localization.string(.settingsAudioVolumeFeedbackTitle)) {
+        SettingsGroup(
+            localization.string(.settingsAudioVolumeFeedbackTitle),
+            revealID: "audio.group.feedback"
+        ) {
             SettingsToggleRow(
                 symbol: "bell.and.waves.left.and.right.fill",
                 tint: .pink,
@@ -163,7 +166,10 @@ struct AudioSectionView: View {
     }
 
     private var volumeScrollGroup: some View {
-        SettingsGroup(localization.string(.settingsAudioVolumeScrollGroup)) {
+        SettingsGroup(
+            localization.string(.settingsAudioVolumeScrollGroup),
+            revealID: "audio.group.scroll"
+        ) {
             SettingsToggleRow(
                 symbol: "arrow.up.arrow.down.circle.fill",
                 tint: .cyan,
@@ -175,7 +181,10 @@ struct AudioSectionView: View {
     }
 
     private var displayRulesGroup: some View {
-        SettingsGroup(localization.string(.settingsAudioDisplayRules)) {
+        SettingsGroup(
+            localization.string(.settingsAudioDisplayRules),
+            revealID: "audio.group.displayRules"
+        ) {
             SettingsToggleRow(
                 symbol: "speaker.wave.3.fill",
                 tint: .cyan,
@@ -245,10 +254,10 @@ struct AudioSectionView: View {
     }
 
     private var deviceOrderGroup: some View {
-        SettingsGroup(
-            localization.string(.settingsAudioOrderTitle),
+        SettingsGroup(localization.string(.settingsAudioOrderTitle),
             titleHint: localization.string(.settingsReorderHint),
-            footnote: localization.string(.settingsAudioActiveDeviceFootnote)
+            footnote: localization.string(.settingsAudioActiveDeviceFootnote),
+            revealID: "audio.group.order"
         ) {
             SettingsCustomRow(
                 "slider.horizontal.3",
@@ -301,9 +310,9 @@ struct AudioSectionView: View {
     }
 
     private var inputDeviceOrderGroup: some View {
-        SettingsGroup(
-            localization.string(.settingsAudioInputOrderTitle),
-            titleHint: localization.string(.settingsReorderHint)
+        SettingsGroup(localization.string(.settingsAudioInputOrderTitle),
+            titleHint: localization.string(.settingsReorderHint),
+            revealID: "audio.group.inputOrder"
         ) {
             SettingsCustomRow(
                 "mic",
@@ -371,7 +380,8 @@ struct AudioSectionView: View {
         let state = betterDisplaySettingsState
         return SettingsGroup(
             localization.string(.settingsAudioExternalVolumeTitle),
-            footnote: localization.string(.settingsAudioExternalVolumeFootnote)
+            footnote: localization.string(.settingsAudioExternalVolumeFootnote),
+            revealID: "audio.group.externalVolume"
         ) {
             SettingsRow(
                 "speaker.wave.2",
@@ -402,6 +412,8 @@ struct AudioSectionView: View {
                             .tag(ExternalVolumeBackend.directDDC)
                         Text(localization.string(.settingsAudioExternalVolumeBetterDisplay))
                             .tag(ExternalVolumeBackend.betterDisplay)
+                        Text(localization.string(.externalControlDisabled))
+                            .tag(ExternalVolumeBackend.disabled)
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()
@@ -567,7 +579,7 @@ struct AudioSectionView: View {
     }
 
     private var airPodsInlineControlsGroup: some View {
-        SettingsGroup(localization.string(.settingsAudioAirPodsInlineControlsTitle)) {
+        SettingsGroup(localization.string(.settingsAudioAirPodsInlineControlsTitle), revealID: "audio.group.airPods") {
             AirPodsListeningModeSettingsRows(store: store)
 
             SettingsDivider()

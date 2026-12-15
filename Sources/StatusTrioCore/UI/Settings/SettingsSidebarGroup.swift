@@ -32,7 +32,7 @@ enum SettingsSidebarGroup: String, CaseIterable, Identifiable {
     var items: [SettingsSidebarItem] {
         switch self {
         case .iconAndMenuBar:
-            return SettingsSubtopic.allCases.map { SettingsSidebarItem.appIcon($0) } + [.page(.menuBarInstances)]
+            return [.page(.appIcon), .page(.dock), .page(.menuBarInstances), .page(.colors)]
         case .systemAndDevices:
             return [
                 .page(.battery),
@@ -52,7 +52,7 @@ enum SettingsSidebarGroup: String, CaseIterable, Identifiable {
     /// The folder that owns a page route.
     static func group(for section: SettingsView.Section) -> SettingsSidebarGroup {
         switch section {
-        case .appIcon, .menuBarInstances:
+        case .appIcon, .dock, .menuBarInstances, .colors:
             return .iconAndMenuBar
         case .battery, .network, .bluetooth, .audio, .brightness, .keepAwake:
             return .systemAndDevices
@@ -77,7 +77,7 @@ enum SettingsSidebarGroup: String, CaseIterable, Identifiable {
     /// The mark the folder's coloured tile carries.
     var glyph: SettingsGlyph {
         switch self {
-        case .iconAndMenuBar:   return .symbol("macwindow.on.rectangle")
+        case .iconAndMenuBar:   return .symbol("paintbrush.pointed.fill")
         case .systemAndDevices: return .symbol("laptopcomputer")
         case .monitoringAndData: return .symbol(SymbolFallback.name("gauge.with.dots.needle.bottom.50percent", "gauge"))
         case .panelAndApp:      return .symbol("rectangle.on.rectangle")
@@ -97,33 +97,21 @@ enum SettingsSidebarGroup: String, CaseIterable, Identifiable {
 
 /// A selectable page entry inside a sidebar folder.
 ///
-/// App Icon keeps its four leaf pages; every other entry maps to one whole
-/// `SettingsView.Section`. The item carries the route so the view can render a
-/// folder without knowing which pages are split into leaves.
+/// Every entry maps to one whole `SettingsView.Section`; the App Icon category
+/// is a single page now that its four leaves live in a segmented editor. The
+/// wrapper stays so a folder can list pages without exposing how the detail
+/// column routes them.
 enum SettingsSidebarItem: Hashable, Identifiable {
-    case appIcon(SettingsSubtopic)
     case page(SettingsView.Section)
 
     var id: String {
-        switch self {
-        case .appIcon(let subtopic): return "appIcon.\(subtopic)"
-        case .page(let section): return "page.\(section.rawValue)"
-        }
+        "page.\(section.rawValue)"
     }
 
     /// The page route the item selects.
     var section: SettingsView.Section {
         switch self {
-        case .appIcon: return .appIcon
         case .page(let section): return section
-        }
-    }
-
-    /// The leaf subpage, when the item opens one.
-    var subtopic: SettingsSubtopic? {
-        switch self {
-        case .appIcon(let subtopic): return subtopic
-        case .page: return nil
         }
     }
 
@@ -135,7 +123,6 @@ enum SettingsSidebarItem: Hashable, Identifiable {
     @MainActor
     func title(_ localization: Localization) -> String {
         switch self {
-        case .appIcon(let subtopic): return subtopic.title(localization)
         case .page(let section): return section.title(localization)
         }
     }
