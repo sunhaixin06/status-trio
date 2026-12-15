@@ -135,6 +135,9 @@ enum DIYPalette {
         scheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)
     }
 
+    /// Design-sheet constants: resolved in the Light scheme, for previews, tests
+    /// and the static design sheet. Live UI reads `DIYColorToken` with the
+    /// ambient colour scheme instead, so dark mode never borrows these values.
     static let positive = DIYColorTable.color(.success, scheme: .light)
     static let warning = DIYColorTable.color(.warning, scheme: .light)
     static let critical = DIYColorTable.color(.critical, scheme: .light)
