@@ -200,6 +200,8 @@ final class HardwareMonitorObservable: ObservableObject {
     /// all values are removed so a disabled page cannot leave an empty shell in
     /// the chart selector.
     func retainHistory(metrics: Set<HardwareMetricID>) {
+        guard metrics != historyMetricFilter else { return }
+        historyMetricFilter = metrics
         historyRows = historyRows.compactMap { row in
             let values = row.values.filter { metrics.contains($0.key) }
             return values.isEmpty ? nil : HardwareHistoryRow(date: row.date, values: values)
@@ -399,6 +401,18 @@ final class HardwareMetricsService: ObservableObject {
         }
     }
 
+    /// Whether the "Memory Used" figure counts purgeable pages. Off (the
+    /// default) subtracts them; on matches Activity Monitor. Forwarded to the
+    /// sampler; a change refreshes the demanded families so the panel and menu
+    /// bar update at once.
+    var includesPurgeableInMemoryUsed = false {
+        didSet {
+            guard oldValue != includesPurgeableInMemoryUsed else { return }
+            sampler.includesPurgeableInMemory = includesPurgeableInMemoryUsed
+            if isRunning, !isAsleep { refreshIfNeeded(forceFamilies: []) }
+        }
+    }
+
     static let defaultMetricIDs: Set<HardwareMetricID> = [
         .cpuUsage, .gpuUsage, .memoryUsage, .cpuTemperature, .batteryTemperature, .fanRPM(index: 0)
     ]
@@ -446,6 +460,7 @@ final class HardwareMetricsService: ObservableObject {
     /// be canceled; reopening must wait for it before starting another read.
     private var inFlight = false
     private var needReaderReset = true
+    private var displayWakeRecoveryAt: ContinuousClock.Instant?
     private var lastRead: [HardwareMetricID: Date] = [:]
     private var forcedIDs: Set<HardwareMetricID> = []
     /// Which detail page (if any) is open; drives the structured payloads and
@@ -483,13 +498,14 @@ final class HardwareMetricsService: ObservableObject {
     /// Sets which detail payload the sampler should build. Clears the other
     /// payloads immediately and stops the expensive per-page work it owned.
     ///
-    /// Opening a page deliberately does not schedule a read: the summary keeps
+    /// Normally opening a page does not schedule a read: the summary keeps
     /// sampling the primary metrics on its cadence, and the structured payload
     /// arrives on the next scheduled tick (or immediately from the retained
     /// cache below). A forced read here would re-read a temperature early and,
     /// worse, query IOAccelerator twice within one frame — GPU utilisation is
     /// measured over the interval since the previous query, so the second read
-    /// sees an almost empty interval and reports 0%.
+    /// sees an almost empty interval and reports 0%. Disk detail only forces
+    /// its slower capacity IDs when another surface already owns them.
     func setDetailDemand(_ kind: HardwareDetailKind?) {
         guard kind != detailKind else {
             // Same page is already open; its live payload is the freshest one.
@@ -504,10 +520,25 @@ final class HardwareMetricsService: ObservableObject {
         generation &+= 1
         if previous == .cpu, kind != .cpu { sampler.releaseFrequencyReader() }
         if previous == .network, kind != .network { sampler.resetNetworkSession() }
+        if previous == .disk, kind != .disk { sampler.resetDiskDetail() }
+        // If another surface already owns disk capacity, request the initial
+        // detail inventory without restarting the independent throughput clock.
+        let detailCapacity = requestedIDs.intersection([.diskUsedBytes, .diskFreeBytes])
+        if kind == .disk { forcedIDs.formUnion(detailCapacity) }
         observable.clearDetailPayloads(except: kind)
         if let kind {
             observable.restoreDetailPayload(kind, at: now())
         }
+        if kind == .disk, !detailCapacity.isEmpty { refreshIfNeeded(forceFamilies: []) }
+    }
+
+    func diskTopologyDidChange() {
+        guard isRunning, !isAsleep else { return }
+        let diskCapacity = requestedIDs.intersection(CollectionCollector.diskCapacity.hardwareMetrics)
+        guard !diskCapacity.isEmpty else { return }
+        sampler.diskTopologyDidChange()
+        forcedIDs.formUnion(diskCapacity)
+        refreshIfNeeded(forceFamilies: [])
     }
 
     /// Forces the next tick to read every currently demanded ID. Explicit
@@ -580,6 +611,7 @@ final class HardwareMetricsService: ObservableObject {
     func sleep() {
         guard !isAsleep else { return }
         isAsleep = true
+        displayWakeRecoveryAt = nil
         generation &+= 1
         loopTask?.cancel()
         loopTask = nil
@@ -594,7 +626,30 @@ final class HardwareMetricsService: ObservableObject {
         sampler.releaseTemperatureFallback()
     }
 
-    func wake() {
+    enum WakeSource {
+        case system
+        case display
+    }
+
+    func wake(from source: WakeSource = .system, at instant: ContinuousClock.Instant = ContinuousClock().now) {
+        switch source {
+        case .display:
+            // Display-only activity must not reset a running network baseline.
+            // Recover here only if a system sleep parked the sampler.
+            guard isAsleep else { return }
+            displayWakeRecoveryAt = instant
+        case .system:
+            // The display can notify first. Consume that paired notification
+            // without resetting its new sample; a later wake still takes the
+            // primary path even when the OS missed its willSleep notification.
+            if let fallback = displayWakeRecoveryAt {
+                displayWakeRecoveryAt = nil
+                if !isAsleep, instant >= fallback, fallback.duration(to: instant) < .seconds(3) {
+                    return
+                }
+            }
+        }
+
         isAsleep = false
         generation &+= 1
         needReaderReset = true
@@ -643,7 +698,8 @@ final class HardwareMetricsService: ObservableObject {
         if inFlight {
             if let pressure = observable.snapshot.memoryPressure, pressure.level != .unknown {
                 // Clear a previously coloured footer even if the sampler queue stalls.
-                let expiration = pressure.sampledAt.addingTimeInterval(HardwareMetricSample.freshnessInterval)
+                let window = max(HardwareMetricSample.freshnessInterval, pressure.freshnessWindow)
+                let expiration = pressure.sampledAt.addingTimeInterval(window)
                 return min(max(expiration.timeIntervalSince(now()), 0.05), 30)
             }
             return 30
@@ -705,6 +761,15 @@ final class HardwareMetricsService: ObservableObject {
             let cadence = interval(for: id)
             sample.freshnessWindow = max(8, cadence * 1.25 + 2)
             snapshot.samples[id] = sample
+        }
+        // The pressure percentage is a discrete reading outside `samples`, but
+        // it follows the same memory collector cadence: widen its window too so
+        // a slow interval keeps showing the last value instead of blanking the
+        // ring/top marker between scheduled reads.
+        if var pressure = snapshot.memoryPressure {
+            let cadence = interval(for: .memoryPressure)
+            pressure.freshnessWindow = max(8, cadence * 1.25 + 2)
+            snapshot.memoryPressure = pressure
         }
     }
 

@@ -56,12 +56,13 @@ final class SettingsStore: ObservableObject {
     }
 
     /// User-defined menu-bar instances (menu-bar only; never affects the Dock).
-    static let menuBarInstancesDefaultsKey = "menuBarInstances.v1"
+    /// `v1` stays a `v1.12.0`-readable text projection; `v3` owns the complete
+    /// configuration, including ring instances and newer style fields.
+    static let menuBarInstancesDefaultsKey = MenuBarInstancesPersistence.legacyDefaultsKey
+    static let menuBarInstancesV3DefaultsKey = MenuBarInstancesPersistence.fullDefaultsKey
     @Published var menuBarInstances: MenuBarInstancesConfiguration = .empty {
         didSet {
-            if let data = try? JSONEncoder().encode(menuBarInstances) {
-                defaults.set(data, forKey: Self.menuBarInstancesDefaultsKey)
-            }
+            MenuBarInstancesPersistence.save(menuBarInstances, to: defaults)
         }
     }
 
@@ -72,7 +73,9 @@ final class SettingsStore: ObservableObject {
         } else {
             config.instances.append(instance)
         }
-        menuBarInstances = config.validated().config
+        let next = config.validated().config
+        guard next != menuBarInstances else { return }
+        menuBarInstances = next
     }
 
     func deleteMenuBarInstance(id: UUID) {
@@ -103,6 +106,8 @@ final class SettingsStore: ObservableObject {
     static let iconSizeRange: ClosedRange<Double> = 16...36
     static let defaultIconSize: Double = 24
     static let iconSizeDefaultsKey = "menuBarIconSize"
+    static let defaultRingShape: IconRingShape = .circle
+    static let ringShapeDefaultsKey = "ringShape"
     /// DIY status strip: which strip layout the menu bar draws.
     nonisolated static let statusStripLayoutDefaultsKey = "statusStripLayout"
     /// DIY status strip: which platform language the strip is drawn in.
@@ -117,6 +122,12 @@ final class SettingsStore: ObservableObject {
     /// (for example 90%) without turning the icon red at 90%.
     static let autoLowPowerThresholdRange: ClosedRange<Double> = 0...100
     static let defaultAutoLowPowerThreshold: Double = 20
+    /// The level at which the automation (#423) switches Low Power Mode back
+    /// off. Independent of the auto-enable threshold above: charging to 80%
+    /// and dropping to 20% are two different intents, and reusing one number
+    /// would let either automation undo the other the moment they crossed.
+    static let lowPowerAutoDisableThresholdRange: ClosedRange<Double> = 0...100
+    static let defaultLowPowerAutoDisableThreshold: Double = 50
     static let defaultBatteryCriticalThreshold: Double = 20
     /// The ring closes at the level the user picks. The floor keeps the arc a
     /// usable fraction of the circle instead of a hairline at 1%.
@@ -154,6 +165,10 @@ final class SettingsStore: ObservableObject {
     /// corrupted default keeps the established grid.
     static let quickActionColumnsDefaultsKey = "quickActionColumns"
     static let quickActionTileHeightDefaultsKey = "quickActionTileHeight"
+    /// Whether the dark-mode quick action keeps the system's Automatic
+    /// appearance policy and only overrides the rendered theme temporarily
+    /// (#439), like Control Center.
+    static let appearanceToggleKeepsAutomaticDefaultsKey = "appearanceToggleKeepsAutomatic"
     /// Records which quick-action migration ran. Version 2 introduces the full
     /// ordered list; a stored list is authoritative whatever the value is.
     static let quickActionConfigurationVersionDefaultsKey = "quickActionConfigurationVersion"
@@ -197,6 +212,7 @@ final class SettingsStore: ObservableObject {
     static let batteryStatusColorsCriticalDefaultsKey = "batteryStatusColors.critical"
     static let batteryCriticalThresholdDefaultsKey = "batteryCriticalThreshold"
     static let autoLowPowerThresholdDefaultsKey = "autoLowPowerThreshold"
+    static let lowPowerAutoDisableThresholdDefaultsKey = "lowPowerAutoDisableThreshold"
     static let batteryFullThresholdDefaultsKey = "batteryFullThreshold"
     static let batterySymbolScaleDefaultsKey = "batterySymbolScale"
     static let showsWiFiIconForEthernetDefaultsKey = "showsWiFiIconForEthernet"
@@ -217,10 +233,29 @@ final class SettingsStore: ObservableObject {
     /// Migration-only: superseded by `connectionCenterSource`. Read once at
     /// launch, then removed so it can never override a later selection.
     static let showsBatteryPercentageInConnectionSlotDefaultsKey = "showsBatteryPercentageInConnectionSlot"
+    /// Keeps stored/imported custom centre icons limited to the kinds the icon
+    /// renderer can draw in the centre slot. Assets have no file URL there, so
+    /// they stay menu-bar-only and a stale value falls back to the network.
+    static func drawableCenterCustomIcon(_ icon: MenuBarIconSpec) -> MenuBarIconSpec? {
+        switch icon.source {
+        case .sfSymbol, .character, .emoji: icon
+        case .asset: nil
+        }
+    }
+
     /// Raw value of `ConnectionCenterSource`. Missing or unknown values decode
     /// to `.network`, so a downgrade or corrupted default never changes the
     /// shipped icon behaviour.
     static let connectionCenterSourceDefaultsKey = "connectionCenterSource"
+    /// Which hardware-monitor metric the `.hardwareMetric` centre source draws.
+    /// Kept beside `connectionCenterSource` so the concrete metric can change
+    /// without touching the source enum, mirroring `bottomIndicatorMetric`.
+    static let defaultConnectionCenterMetric: HardwareMonitorMetric = .cpuUsage
+    static let connectionCenterMetricDefaultsKey = "connectionCenterMetric"
+    /// JSON-encoded `MenuBarIconSpec` drawn when the centre source is
+    /// `.customIcon`. Missing or undecodable values fall back to the network
+    /// glyph, so a downgrade or corruption never leaves the slot blank.
+    static let connectionCenterCustomIconDefaultsKey = "connectionCenterCustomIcon"
     /// Raw value of `InputSourceMarkerStyle`. Missing or unknown values decode
     /// to `.systemIcon`, so the Apple Pinyin 简/繁 marker stays opt-in and a
     /// downgrade never changes the shipped icon behaviour.
@@ -256,6 +291,7 @@ final class SettingsStore: ObservableObject {
     static let showsBluetoothPowerControlDefaultsKey = "showsBluetoothPowerControl"
     static let controlsLowPowerModeDefaultsKey = "controlsLowPowerMode"
     static let autoEnablesLowPowerModeDefaultsKey = "autoEnablesLowPowerMode"
+    static let autoDisablesLowPowerModeAtThresholdDefaultsKey = "autoDisablesLowPowerModeAtThreshold"
     static let showsNearbyBluetoothBatteryDevicesDefaultsKey = "showsNearbyBluetoothBatteryDevices"
     static let showsMobileDeviceBatteryLevelsDefaultsKey = "showsMobileDeviceBatteryLevels"
     static let showsAppleDevicesAndBatteryDefaultsKey = "showsAppleDevicesAndBattery"
@@ -340,6 +376,7 @@ final class SettingsStore: ObservableObject {
     static let enabledHardwareRingSlotsDefaultsKey = "enabledHardwareRingSlotsV1"
     static let enabledHardwareSummaryMetricsDefaultsKey = "enabledHardwareSummaryMetricsV1"
     static let memoryRingDisplayModeDefaultsKey = "memoryRingDisplayModeV1"
+    static let includesPurgeableInMemoryUsedDefaultsKey = "includesPurgeableInMemoryUsed"
     static let ssdRingDisplayModeDefaultsKey = "ssdRingDisplayModeV1"
     static let hardwareRingSplitGapProgressDefaultsKey = "hardwareRingSplitGapProgress"
     static let hardwareSSDIncludeExternalInPercentDefaultsKey = "hardwareSSDIncludeExternalInPercentV1"
@@ -842,13 +879,24 @@ final class SettingsStore: ObservableObject {
         }
     }
     /// How tall a quick-action tile is, the same for every column count. The
-    /// default matches the height the old four-column square had.
-    @Published var quickActionTileHeight: QuickActionTileHeight = .loose {
+    /// default is the middle height.
+    @Published var quickActionTileHeight: QuickActionTileHeight = .standard {
         didSet {
             guard quickActionTileHeight != oldValue else { return }
             defaults.set(
                 quickActionTileHeight.rawValue,
                 forKey: Self.quickActionTileHeightDefaultsKey
+            )
+        }
+    }
+    /// When on, the dark-mode quick action keeps the system's Automatic
+    /// appearance policy and only overrides the rendered theme temporarily
+    /// (#439). Off pins light/dark and turns Automatic off.
+    @Published var appearanceToggleKeepsAutomatic: Bool = false {
+        didSet {
+            defaults.set(
+                appearanceToggleKeepsAutomatic,
+                forKey: Self.appearanceToggleKeepsAutomaticDefaultsKey
             )
         }
     }
@@ -1150,6 +1198,18 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// The level at which #423 switches Low Power Mode off by itself.
+    @Published var lowPowerAutoDisableThreshold: Double {
+        didSet {
+            let clamped = Self.clampedLowPowerAutoDisableThreshold(lowPowerAutoDisableThreshold)
+            guard clamped == lowPowerAutoDisableThreshold else {
+                lowPowerAutoDisableThreshold = clamped
+                return
+            }
+            defaults.set(clamped, forKey: Self.lowPowerAutoDisableThresholdDefaultsKey)
+        }
+    }
+
     /// The level at which the battery ring counts as full (#105).
     ///
     /// Charge limiting holds a plugged-in battery below 100%, so a ring scaled
@@ -1286,6 +1346,39 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// The glyph the middle-icon source picker stores for `.customIcon`.
+    /// Editing it keeps `.customIcon` selected; only an explicitly empty pick
+    /// (the picker's remove button) falls back to the network glyph.
+    @Published var connectionCenterCustomIcon: MenuBarIconSpec? {
+        didSet {
+            guard connectionCenterCustomIcon != oldValue else { return }
+            if let icon = connectionCenterCustomIcon,
+               let data = try? JSONEncoder().encode(icon) {
+                defaults.set(data, forKey: Self.connectionCenterCustomIconDefaultsKey)
+            } else {
+                defaults.removeObject(forKey: Self.connectionCenterCustomIconDefaultsKey)
+            }
+        }
+    }
+
+    /// The hardware-monitor reading the centre slot draws when
+    /// `connectionCenterSource` is `.hardwareMetric`. Turned into a sample by
+    /// the hardware-monitor plugin; changing it never rewrites the slot binding.
+    @Published var connectionCenterMetric: HardwareMonitorMetric = SettingsStore.defaultConnectionCenterMetric {
+        didSet {
+            // A temperature reading has no source while monitoring is off; keep
+            // the slot on the usage fallback instead of showing a permanent
+            // placeholder. Same rule as `bottomIndicatorMetric`.
+            let metric = hardwareTemperatureMonitoringEnabled
+                ? connectionCenterMetric
+                : connectionCenterMetric.withoutCPUGPUTemperature
+            if metric != connectionCenterMetric {
+                connectionCenterMetric = metric
+            }
+            defaults.set(metric.rawValue, forKey: Self.connectionCenterMetricDefaultsKey)
+        }
+    }
+
     /// How Apple's two Pinyin input sources draw their middle marker: the
     /// system image (default, pre-#297), 简/繁, or 中. See
     /// `InputSourceMarkerStyle`.
@@ -1340,10 +1433,7 @@ final class SettingsStore: ObservableObject {
     /// The colour role the volume footer uses for Bluetooth audio output.
     /// `nil` keeps the normal primary colour.
     var bluetoothVolumeColorRole: IconColorRole? {
-        switch bluetoothVolumeColor {
-        case .automatic: return nil
-        case let .custom(color): return .custom(color)
-        }
+        Self.iconColorRole(for: bluetoothVolumeColor)
     }
 
     @Published var showsBluetoothBatteryLevels: Bool {
@@ -1401,6 +1491,19 @@ final class SettingsStore: ObservableObject {
             defaults.set(
                 autoEnablesLowPowerMode,
                 forKey: Self.autoEnablesLowPowerModeDefaultsKey
+            )
+        }
+    }
+
+    /// Whether the app switches Low Power Mode back off once the battery
+    /// reaches `lowPowerAutoDisableThreshold` (#423). Independent of
+    /// `autoEnablesLowPowerMode`; off by default so the new automation never
+    /// changes the behaviour an existing user already sees.
+    @Published var autoDisablesLowPowerModeAtThreshold: Bool {
+        didSet {
+            defaults.set(
+                autoDisablesLowPowerModeAtThreshold,
+                forKey: Self.autoDisablesLowPowerModeAtThresholdDefaultsKey
             )
         }
     }
@@ -2195,6 +2298,16 @@ final class SettingsStore: ObservableObject {
         didSet { defaults.set(memoryRingDisplayMode.rawValue, forKey: Self.memoryRingDisplayModeDefaultsKey) }
     }
 
+    /// Whether the "Memory Used" figure counts purgeable pages. Off (the
+    /// default) subtracts them so the number reads lower; on matches Activity
+    /// Monitor.
+    @Published var includesPurgeableInMemoryUsed: Bool = false {
+        didSet {
+            defaults.set(includesPurgeableInMemoryUsed,
+                         forKey: Self.includesPurgeableInMemoryUsedDefaultsKey)
+        }
+    }
+
     /// Whether the SSD ring reads as consumed or remaining (default consumed).
     @Published var ssdRingDisplayMode: RingValueDisplayMode {
         didSet { defaults.set(ssdRingDisplayMode.rawValue, forKey: Self.ssdRingDisplayModeDefaultsKey) }
@@ -2280,6 +2393,10 @@ final class SettingsStore: ObservableObject {
         let metric = bottomIndicatorMetric.withoutCPUGPUTemperature
         if bottomIndicatorMetric != metric {
             bottomIndicatorMetric = metric
+        }
+        let centerMetric = connectionCenterMetric.withoutCPUGPUTemperature
+        if connectionCenterMetric != centerMetric {
+            connectionCenterMetric = centerMetric
         }
     }
 
@@ -2404,12 +2521,13 @@ final class SettingsStore: ObservableObject {
     /// The dot/arc style one bottom source draws with. Every source is
     /// independent; `.volume` keeps the original `volumeDisplayStyle` key.
     func bottomIndicatorStyle(for source: BottomIndicatorSource) -> VolumeDisplayStyle {
-        switch source {
-        case .volume, .hidden: return volumeDisplayStyle
-        case .wifi: return wifiBottomIndicatorStyle
-        case .battery: return batteryBottomIndicatorStyle
-        case .metric: return metricBottomIndicatorStyle
-        }
+        Self.iconBottomIndicatorStyle(
+            for: source,
+            volume: volumeDisplayStyle,
+            wifi: wifiBottomIndicatorStyle,
+            battery: batteryBottomIndicatorStyle,
+            metric: metricBottomIndicatorStyle
+        )
     }
 
     /// The dot/arc style the currently selected bottom source draws with.
@@ -2417,14 +2535,20 @@ final class SettingsStore: ObservableObject {
         bottomIndicatorStyle(for: bottomIndicatorSource)
     }
 
-    /// Writes the style for the selected bottom source, so the DIY appearance
-    /// comparison can preview a style without changing the chosen source.
+    /// Writes the style for the selected bottom source without changing it.
     func setBottomIndicatorStyle(_ style: VolumeDisplayStyle) {
         switch bottomIndicatorSource {
         case .volume, .hidden: volumeDisplayStyle = style
         case .wifi: wifiBottomIndicatorStyle = style
         case .battery: batteryBottomIndicatorStyle = style
         case .metric: metricBottomIndicatorStyle = style
+        }
+    }
+
+    @Published var ringShape: IconRingShape {
+        didSet {
+            guard ringShape != oldValue else { return }
+            defaults.set(ringShape.rawValue, forKey: Self.ringShapeDefaultsKey)
         }
     }
 
@@ -3288,8 +3412,23 @@ final class SettingsStore: ObservableObject {
     }
 
     var isBatterySymbolSizeEnabled: Bool {
-        [batteryOnBatteryMarker, batteryChargingMarker, batteryConnectedMarker, batteryNoBatteryMarker]
-            .contains { $0 != .hidden }
+        Self.batterySymbolSizeIsEnabled(
+            onBattery: batteryOnBatteryMarker,
+            charging: batteryChargingMarker,
+            connected: batteryConnectedMarker,
+            noBattery: batteryNoBatteryMarker
+        )
+    }
+
+    /// The single rule behind `isBatterySymbolSizeEnabled`, shared with the
+    /// instance editors so both read the same answer from the layered fields.
+    static func batterySymbolSizeIsEnabled(
+        onBattery: BatteryTopMarker,
+        charging: BatteryTopMarker,
+        connected: BatteryTopMarker,
+        noBattery: BatteryTopMarker
+    ) -> Bool {
+        [onBattery, charging, connected, noBattery].contains { $0 != .hidden }
     }
 
     /// Re-reads the macOS charge limit into the full-ring level.
@@ -3356,6 +3495,8 @@ final class SettingsStore: ObservableObject {
             showsWiFiIconForTemporaryConnection: showsWiFiIconForTemporaryConnection,
             showsWiFiIconForInternetSharing: showsWiFiIconForInternetSharing,
             centerSource: connectionCenterSource,
+            centerMetric: connectionCenterMetric,
+            centerCustomIcon: connectionCenterCustomIcon,
             prioritizesNetworkErrors: prioritizesNetworkErrors,
             wifiScale: wifiSymbolScale
         )
@@ -3543,6 +3684,7 @@ final class SettingsStore: ObservableObject {
             )
         }
         let storedIconSize = (defaults.object(forKey: Self.iconSizeDefaultsKey) as? NSNumber)?.doubleValue
+        let storedRingShape = defaults.string(forKey: Self.ringShapeDefaultsKey)
         let storedCriticalThreshold = (defaults.object(forKey: Self.batteryCriticalThresholdDefaultsKey) as? NSNumber)?.doubleValue
         let storedFullThreshold = (defaults.object(forKey: Self.batteryFullThresholdDefaultsKey) as? NSNumber)?.doubleValue
         let storedRestoreLimit = (defaults.object(
@@ -3684,6 +3826,7 @@ final class SettingsStore: ObservableObject {
             .flatMap(MenuBarRightClickAction.init(rawValue:))
             ?? .contextMenu
         self.iconSize = Self.clampedIconSize(storedIconSize ?? Self.defaultIconSize)
+        self.ringShape = storedRingShape.flatMap(IconRingShape.init(rawValue:)) ?? Self.defaultRingShape
         // DIY: legacy strip layout names migrate onto the three current layouts.
         let storedStripLayout = defaults.string(forKey: Self.statusStripLayoutDefaultsKey)
         let migratedStripLayout = storedStripLayout.flatMap(StatusStripLayout.init(storedValue:))
@@ -3885,6 +4028,10 @@ final class SettingsStore: ObservableObject {
             storedAutoThreshold ?? Self.defaultAutoLowPowerThreshold
         )
         self.batteryCriticalThreshold = clampedCritical
+        self.lowPowerAutoDisableThreshold = Self.clampedLowPowerAutoDisableThreshold(
+            (defaults.object(forKey: Self.lowPowerAutoDisableThresholdDefaultsKey) as? NSNumber)?.doubleValue
+                ?? Self.defaultLowPowerAutoDisableThreshold
+        )
         self.batteryFullThreshold = Self.clampedBatteryFullThreshold(
             storedFullThreshold ?? Self.defaultBatteryFullThreshold
         )
@@ -3936,6 +4083,18 @@ final class SettingsStore: ObservableObject {
             source = .network
         }
         self.connectionCenterSource = source
+        self.connectionCenterMetric = defaults
+            .string(forKey: Self.connectionCenterMetricDefaultsKey)
+            .flatMap(HardwareMonitorMetric.init(rawValue:))
+            ?? Self.defaultConnectionCenterMetric
+        self.connectionCenterCustomIcon = defaults
+            .data(forKey: Self.connectionCenterCustomIconDefaultsKey)
+            .flatMap { data in
+                guard let icon = try? JSONDecoder().decode(MenuBarIconSpec.self, from: data) else {
+                    return nil
+                }
+                return Self.drawableCenterCustomIcon(icon)
+            }
         let storedMarkerStyle = defaults.string(
             forKey: Self.inputSourceMarkerStyleDefaultsKey
         )
@@ -3998,6 +4157,9 @@ final class SettingsStore: ObservableObject {
         ) as? Bool ?? false
         self.autoEnablesLowPowerMode = defaults.object(
             forKey: Self.autoEnablesLowPowerModeDefaultsKey
+        ) as? Bool ?? false
+        self.autoDisablesLowPowerModeAtThreshold = defaults.object(
+            forKey: Self.autoDisablesLowPowerModeAtThresholdDefaultsKey
         ) as? Bool ?? false
         self.showsNearbyBluetoothBatteryDevices = defaults.object(
             forKey: Self.showsNearbyBluetoothBatteryDevicesDefaultsKey
@@ -4176,7 +4338,10 @@ final class SettingsStore: ObservableObject {
             ?? .four
         self.quickActionTileHeight = storedQuickActionTileHeight
             .flatMap(QuickActionTileHeight.init(rawValue:))
-            ?? .loose
+            ?? .standard
+        self.appearanceToggleKeepsAutomatic = defaults.object(
+            forKey: Self.appearanceToggleKeepsAutomaticDefaultsKey
+        ) as? Bool ?? false
         if storedQuickActionOrder != resolvedQuickActions.order.map(\.rawValue) {
             defaults.set(
                 resolvedQuickActions.order.map(\.rawValue),
@@ -4287,12 +4452,7 @@ final class SettingsStore: ObservableObject {
             // both resolve to the battery fallback now that "no fallback" is gone.
             self.airPodsRingFallback = .battery
         }
-        if let data = defaults.data(forKey: Self.menuBarInstancesDefaultsKey),
-           let decoded = try? JSONDecoder().decode(MenuBarInstancesConfiguration.self, from: data) {
-            self.menuBarInstances = decoded.validated().config
-        } else {
-            self.menuBarInstances = .empty
-        }
+        self.menuBarInstances = MenuBarInstancesPersistence.load(from: defaults)
         if let data = defaults.data(forKey: Self.hardwareRingConfigurationDefaultsKey),
            let decoded = try? JSONDecoder().decode(HardwareRingConfiguration.self, from: data) {
             self.hardwareRingConfiguration = decoded.normalized().migratingLegacyTopIcon()
@@ -4449,6 +4609,8 @@ final class SettingsStore: ObservableObject {
             defaults.array(forKey: Self.enabledHardwareSummaryMetricsDefaultsKey) as? [String])
         self.memoryRingDisplayMode = MemoryRingDisplayMode(
             rawValue: defaults.string(forKey: Self.memoryRingDisplayModeDefaultsKey) ?? "") ?? .used
+        self.includesPurgeableInMemoryUsed =
+            defaults.object(forKey: Self.includesPurgeableInMemoryUsedDefaultsKey) as? Bool ?? false
         self.ssdRingDisplayMode = RingValueDisplayMode(
             rawValue: defaults.string(forKey: Self.ssdRingDisplayModeDefaultsKey) ?? "") ?? .used
         self.hardwareSpeedUnitStyle = SpeedUnitStyle(
@@ -4612,6 +4774,14 @@ final class SettingsStore: ObservableObject {
         return min(
             autoLowPowerThresholdRange.upperBound,
             max(autoLowPowerThresholdRange.lowerBound, value)
+        ).rounded()
+    }
+
+    static func clampedLowPowerAutoDisableThreshold(_ value: Double) -> Double {
+        guard value.isFinite else { return defaultLowPowerAutoDisableThreshold }
+        return min(
+            lowPowerAutoDisableThresholdRange.upperBound,
+            max(lowPowerAutoDisableThresholdRange.lowerBound, value)
         ).rounded()
     }
 

@@ -105,6 +105,7 @@ final class AppEnvironment {
     }
 
     func start() {
+        installIconInstanceEnvironment()
         startPreviewResourceLifecycleIfNeeded()
         memoryPressureMonitor.onPressure = { [weak self] in
             self?.releaseRebuildableResources()
@@ -206,7 +207,10 @@ final class AppEnvironment {
             },
             openMenuBarInstanceSettings: { [weak self] id in
                 self?.settingsWindowController.show(section: .menuBarInstances, menuBarInstanceID: id)
-            }
+            },
+            inputSourceChanges: inputSourceController.$state
+                .removeDuplicates()
+                .eraseToAnyPublisher()
         )
         menuBarRuntime.start()
         menuBarInstancesRuntime = menuBarRuntime
@@ -216,6 +220,10 @@ final class AppEnvironment {
     func stop() {
         legacyChargeLimit?.stop()
         menuBarInstancesRuntime?.stop()
+        // Reset the installed environment only after the runtime has stopped,
+        // so a scene rebuilt during stop still resolves the real live inputs
+        // instead of the inert `.builtin` placeholder.
+        IconInstanceSceneBuilder.installedEnvironment = .builtin
         settings.flushPendingPersists()
         memoryPressureMonitor.stop()
         memoryPressureMonitor.onPressure = nil
@@ -261,6 +269,31 @@ final class AppEnvironment {
         bluetoothProfilerCache.resetIfUnused()
         iconPresentation.stop()
         releaseRebuildableResources()
+    }
+
+    /// Gives the menu-bar ring instances the same live status and plugin
+    /// registry the main icon resolves from. The scene builder takes only the
+    /// instance fields and the settings store, so the live half is installed
+    /// once here; weak captures keep the app's stores out of the global until
+    /// `AppEnvironment` itself goes away.
+    private func installIconInstanceEnvironment() {
+        let store = self.store
+        let inputSourceController = self.inputSourceController
+        let pluginRuntime = self.localIconPluginRuntime
+        IconInstanceSceneBuilder.installedEnvironment = .installed(
+            liveInputs: { [weak store, weak inputSourceController] in
+                guard let store else { return .empty }
+                return IconInstanceLiveInputs(
+                    systemStore: store,
+                    inputSourceState: inputSourceController?.state,
+                    systemPower: store.powerSampling.systemPower,
+                    isHighPowerMode: store.highPowerMode.isHighPowerMode
+                )
+            },
+            registry: { [weak pluginRuntime] in
+                pluginRuntime?.registry ?? BuiltinIconPlugins.makeRegistry()
+            }
+        )
     }
 
     /// Starts the local package runtime and keeps it in step with the resolved
@@ -377,6 +410,13 @@ final class AppEnvironment {
         applyHardwareSamplingSettings(
             temperatureEnabled: settings.hardwareTemperatureMonitoringEnabled,
             cpuRingCenterContent: settings.cpuRingCenterContent)
+        store.hardwareMetrics.includesPurgeableInMemoryUsed = settings.includesPurgeableInMemoryUsed
+        settings.$includesPurgeableInMemoryUsed
+            .removeDuplicates()
+            .sink { [weak self] include in
+                self?.store.hardwareMetrics.includesPurgeableInMemoryUsed = include
+            }
+            .store(in: &hardwareSamplingSettingsCancellables)
         // Published emits in willSet, so the sink must use the delivered values;
         // reading the stored properties here would apply the previous toggle
         // (off-to-on would leave sampling disabled).
@@ -452,13 +492,19 @@ final class AppEnvironment {
     /// default — means no TIS reads and no distributed observers at all.
     private func startInputSourceMonitoringIfNeeded() {
         guard inputSourceLifecycleCancellables.isEmpty else { return }
-        Publishers.CombineLatest(
+        Publishers.CombineLatest3(
             settings.$connectionCenterSource.removeDuplicates(),
-            settings.$enabledPopupSections.removeDuplicates()
+            settings.$enabledPopupSections.removeDuplicates(),
+            settings.$menuBarInstances.removeDuplicates()
         )
-        .sink { [weak self] centerSource, enabledSections in
+        .sink { [weak self] centerSource, enabledSections, instances in
             guard let self else { return }
-            let isNeeded = centerSource == .inputSource || enabledSections.contains(.inputSource)
+            // A ring instance that draws the input source is a demand owner
+            // too: without it the controller never started and the instance
+            // silently fell back to the network glyph.
+            let isNeeded = centerSource == .inputSource
+                || enabledSections.contains(.inputSource)
+                || Self.ringInstancesNeedInputSource(instances)
             if isNeeded {
                 inputSourceController.start()
             } else {
@@ -466,6 +512,14 @@ final class AppEnvironment {
             }
         }
         .store(in: &inputSourceLifecycleCancellables)
+    }
+
+    /// Whether any enabled ring instance draws the current input source.
+    nonisolated static func ringInstancesNeedInputSource(_ configuration: MenuBarInstancesConfiguration) -> Bool {
+        configuration.instances.contains { instance in
+            guard instance.isEnabled, let fields = instance.content.ring else { return false }
+            return fields.connectionCenterSource == .inputSource
+        }
     }
 
     private func subscribeToChargingEffectInputs() {
@@ -695,7 +749,8 @@ final class AppEnvironment {
                     battery: appearance.batteryOptions,
                     connection: appearance.connectionOptions,
                     volume: appearance.volumeOptions,
-                    bluetooth: appearance.bluetoothAudioOptions
+                    bluetooth: appearance.bluetoothAudioOptions,
+                    iconShape: appearance.iconShape
                 ),
                 menuBarSize: appearance.iconSize,
                 testsChargingEffect: settings.testsChargingEffect,
@@ -730,32 +785,14 @@ final class AppEnvironment {
             // data.
             hardwareMetrics: store.hardwareMetrics.observable.displayPublisher,
             resolveInputs: { [store, settings, hardwareRingTracker] snapshot in
-                var inputs = IconPresentationResourceResolver.inputs(
+                // The App Icon page's main thumbnail resolves through this same
+                // function, so the preview cannot drift from the live icon.
+                IconPresentationResourceResolver.menuBarLiveInputs(
                     snapshot: snapshot,
-                    runtimeOptions: settings.iconRuntimePresentationOptions
+                    settings: settings,
+                    liveInputs: IconInstanceLiveInputs(systemStore: store),
+                    hardwareRingTracker: hardwareRingTracker
                 )
-                inputs.sources = IconPresentationResourceResolver.sourceSnapshot(
-                    snapshot: snapshot,
-                    bluetoothDevices: store.bluetoothDevices.devices,
-                    batteryLevels: store.bluetoothDevices.batteryLevels,
-                    batteryLevelsUpdatedAt: store.bluetoothDevices.batteryLevelsUpdatedAt,
-                    selectedAirPodsAddress: settings.airPodsIconDeviceAddress,
-                    selectedConnectedDeviceAddress: settings.bluetoothNetworkIconDeviceAddress,
-                    holdsAirPodsBattery: settings.outerRingContent == .airPodsBattery
-                )
-                let hardwareSnapshot = store.hardwareMetrics.observable.snapshot
-                inputs.sources.hardwareMetrics = hardwareSnapshot
-                inputs.sources.hardwareMetricColors = settings.hardwareMonitorMetricColors
-                inputs.sources.hardwareSpeedCapsMbps = [
-                    .downloadSpeed: settings.hardwareDownloadCapMbps,
-                    .uploadSpeed: settings.hardwareUploadCapMbps
-                ]
-                inputs.sources.hardwareRingLevels = hardwareRingTracker.levels(
-                    snapshot: hardwareSnapshot,
-                    configuration: settings.hardwareRingConfiguration,
-                    now: .now
-                )
-                return inputs
             },
             mapScene: { inputs, _, iconConfiguration, slotBindings in
                 let resolution = IconCompositionResolver.resolve(

@@ -174,6 +174,10 @@ enum SettingsPreferenceCatalog {
             optionalBoolean("monochromeChargingRing", \.monochromeChargingRing),
             batteryColorsPreference,
             enumeration("connectionCenterSource", \.connectionCenterSource, default: .network),
+            customCenterIconPreference,
+            enumeration("connectionCenterMetric", \.connectionCenterMetric,
+                        default: SettingsStore.defaultConnectionCenterMetric,
+                        allowed: HardwareMonitorMetric.allCases),
             enumeration("inputSourceMarkerStyle", \.inputSourceMarkerStyle, default: .systemIcon),
             boolean("prioritizesNetworkErrors", \.prioritizesNetworkErrors, default: true),
             bluetoothColorPreference,
@@ -197,6 +201,7 @@ enum SettingsPreferenceCatalog {
             enumeration("metricBottomIndicatorStyle", \.metricBottomIndicatorStyle,
                         default: SettingsStore.defaultMetricBottomIndicatorStyle),
             enumeration("ringStrokeStyle", \.ringStrokeStyle, default: SettingsStore.defaultRingStrokeStyle),
+            enumeration("ringShape", \.ringShape, default: SettingsStore.defaultRingShape),
             slotBindingsPreference
         ]
     }
@@ -219,7 +224,10 @@ enum SettingsPreferenceCatalog {
                    default: SettingsStore.defaultAutoLowPowerThreshold, range: SettingsStore.autoLowPowerThresholdRange, step: 1),
             number("batteryFullThreshold", \.batteryFullThreshold,
                    default: SettingsStore.defaultBatteryFullThreshold, range: SettingsStore.batteryFullThresholdRange, step: 1),
-            boolean("autoEnablesLowPowerMode", \.autoEnablesLowPowerMode, default: false)
+            number("lowPowerAutoDisableThreshold", \.lowPowerAutoDisableThreshold,
+                   default: SettingsStore.defaultLowPowerAutoDisableThreshold, range: SettingsStore.lowPowerAutoDisableThresholdRange, step: 1),
+            boolean("autoEnablesLowPowerMode", \.autoEnablesLowPowerMode, default: false),
+            boolean("autoDisablesLowPowerModeAtThreshold", \.autoDisablesLowPowerModeAtThreshold, default: false)
         ]
     }
 
@@ -271,7 +279,8 @@ enum SettingsPreferenceCatalog {
                     default: SettingsStore.defaultPopupPanelScrollWheelAdjustsSliders),
             boolean("returnsToSummaryOnOpen", \.returnsToSummaryOnOpen, default: false),
             enumeration("quickActionColumns", \.quickActionColumns, default: .four),
-            enumeration("quickActionTileHeight", \.quickActionTileHeight, default: .loose),
+            enumeration("quickActionTileHeight", \.quickActionTileHeight, default: .standard),
+            boolean("appearanceToggleKeepsAutomatic", \.appearanceToggleKeepsAutomatic, default: false),
             boolean("showsPanelDetailsAlongside", \.showsPanelDetailsAlongside, default: false),
             boolean("showsPanelOnHover", \.showsPanelOnHover, default: false),
             enumeration("panelOpenAnimation", \.panelOpenAnimation, default: .fade,
@@ -381,6 +390,7 @@ enum SettingsPreferenceCatalog {
             enabledHardwareSummaryMetricsPreference,
             enumeration("memoryRingDisplayMode", \.memoryRingDisplayMode,
                         default: .used, allowed: MemoryRingDisplayMode.allCases),
+            boolean("includesPurgeableInMemoryUsed", \.includesPurgeableInMemoryUsed, default: false),
             enumeration("ssdRingDisplayMode", \.ssdRingDisplayMode,
                         default: .used, allowed: RingValueDisplayMode.allCases),
             boolean("hardwareRingSplitGapProgress", \.hardwareRingSplitGapProgress, default: false),
@@ -399,6 +409,47 @@ enum SettingsPreferenceCatalog {
             // intentionally excluded from settings transfer: they are
             // per-surface cosmetics, not portable preferences.
         ]
+    }
+
+    /// The custom centre glyph travels as its JSON-encoded menu-bar icon spec so
+    /// an exported custom middle icon survives import (including the face and
+    /// bold choice of a character). Assets are rejected here because the centre
+    /// renderer cannot draw them; they stay menu-bar-only.
+    private static var customCenterIconPreference: Preference {
+        Preference(
+            key: "connectionCenterCustomIcon",
+            defaultValue: .null,
+            read: { store in
+                guard let icon = store.connectionCenterCustomIcon,
+                      let data = try? JSONEncoder().encode(icon),
+                      let json = String(data: data, encoding: .utf8) else {
+                    return .null
+                }
+                return .string(json)
+            },
+            isValid: { value in
+                switch value {
+                case .null: true
+                case let .string(json): decodedCenterCustomIcon(json) != nil
+                default: false
+                }
+            },
+            write: { value, store in
+                switch value {
+                case .null: store.connectionCenterCustomIcon = nil
+                case let .string(json): store.connectionCenterCustomIcon = decodedCenterCustomIcon(json)
+                default: break
+                }
+            }
+        )
+    }
+
+    private static func decodedCenterCustomIcon(_ json: String) -> MenuBarIconSpec? {
+        guard let data = json.data(using: .utf8),
+              let icon = try? JSONDecoder().decode(MenuBarIconSpec.self, from: data) else {
+            return nil
+        }
+        return SettingsStore.drawableCenterCustomIcon(icon)
     }
 
     private static func mapped<T>(
@@ -598,7 +649,7 @@ enum SettingsPreferenceCatalog {
     }
 
     private static func validBatteryColor(_ raw: String) -> Bool {
-        if raw == "system" { return true }
+        if raw == "system" || raw == "primary" { return true }
         if raw.hasPrefix("preset:") {
             return BatteryStatusColorPreset(rawValue: String(raw.dropFirst("preset:".count))) != nil
         }
@@ -676,6 +727,8 @@ enum SettingsPreferenceCatalog {
         encoder.outputFormatting = [.sortedKeys]
         let decoder = JSONDecoder()
         func encode(_ config: MenuBarInstancesConfiguration) -> Value {
+            // Instances encode both the complete nested payload and the flat
+            // v1.12 text projection, so a new backup remains downgrade-readable.
             guard let data = try? encoder.encode(config), let text = String(data: data, encoding: .utf8) else {
                 return .string("")
             }
@@ -684,12 +737,11 @@ enum SettingsPreferenceCatalog {
         func decode(_ value: Value) -> MenuBarInstancesConfiguration? {
             guard case .string(let text) = value,
                   let data = text.data(using: .utf8),
-                  var config = try? decoder.decode(MenuBarInstancesConfiguration.self, from: data) else {
+                  let config = try? decoder.decode(MenuBarInstancesConfiguration.self, from: data) else {
                 return nil
             }
             guard config.instances.count <= 20 else { return nil }
-            config = config.validated().config
-            return config
+            return MenuBarInstancesPersistence.withoutLegacyStamp(config).validated().config
         }
         return Preference(
             key: "menuBarInstances",
