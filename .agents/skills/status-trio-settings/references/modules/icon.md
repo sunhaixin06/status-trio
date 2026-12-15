@@ -10,6 +10,8 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `icon.appIconPlacement` | 图标显示位置 | `enumeration` | — | appIconPlacement |
 | `icon.bluetoothIconColor` | 蓝牙图标颜色 | `taggedUnion` | — | bluetoothIconColor |
 | `icon.bluetoothNetworkIconDevice` | 蓝牙网络图标设备 | `deviceReference` | — | bluetoothNetworkIconDeviceAddress |
+| `icon.center.customIcon` | 中间自定义图标 | `string` | — | connectionCenterCustomIcon |
+| `icon.center.metric` | 中间指标的具体指标 | `enumeration` | — | connectionCenterMetric |
 | `icon.center.source` | 中间槽来源 | `enumeration` | — | connectionCenterSource |
 | `icon.cpuRingCenterContent` | CPU 环中心内容 | `enumeration` | — | cpuRingCenterContentV1 |
 | `icon.dockIconBackground` | Dock 图标背景 | `enumeration` | — | dockIconBackgroundPreference |
@@ -34,6 +36,7 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `icon.outerRing.hardware.topContent` | 硬件外环顶部标识 | `enumeration` | `automatic` | hardwareRingConfigurationV1 |
 | `icon.outerRing.source` | 外环来源 | `enumeration` | — | outerRingContent |
 | `icon.ring.monochromeCharging` | 单色充电环 | `boolean` | — | monochromeChargingRing |
+| `icon.ringShape` | 圆环形状 | `enumeration` | — | ringShape |
 | `icon.ringStrokeStyle` | 圆环描边粗细 | `enumeration` | — | ringStrokeStyle |
 | `icon.slotBindings` | 图标槽位绑定 | `object` | — | (virtual) |
 | `icon.statusStrip.layout` | 状态条布局 | `enumeration` | `unified` | statusStripLayout |

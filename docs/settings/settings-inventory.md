@@ -17,10 +17,10 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 | Metric | Count |
 |---|---|
-| `@Published` properties (settings surface) | 156 |
-| UI-bound / user-visible properties | 132 |
-| Persisted properties (UserDefaults or codec) | 148 |
-| `*DefaultsKey` storage keys | 173 |
+| `@Published` properties (settings surface) | 157 |
+| UI-bound / user-visible properties | 133 |
+| Persisted properties (UserDefaults or codec) | 149 |
+| `*DefaultsKey` storage keys | 174 |
 | Legacy-only storage keys (migration) | 25 |
 | Computed / derived properties | 50 |
 
@@ -30,7 +30,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 |---|---|
 | General / 通用 | 3 |
 | Panel / 状态面板 | 14 |
-| Icon / 图标 | 39 |
+| Icon / 图标 | 40 |
 | Battery & Keep Awake / 电池与保持唤醒 | 39 |
 | Hardware Monitor / 硬件监控 | 13 |
 | Network / 网络 | 7 |
@@ -43,7 +43,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 | Class | Count | Meaning |
 |---|---|---|
-| `publicPreference` | 141 | 普通用户设置，可写、可描述 |
+| `publicPreference` | 142 | 普通用户设置，可写、可描述 |
 | `compositePreference` | 3 | 组合/虚拟设置（由多个底层字段或结构化 blob 表达） |
 | `internalState` | 6 | 内部运行/迁移状态，不对用户暴露为可写设置 |
 | `restricted` | 3 | 涉及权限、隐私或系统行为，需单独访问策略 |
@@ -52,11 +52,11 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 | Item | Phase 0 baseline | Target |
 |---|---|---|
-| User-visible settings with a semantic descriptor | 124 / 124 public (2 internalState 已归类排除) | 124 / 124 |
-| Persisted properties with an explicit class | 152 / 152 (this doc) | 152 / 152 |
+| User-visible settings with a semantic descriptor | 125 / 125 public (2 internalState 已归类排除) | 125 / 125 |
+| Persisted properties with an explicit class | 153 / 153 (this doc) | 153 / 153 |
 | Exclusions documented with reason | 100% listed below | 100% |
 
-> `SettingsSemanticCatalog` describes 166 preferences = all public user-visible settings (the residual 2 are `internalState` and excluded; `menuBarRightClickAction` is covered by `general.menuBarRightClickAction`) (see `.agents/skills/status-trio-settings/references/settings-schema.json`). The remaining user-visible settings are the coverage backlog tracked by this inventory. See `docs/settings/settings-semantic-infrastructure.md` for the phase report.
+> `SettingsSemanticCatalog` describes 167 preferences = all public user-visible settings (the residual 2 are `internalState` and excluded; `menuBarRightClickAction` is covered by `general.menuBarRightClickAction`) (see `.agents/skills/status-trio-settings/references/settings-schema.json`). The remaining user-visible settings are the coverage backlog tracked by this inventory. See `docs/settings/settings-semantic-infrastructure.md` for the phase report.
 
 ## General / 通用
 
@@ -70,6 +70,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 | Property | Type | Default | Storage key | Line | State | UI |
 |---|---|---|---|---|---|---|
+| `appearanceToggleKeepsAutomatic` | `Bool` | `false` | `appearanceToggleKeepsAutomatic` | SettingsStore.swift:855 | `publicPreference`（深色模式快捷开关在系统「自动」外观下只临时切换，进入导出/导入） | ✅ |
 | `enabledPopupSections` | `Set<PopupSection>` | `init` | `enabledPopupSections` | SettingsStore.swift:1934 | `publicPreference` | ✅ |
 | `keepsPanelOpenWhenOpeningSettings` | `Bool` | `init` | `keepsStatusPanelOpenWhenOpeningSettings` | SettingsStore.swift:2039 | `publicPreference` | ✅ |
 | `menuBarRightClickAction` | `MenuBarRightClickAction` | `init` | `menuBarRightClickAction.v1` | SettingsStore.swift:506 | `publicPreference` | ✅ |
@@ -101,7 +102,9 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `bluetoothNetworkIconDeviceAddress` | `String?` | `init` | `bluetoothNetworkIconDeviceAddress` | SettingsStore.swift:1902 | `publicPreference` | ✅ |
 | `bluetoothNetworkIconSymbolName` | `String?` | `init` | `bluetoothNetworkIconSymbolName` | SettingsStore.swift:1916 | `publicPreference` | — |
 | `bottomIndicatorSource` | `BottomIndicatorSource` | `init` | `bottomIndicatorSource` | SettingsStore.swift:1619 | `publicPreference` | ✅ |
-| `connectionCenterSource` | `ConnectionCenterSource` | `init` | `connectionCenterSource` | SettingsStore.swift:1000 | `publicPreference` | ✅ |
+| `connectionCenterSource` | `ConnectionCenterSource` | `init` | `connectionCenterSource` | SettingsStore.swift:1248 | `publicPreference` | ✅ |
+| `connectionCenterMetric` | `HardwareMonitorMetric` | `.cpuUsage` | `connectionCenterMetric` | SettingsStore.swift:1261 | `publicPreference` | ✅ |
+| `connectionCenterCustomIcon` | `MenuBarIconSpec?` | `nil` | `connectionCenterCustomIcon` | SettingsStore.swift:1278 | `publicPreference` | ✅ |
 | `cpuRingCenterContent` | `HardwareRingCenterContent` | `.temperature` | `cpuRingCenterContentV1` | SettingsStore.swift:1524 | `publicPreference` | ✅ |
 | `dockIconBackgroundPreference` | `DockIconBackgroundPreference` | `init` | `dockIconBackgroundPreference` | SettingsStore.swift:482 | `publicPreference` | ✅ |
 | `enabledHardwareRingSlots` | `Set<HardwareRingSlot>` | `init` | `enabledHardwareRingSlotsV1` | SettingsStore.swift:1435 | `publicPreference` | ✅ |
@@ -121,6 +124,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `memoryRingDisplayMode` | `RingValueDisplayMode` | `init` | `memoryRingDisplayModeV1` | SettingsStore.swift:1455 | `publicPreference` | ✅ |
 | `monochromeChargingRing` | `Bool?` | `init` | `monochromeChargingRing` | SettingsStore.swift:785 | `publicPreference` | ✅ |
 | `outerRingContent` | `OuterRingContent` | `.systemBattery` | `outerRingContent` | SettingsStore.swift:1274 | `publicPreference` | ✅ |
+| `ringShape` | `IconRingShape` | `.circle` | `ringShape` | SettingsStore.swift:2384 | `publicPreference` | ✅ |
 | `ringStrokeStyle` | `RingStrokeStyle` | `init` | `ringStrokeStyle` | SettingsStore.swift:1681 | `publicPreference` | ✅ |
 | `showsAirPodsTopSymbolInRing` | `Bool` | `true` | `showsAirPodsTopSymbolInRing` | SettingsStore.swift:1287 | `publicPreference` | ✅ |
 | `showsHardwareRings` | `Bool` | `true` | `showsHardwareRings` | SettingsStore.swift:1411 | `publicPreference` | ✅ |
@@ -219,6 +223,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `hardwareSSDIncludeExternalInPercent` | `Bool` | `false` | `hardwareSSDIncludeExternalInPercentV1` | SettingsStore.swift:1480 | `publicPreference` | ✅ |
 | `metricBottomIndicatorStyle` | `VolumeDisplayStyle` | `init` | `metricBottomIndicatorStyle` | SettingsStore.swift:1642 | `publicPreference` | ✅ |
 | `hardwareSpeedUnitStyle` | `SpeedUnitStyle` | `.standard` | `hardwareSpeedUnitStyleV1` | SettingsStore.swift | `publicPreference` | ✅ |
+| `includesPurgeableInMemoryUsed` | `Bool` | `false` | `includesPurgeableInMemoryUsed` | SettingsStore.swift:2267 | `publicPreference` | ✅ |
 | `hardwareRingConfiguration.temperatureUnitStyle` | `TemperatureUnitStyle` | `.compact` | `hardwareRingConfigurationV1` (nested) | HardwareRingConfiguration.swift | `compositePreference` | ✅ |
 | `refreshIntervalSeconds` | `Double` | `init` | `statusRefreshIntervalSeconds` | SettingsStore.swift:1687 | `publicPreference` | — |
 | `showsHardwareSummaryRow` | `Bool` | `true` | `showsHardwareSummaryRow` | SettingsStore.swift:1415 | `publicPreference` | ✅ |
@@ -368,7 +373,75 @@ These keys are still read for migration/data continuity but are **not** the auth
 
 | Setting | Storage key | Type | Semantic id | Transfer | Notes |
 |---|---|---|---|---|---|
-| `menuBarInstances` | `menuBarInstances.v1` | ordered list of instance objects | `menubar.instances` | yes | User-defined menu-bar status items. Menu-bar only; independent of the main icon and never touches the Dock. Persisted as versioned JSON (`schemaVersion`), validated on load/import against the shipped limits (cap 20). |
+| `menuBarInstances` | `menuBarInstances.v1` + `menuBarInstances.v3` | ordered list of instance objects | — (not in catalog) | yes | User-defined menu-bar status items. Menu-bar only; independent of the main icon and never touches the Dock. `v1` stays a `v1.12.0`-readable text projection; `v3` is the complete snapshot plus the previous and pending projections used to finish or merge an interrupted save. Persisted as versioned JSON (`schemaVersion`), validated on load/import against the shipped limits (cap 20). Intentionally excluded from `SettingsSemanticCatalog`: it is a collection-shaped blob, not a single-value preference, and the development profile has no per-instance switch. |
+
+Each line element may also carry per-element overrides inside the same blob
+(no separate key): `color`, `fontFamily`, `fontSize` (clamped to 8–18),
+`isBold` and `usesMonospacedDigits`. When set, they win over the row's style;
+`nil` follows the row (and the layout's default size), which keeps old
+instances unchanged. The element inspector in the menu-bar editor exposes the
+size / bold / monospaced overrides with an「自动」reset.
+
+## 图标实例 / Ring Icon Instances (2026-12-08)
+
+A ring instance is one `MenuBarInstance` whose `content` is `.ring(IconLayerFields)`
+(schema v3); text instances keep `.lines`. It adds **no preference key and no
+`SettingsPreferenceCatalog` entry of its own**: the instance and its three-layer
+payload travel inside the existing `menuBarInstances` / `menuBarInstances.v3`
+blob described above. `menuBarInstances.v1` receives a readable text row for each
+ring, using the instance name (or `Ring` when unnamed).
+
+Every encoded instance carries both the nested `content` payload and the
+top-level text fields (`layoutMode`, `top`, `bottom`, `leadingIcon`, spacing and
+width) that `v1.12.0` reads. A downgrade therefore stays usable. On the next
+upgrade, the store compares the current `v1` projection with the last committed
+and pending projections: it completes an interrupted write, or merges legacy
+edits by stable instance and element UUIDs. The merge is field-by-field: only
+an old-visible field the old build actually changed relative to the committed
+projection overrides `v3`; unchanged old rows cannot revert a newer rename,
+style or layout edit. If both sides changed the same field, the old value wins.
+Instance and element order stays on the `v3` order unless the old build
+explicitly reordered shared rows, in which case the old order wins. Ring
+payloads and newer per-element size/bold/monospaced fields remain from `v3`.
+`v1.12.0` can drag an element between the top and bottom rows without changing
+its UUID, so element identity is resolved across the whole instance: the same
+UUID appears in exactly one final row, a pending cross-row move keeps its row
+when the old build only edited shared fields, and an explicit old cross-row
+move wins the layout conflict.
+If the current `v1` matches neither stored projection, only the last committed
+projection is treated as old-visible: a pending write may have been interrupted
+before the old key was written, so new-only instances and elements are
+preserved instead of being read as deletions. A non-empty `v1` instance array
+is trusted only when its raw structure is complete (unique ids, required
+instance fields and complete element rows); a malformed non-empty array is
+ignored in favor of the complete `v3` snapshot. A valid empty array still means
+the old build deleted all instances.
+
+**Semantic catalog: intentionally not included.** Menu-bar instances — text and
+ring alike — have no `SettingsSemanticCatalog` descriptor. The value is a
+collection-shaped blob rather than a single-value setting, the existing text
+instances were already absent, and adding only ring instances would make one
+category inconsistent. The development profile therefore exposes no per-instance
+switch, and there is no icon-instance feature to enable either: a profile entry for
+it would be rejected as `unknownFeature`. Open the page manually for acceptance.
+
+| Surface | Owner | Notes |
+|---|---|---|
+| Outer arc, middle icon, bottom indicator | One instance (`IconLayerFields`) | Per-instance editor: ring / middle / bottom / interaction segments. |
+| `iconSize`, `ringShape`, `ringStrokeStyle`, symbol scales | Each icon (`IconLayerFields`) | Per icon: the main icon and each ring instance own their look; the Dock follows the main icon. |
+| Charging-effect switches, metric colours, network caps | `SettingsStore` (main icon) | Global: the instance editor hides these rows and its persistent notice says where they live. |
+| `iconSlotBindings` and local JSON plugin sources/directories | `SettingsStore` (main icon) | Global. Used by instance scenes at render time, but only the main-icon editor may change them; the instance editor hides the slot pickers and package management. |
+| Dock icon and `appIconPlacement` | Main icon | Ring instances are menu-bar-only and never touch the Dock. |
+| `clickAction` / `hoverAction` / `rightClick` | Each instance | Stored with the instance; the ring interaction segment currently edits `clickAction` only (hover resolves through `clickAction`; `rightClick` is not wired at runtime). |
+
+Limits: at most 20 instances (shared with text instances), names are free-form,
+and a new ring starts from the current main-icon snapshot. Only-legacy installs
+decode the older flat rows and the short-lived nested-only v3 rows; both migrate
+to the two-key shape. A ring payload that fails to decode is dropped with a
+warning rather than crashing. `SettingsPreferenceCatalog` keeps its existing
+`menuBarInstances` entry; its new-backup JSON also carries the flat v1.12 rows,
+so an old build can import text while a current build restores rings and newer
+fields. The main icon's flat settings are unchanged.
 
 ## Data collection cadence page (2026-11-29, dual cadence 2026-11-30)
 
@@ -409,3 +482,20 @@ their range instead of snapping to an old option list.
 publication: panel, menu bar and Dock redraw at most once per interval, while
 `HardwareMetricsService` keeps every sample for history and freshness.
 
+### 程序坞（2026-12-09）
+- 新页面：「图标与菜单栏 → 程序坞」。
+- 内容：`appIconPlacement`（菜单栏 / 程序坞 / 仅程序坞 / 两处）、Dock 退出提示、
+  `dockIconBackgroundPreference`。仅程序坞会把菜单栏上的自定义实例一并隐藏（设置保留），
+  并释放其采样与动效。
+- 图形界面的图标外观（尺寸、描边、顶部标识字号、中间图标字号）自本日起为**每图标独立**：
+  主图标写在 `SettingsStore`，圆环实例写入 `menuBarInstances` 的实例字段（`nil` 时沿用主图标）。
+
+### 颜色总览页（2026-12-11）
+- 新页面：「外观 → 颜色」（原「图标与菜单栏」文件夹改名为「外观」），作为颜色的**只读镜像总览**，不是新设置。
+- 内容：电池状态色、蓝牙中图标色与音量色、AirPods 三条弧色、系统监控指标色与
+  内存压力三档色、状态面板音量滑块色。全部复用原页面控件，读写同一份
+  `SettingsStore` / `IconEditorContextBox`；原页面入口保留。
+- **不新增任何持久化字段**，因此 `SettingsPreferenceCatalog` 与导入导出不变。
+- 第一版只编辑主图标；实例颜色仍在实例编辑器里改。
+- 附带把监控页的指标颜色分组抽为共享视图 `HardwareMonitorColorGroup`，监控页与
+  颜色页共用，避免两份实现。

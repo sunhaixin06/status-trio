@@ -7,7 +7,9 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `battery.appleBattery.refreshIntervalMinutes` | Apple 设备电量刷新间隔 | `integer` | — | appleBatteryRefreshIntervalMinutes |
 | `battery.appleDevicesAndBattery.enabled` | 显示 Apple 设备与电量 | `boolean` | — | showsAppleDevicesAndBattery |
 | `battery.automation.autoLowPower` | 自动开启低电量模式 | `boolean` | — | autoEnablesLowPowerMode |
+| `battery.automation.autoLowPowerDisable` | 自动退出低电量模式 | `boolean` | — | autoDisablesLowPowerModeAtThreshold |
 | `battery.automation.controlsLowPowerMode` | 允许控制低电量模式 | `boolean` | — | controlsLowPowerMode |
+| `battery.automation.lowPowerDisableThreshold` | 自动退出低电量模式阈值 | `number` | 50.0 | lowPowerAutoDisableThreshold |
 | `battery.automation.lowPowerThreshold` | 自动低电量模式阈值 | `number` | 20.0 | autoLowPowerThreshold |
 | `battery.bluetoothPowerControl.enabled` | 显示蓝牙开关控件 | `boolean` | — | showsBluetoothPowerControl |
 | `battery.bottomIndicatorStyle` | 电池底部指示样式 | `enumeration` | — | batteryBottomIndicatorStyle |
@@ -44,7 +46,8 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `keepAwake.displayControl` | 显示“保持屏幕常亮”快捷操作 | `boolean` | — | — |
 | `keepAwake.lidControl` | 显示“盒盖不睡眠”快捷操作 | `boolean` | — | — |
 | `keepAwake.turnOffBuiltinDisplayOnLidClose` | 合盖时关闭内建显示器 | `boolean` | — | turnsOffBuiltinDisplayOnLidClose |
+| `quickActions.appearanceKeepsAutomatic` | 切换深色模式时保留「自动」外观 | `boolean` | false | appearanceToggleKeepsAutomatic |
 | `quickActions.columns` | 每行快捷操作数量 | `enumeration` | `four` | quickActionColumns |
 | `quickActions.enabledIDs` | 显示的快捷操作 | `orderedList` | — | quickActionIDs |
 | `quickActions.order` | 快捷操作列表顺序 | `orderedList` | — | quickActionOrder |
-| `quickActions.tileHeight` | 快捷操作方块高度 | `enumeration` | `loose` | quickActionTileHeight |
+| `quickActions.tileHeight` | 快捷操作方块高度 | `enumeration` | `standard` | quickActionTileHeight |

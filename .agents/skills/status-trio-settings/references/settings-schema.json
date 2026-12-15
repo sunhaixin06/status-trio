@@ -300,6 +300,34 @@
         "uiAccessible" : true
       },
       "category" : "battery",
+      "constraints" : [
+        {
+          "kind" : "requires",
+          "message" : "需先设置自动退出阈值。",
+          "other" : "battery.automation.lowPowerDisableThreshold",
+          "resolution" : "reject"
+        }
+      ],
+      "description" : "电量达到退出阈值时自动关闭系统低电量模式。具有真实系统影响。",
+      "id" : "battery.automation.autoLowPowerDisable",
+      "provider" : "core",
+      "storageKey" : "autoDisablesLowPowerModeAtThreshold",
+      "title" : "自动退出低电量模式",
+      "type" : "boolean",
+      "uiPath" : "设置 › 电池 › 自动退出低电量模式"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : false,
+        "externalWrite" : false,
+        "requiresConfirmation" : true,
+        "systemSideEffect" : true,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
       "description" : "允许 App 控制系统低电量模式。具有系统影响；仅授权写入，快捷操作网格是否显示低电量/高电量由 quickActions.enabledIDs 决定。",
       "id" : "battery.automation.controlsLowPowerMode",
       "provider" : "core",
@@ -307,6 +335,32 @@
       "title" : "允许控制低电量模式",
       "type" : "boolean",
       "uiPath" : "设置 › 电池 › 低电量模式控制"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "defaultValue" : 50,
+      "description" : "电量达到该百分比时自动关闭低电量模式（独立于自动开启阈值）。",
+      "id" : "battery.automation.lowPowerDisableThreshold",
+      "provider" : "core",
+      "range" : {
+        "max" : 100,
+        "min" : 0
+      },
+      "storageKey" : "lowPowerAutoDisableThreshold",
+      "title" : "自动退出低电量模式阈值",
+      "type" : "number",
+      "uiPath" : "设置 › 电池 › 自动退出低电量模式阈值",
+      "unit" : "%"
     },
     {
       "accessPolicy" : {
@@ -1705,6 +1759,27 @@
         "externalWrite" : false,
         "requiresConfirmation" : false,
         "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "defaultValue" : false,
+      "description" : "与活动监视器一致时把可清除内存算进已用；关闭后从已用中减去可清除部分，读数会更低。",
+      "id" : "hardware.memory.includePurgeable",
+      "provider" : "core",
+      "storageKey" : "includesPurgeableInMemoryUsed",
+      "title" : "已用内存包含可清除内存",
+      "type" : "boolean",
+      "uiPath" : "设置 › 监控 › 内存"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
         "transferable" : false,
         "uiAccessible" : true
       },
@@ -2962,7 +3037,7 @@
       "storageKey" : "airPodsRingUsesDualRing",
       "title" : "AirPods 使用双环",
       "type" : "boolean",
-      "uiPath" : "设置 › 图标 › AirPods › 双环"
+      "uiPath" : "设置 › 应用图标 › AirPods › 双环"
     },
     {
       "accessPolicy" : {
@@ -2982,7 +3057,7 @@
       "storageKey" : "showsAirPodsTopSymbolInRing",
       "title" : "AirPods 顶部符号",
       "type" : "boolean",
-      "uiPath" : "设置 › 图标 › AirPods › 顶部符号"
+      "uiPath" : "设置 › 应用图标 › AirPods › 顶部符号"
     },
     {
       "accessPolicy" : {
@@ -3014,7 +3089,7 @@
       "storageKey" : "airPodsRingFallback",
       "title" : "AirPods 环回退来源",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › AirPods › 回退"
+      "uiPath" : "设置 › 应用图标 › AirPods › 回退"
     },
     {
       "accessPolicy" : {
@@ -3042,6 +3117,11 @@
           "value" : "dock"
         },
         {
+          "id" : "dockOnly",
+          "title" : "仅程序坞",
+          "value" : "dockOnly"
+        },
+        {
           "id" : "both",
           "title" : "两者",
           "value" : "both"
@@ -3051,7 +3131,7 @@
       "storageKey" : "appIconPlacement",
       "title" : "图标显示位置",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 位置"
+      "uiPath" : "设置 › 程序坞 › 位置"
     },
     {
       "accessPolicy" : {
@@ -3070,7 +3150,7 @@
       "storageKey" : "bluetoothIconColor",
       "title" : "蓝牙图标颜色",
       "type" : "taggedUnion",
-      "uiPath" : "设置 › 图标 › 蓝牙颜色"
+      "uiPath" : "设置 › 应用图标 › 蓝牙颜色"
     },
     {
       "accessPolicy" : {
@@ -3089,7 +3169,58 @@
       "storageKey" : "bluetoothNetworkIconDeviceAddress",
       "title" : "蓝牙网络图标设备",
       "type" : "deviceReference",
-      "uiPath" : "设置 › 图标 › 蓝牙网络设备"
+      "uiPath" : "设置 › 应用图标 › 蓝牙网络设备"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "icon",
+      "description" : "中间槽来源选择“自定义”时显示的图标，保存为 JSON 编码的菜单栏图标规格。",
+      "effectiveWhen" : {
+        "preference" : "icon.center.source",
+        "type" : "equals",
+        "value" : "customIcon"
+      },
+      "id" : "icon.center.customIcon",
+      "provider" : "core",
+      "storageKey" : "connectionCenterCustomIcon",
+      "title" : "中间自定义图标",
+      "type" : "string",
+      "uiPath" : "设置 › 图标 › 中间来源 › 自定义图标"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "icon",
+      "description" : "中间来源选择“硬件指标”时，具体显示哪个指标。",
+      "effectiveWhen" : {
+        "preference" : "icon.center.source",
+        "type" : "equals",
+        "value" : "hardwareMetric"
+      },
+      "id" : "icon.center.metric",
+      "optionsProvider" : "hardware.ringMetrics",
+      "provider" : "core",
+      "storageKey" : "connectionCenterMetric",
+      "title" : "中间指标的具体指标",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 图标 › 中间来源 › 指标"
     },
     {
       "accessPolicy" : {
@@ -3135,13 +3266,23 @@
           "id" : "chargingStatus",
           "title" : "充电状态",
           "value" : "chargingStatus"
+        },
+        {
+          "id" : "hardwareMetric",
+          "title" : "硬件指标",
+          "value" : "hardwareMetric"
+        },
+        {
+          "id" : "customIcon",
+          "title" : "自定义图标",
+          "value" : "customIcon"
         }
       ],
       "provider" : "core",
       "storageKey" : "connectionCenterSource",
       "title" : "中间槽来源",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 中间来源"
+      "uiPath" : "设置 › 应用图标 › 中间来源"
     },
     {
       "accessPolicy" : {
@@ -3173,7 +3314,7 @@
       "storageKey" : "cpuRingCenterContentV1",
       "title" : "CPU 环中心内容",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 硬件环 › CPU 中心"
+      "uiPath" : "设置 › 应用图标 › 硬件环 › CPU 中心"
     },
     {
       "accessPolicy" : {
@@ -3210,7 +3351,7 @@
       "storageKey" : "dockIconBackgroundPreference",
       "title" : "Dock 图标背景",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › Dock 背景"
+      "uiPath" : "设置 › 程序坞 › Dock 背景"
     },
     {
       "accessPolicy" : {
@@ -3236,7 +3377,7 @@
       "storageKey" : "bottomIndicatorMetric",
       "title" : "底部指标的具体指标",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 底部指标 › 指标"
+      "uiPath" : "设置 › 应用图标 › 底部指标 › 指标"
     },
     {
       "accessPolicy" : {
@@ -3313,7 +3454,7 @@
       "storageKey" : "bottomIndicatorSource",
       "title" : "底部指标来源",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 底部指标"
+      "uiPath" : "设置 › 应用图标 › 底部指标"
     },
     {
       "accessPolicy" : {
@@ -3345,7 +3486,7 @@
       "storageKey" : "gpuRingCenterContentV1",
       "title" : "GPU 环中心内容",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 硬件环 › GPU 中心"
+      "uiPath" : "设置 › 应用图标 › 硬件环 › GPU 中心"
     },
     {
       "accessPolicy" : {
@@ -3364,7 +3505,7 @@
       "storageKey" : "hardwareDiskRingColorV1",
       "title" : "硬件磁盘环颜色",
       "type" : "color",
-      "uiPath" : "设置 › 图标 › 磁盘环颜色"
+      "uiPath" : "设置 › 应用图标 › 磁盘环颜色"
     },
     {
       "accessPolicy" : {
@@ -3383,7 +3524,7 @@
       "storageKey" : "hardwareRingConfigurationV1",
       "title" : "硬件外环配置",
       "type" : "object",
-      "uiPath" : "设置 › 图标 › 硬件外环"
+      "uiPath" : "设置 › 应用图标 › 硬件外环"
     },
     {
       "accessPolicy" : {
@@ -3420,7 +3561,7 @@
       "storageKey" : "inputSourceMarkerStyle",
       "title" : "输入源标记样式",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 输入源标记"
+      "uiPath" : "设置 › 应用图标 › 输入源标记"
     },
     {
       "accessPolicy" : {
@@ -3440,7 +3581,7 @@
       "storageKey" : "localIconPluginDirectories.v1",
       "title" : "本地图标插件目录",
       "type" : "orderedList",
-      "uiPath" : "设置 › 图标 › 插件"
+      "uiPath" : "设置 › 应用图标 › 插件"
     },
     {
       "accessPolicy" : {
@@ -3460,7 +3601,7 @@
       "storageKey" : "showsWiFiIconForEthernet",
       "title" : "以太网用 Wi-Fi 图标",
       "type" : "boolean",
-      "uiPath" : "设置 › 图标 › 网络 › 以太网图标"
+      "uiPath" : "设置 › 应用图标 › 网络 › 以太网图标"
     },
     {
       "accessPolicy" : {
@@ -3480,7 +3621,7 @@
       "storageKey" : "showsWiFiIconForHotspot",
       "title" : "热点用 Wi-Fi 图标",
       "type" : "boolean",
-      "uiPath" : "设置 › 图标 › 网络 › 热点图标"
+      "uiPath" : "设置 › 应用图标 › 网络 › 热点图标"
     },
     {
       "accessPolicy" : {
@@ -3500,7 +3641,7 @@
       "storageKey" : "showsWiFiIconForInternetSharing",
       "title" : "共享用 Wi-Fi 图标",
       "type" : "boolean",
-      "uiPath" : "设置 › 图标 › 网络 › 共享图标"
+      "uiPath" : "设置 › 应用图标 › 网络 › 共享图标"
     },
     {
       "accessPolicy" : {
@@ -3520,7 +3661,7 @@
       "storageKey" : "showsWiFiIconForTemporaryConnection",
       "title" : "临时连接用 Wi-Fi 图标",
       "type" : "boolean",
-      "uiPath" : "设置 › 图标 › 网络 › 临时连接图标"
+      "uiPath" : "设置 › 应用图标 › 网络 › 临时连接图标"
     },
     {
       "accessPolicy" : {
@@ -3557,7 +3698,7 @@
       "provider" : "core",
       "title" : "硬件外环布局",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 硬件外环 › 布局"
+      "uiPath" : "设置 › 应用图标 › 硬件外环 › 布局"
     },
     {
       "accessPolicy" : {
@@ -3576,7 +3717,7 @@
       "storageKey" : "hardwareRingConfigurationV1",
       "title" : "内存压力颜色",
       "type" : "map",
-      "uiPath" : "设置 › 图标 › 硬件外环 › 内存压力颜色"
+      "uiPath" : "设置 › 应用图标 › 硬件外环 › 内存压力颜色"
     },
     {
       "accessPolicy" : {
@@ -3614,7 +3755,7 @@
       "provider" : "core",
       "title" : "硬件外环主要指标",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 硬件外环 › 主要指标"
+      "uiPath" : "设置 › 应用图标 › 硬件外环 › 主要指标"
     },
     {
       "accessPolicy" : {
@@ -3664,7 +3805,7 @@
       "storageKey" : "enabledHardwareRingSlotsV1",
       "title" : "启用的硬件圆环",
       "type" : "set",
-      "uiPath" : "设置 › 图标 › 硬件外环 › 圆环"
+      "uiPath" : "设置 › 应用图标 › 硬件外环 › 圆环"
     },
     {
       "accessPolicy" : {
@@ -3699,7 +3840,7 @@
       "provider" : "core",
       "title" : "硬件外环次要指标",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 硬件外环 › 次要指标"
+      "uiPath" : "设置 › 应用图标 › 硬件外环 › 次要指标"
     },
     {
       "accessPolicy" : {
@@ -3719,7 +3860,7 @@
       "storageKey" : "hardwareRingSplitGapProgress",
       "title" : "硬件环断口进度",
       "type" : "boolean",
-      "uiPath" : "设置 › 图标 › 硬件外环 › 断口进度"
+      "uiPath" : "设置 › 应用图标 › 硬件外环 › 断口进度"
     },
     {
       "accessPolicy" : {
@@ -3772,7 +3913,7 @@
       "storageKey" : "hardwareRingConfigurationV1",
       "title" : "硬件外环顶部标识",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 硬件外环 › 顶部标识"
+      "uiPath" : "设置 › 应用图标 › 硬件外环 › 顶部标识"
     },
     {
       "accessPolicy" : {
@@ -3809,7 +3950,7 @@
       "storageKey" : "outerRingContent",
       "title" : "外环来源",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 外环来源"
+      "uiPath" : "设置 › 应用图标 › 外环来源"
     },
     {
       "accessPolicy" : {
@@ -3829,7 +3970,44 @@
       "storageKey" : "monochromeChargingRing",
       "title" : "单色充电环",
       "type" : "boolean",
-      "uiPath" : "设置 › 图标 › 充电环单色"
+      "uiPath" : "设置 › 应用图标 › 充电环单色"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "icon",
+      "description" : "外环轮廓：圆形或连续圆角的方形；菜单栏与程序坞共用。",
+      "id" : "icon.ringShape",
+      "options" : [
+        {
+          "id" : "circle",
+          "title" : "圆形",
+          "value" : "circle"
+        },
+        {
+          "id" : "roundedSquare",
+          "title" : "圆角方形",
+          "value" : "roundedSquare"
+        },
+        {
+          "id" : "square",
+          "title" : "直角方形",
+          "value" : "square"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "ringShape",
+      "title" : "圆环形状",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 应用图标 › 形状"
     },
     {
       "accessPolicy" : {
@@ -3866,7 +4044,7 @@
       "storageKey" : "ringStrokeStyle",
       "title" : "圆环描边粗细",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 描边"
+      "uiPath" : "设置 › 应用图标 › 描边"
     },
     {
       "accessPolicy" : {
@@ -3884,7 +4062,7 @@
       "id" : "icon.slotBindings",
       "title" : "图标槽位绑定",
       "type" : "object",
-      "uiPath" : "设置 › 图标 › 槽位绑定"
+      "uiPath" : "设置 › 应用图标 › 槽位绑定"
     },
     {
       "accessPolicy" : {
@@ -4383,7 +4561,7 @@
       },
       "category" : "panel",
       "defaultValue" : true,
-      "description" : "鼠标滚轮在音量、亮度与输入滑杆上滚动时调整数值；关闭后改为滚动面板，避免误改。",
+      "description" : "开启后，鼠标滚轮在音量、亮度或音频输入滑杆上滚动即可调节数值；关闭后，滚轮在这些位置只滚动面板，不再调数值，避免误改。",
       "id" : "panel.behavior.scrollWheelAdjustsSliders",
       "provider" : "core",
       "storageKey" : "popupPanelScrollWheelAdjustsSliders",
@@ -4522,6 +4700,27 @@
         "uiAccessible" : true
       },
       "category" : "battery",
+      "defaultValue" : false,
+      "description" : "「自动」外观下，点击深色模式开关为临时切换：只改变当前深浅色，不关闭「自动」，之后仍由系统的自动计划切换。关闭此项后，点击会把外观固定为浅色或深色。",
+      "id" : "quickActions.appearanceKeepsAutomatic",
+      "provider" : "core",
+      "storageKey" : "appearanceToggleKeepsAutomatic",
+      "title" : "切换深色模式时保留「自动」外观",
+      "type" : "boolean",
+      "uiPath" : "设置 › 快捷操作 › 面板"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
       "defaultValue" : "four",
       "description" : "状态面板快捷操作网格每行显示的方块数量，可选 2 到 5 个。只决定方块宽度，高度由 quickActions.tileHeight 单独决定。",
       "id" : "quickActions.columns",
@@ -4603,8 +4802,8 @@
         "uiAccessible" : true
       },
       "category" : "battery",
-      "defaultValue" : "loose",
-      "description" : "状态面板快捷操作方块的统一高度，与每行数量无关。紧凑等同旧的每行 5 个高度，宽松等同旧的每行 4 个高度，标准居中。",
+      "defaultValue" : "standard",
+      "description" : "状态面板快捷操作方块的统一高度，与每行数量无关。紧凑等同旧的每行 5 个高度，宽松等同旧的每行 4 个高度，标准居中，默认为标准。",
       "id" : "quickActions.tileHeight",
       "options" : [
         {
