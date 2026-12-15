@@ -94,9 +94,7 @@ enum DIYPalette {
     /// emphasis. It is deliberately not `Color.accentColor` — the system accent
     /// belongs to controls, while the signal colour marks data and selection.
     static func signal(_ scheme: ColorScheme) -> Color {
-        scheme == .dark
-            ? Color(red: 0.36, green: 0.86, blue: 0.80)
-            : Color(red: 0.05, green: 0.45, blue: 0.42)
+        DIYColorTable.color(.signal, scheme: scheme)
     }
 
     /// A low-opacity version of the signal colour for selection washes.
@@ -137,9 +135,9 @@ enum DIYPalette {
         scheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)
     }
 
-    static let positive = Color(red: 0.20, green: 0.72, blue: 0.47)
-    static let warning = Color(red: 0.92, green: 0.66, blue: 0.20)
-    static let critical = Color(red: 0.90, green: 0.32, blue: 0.32)
+    static let positive = DIYColorTable.color(.success, scheme: .light)
+    static let warning = DIYColorTable.color(.warning, scheme: .light)
+    static let critical = DIYColorTable.color(.critical, scheme: .light)
 }
 
 // MARK: - Motion

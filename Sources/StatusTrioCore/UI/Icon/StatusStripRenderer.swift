@@ -60,13 +60,8 @@ enum StatusStripRenderer {
         var containerStroke: CGFloat { style == .harmony ? 0.5 : 0 }
 
         func accent(dark: Bool) -> CGColor {
-            switch style {
-            case .harmony:
-                return CGColor(srgbRed: dark ? 0.30 : 0.04, green: dark ? 0.58 : 0.35,
-                               blue: 0.97, alpha: 1)
-            case .hyperOS:
-                return CGColor(srgbRed: 1, green: 0.48, blue: 0, alpha: 1)
-            }
+            let value = DIYColorTable.stripAccent(style: style, dark: dark)
+            return CGColor(srgbRed: value.red, green: value.green, blue: value.blue, alpha: value.alpha)
         }
     }
 
