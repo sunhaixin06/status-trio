@@ -30,8 +30,8 @@ struct SettingsView: View {
     var peekPendingMenuBarInstanceID: () -> UUID? = { nil }
     /// The instance to select when the menu-bar instances tab opens.
     var consumePendingMenuBarInstance: () -> UUID? = { nil }
-    /// Development-only helper that snaps the Settings window back to its
-    /// default size so responsive layouts can be checked at a known width.
+    /// Snaps the Settings window back to its default size so responsive
+    /// layouts can be checked at a known width.
     var onResetWindowSize: () -> Void = {}
 
     @StateObject private var navigation = SettingsNavigationModel()
@@ -192,6 +192,10 @@ struct SettingsView: View {
 
     private func applyRequestedSectionIfAvailable() {
         guard let section = consumePendingSection() else { return }
+        // A window-controller route (including a ring-instance deep link) owns
+        // the destination; a stale sidebar-search target must not reselect the
+        // main icon after the instance page appears.
+        searchReveal.clear()
         withAnimation(reduceMotion ? nil : .easeInOut(duration: SettingsSidebarMetrics.expandAnimationDuration)) {
             navigation.apply(section: section)
         }
@@ -200,6 +204,7 @@ struct SettingsView: View {
     /// Moves the selection and opens the page's folder. Kept as a thin animated
     /// wrapper so the sidebar buttons and the model stay decoupled.
     private func select(_ item: SettingsSidebarItem) {
+        searchReveal.clear()
         withAnimation(reduceMotion ? nil : .easeInOut(duration: SettingsSidebarMetrics.expandAnimationDuration)) {
             navigation.select(item)
         }
@@ -439,7 +444,7 @@ struct SettingsView: View {
         // Deep-scroll to the setting's group/segment on its page. The page
         // reads this through the shared environment model, so the section
         // change and the scroll land in the same commit.
-        searchReveal.post(result.entry?.reveal)
+        searchReveal.post(result.entry?.reveal, mainIcon: result.entry?.mainIcon)
         // Keep the query and the result list visible, like System Settings:
         // selecting one result only changes the detail page, so the user can
         // step through the other matches without retyping.
@@ -797,7 +802,7 @@ struct SettingsView: View {
     static let sidebarWidth: CGFloat = 196
     /// Default content size the first time the window opens. Once the user has
     /// resized or moved it, the window restores its saved frame instead (#304).
-    static let width: CGFloat = 940
+    static let width: CGFloat = 1000
     /// Tall enough for the full sidebar to be visible without scrolling on a
     /// normal display. Short screens clamp to their visible area.
     static let height: CGFloat = 650
@@ -808,15 +813,20 @@ struct SettingsView: View {
         let availableHeight = max(minimumHeight, visibleFrame.height - 80)
         return NSSize(width: max(minimumWidth, width), height: min(height, availableHeight))
     }
-    /// Smallest content size the user can drag the window down to, and the size
-    /// the window grows to when a saved frame is smaller.
+    /// Minimum content size the window is raised to whenever it opens: a saved
+    /// frame smaller than this is grown to it.
     ///
     /// Width leaves the detail column at its comfortable two-column editor
     /// size. The menu-bar instance list is never hidden at narrower widths: it
     /// gives up width first and the editor keeps its usable minimum. Height
     /// keeps the tallest settings page usable; pages still scroll vertically on
     /// shorter screens. Growing past this (zoom, full screen, manual resizing)
-    /// stays free (#304).
-    static let minimumWidth: CGFloat = 940
+    /// stays free (#304). A live drag may shrink below this to
+    /// `dragMinimumWidth`; the next open raises it back.
+    static let minimumWidth: CGFloat = 1000
+    /// Smallest width the user can drag the window down to during a live
+    /// resize. Opening the window still raises anything below `minimumWidth`
+    /// back to 1000; this lower floor only applies while dragging.
+    static let dragMinimumWidth: CGFloat = 900
     static let minimumHeight: CGFloat = 650
 }

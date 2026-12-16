@@ -317,7 +317,8 @@ struct HardwareRingStrip: View {
     /// Compact estimated CPU clock for the ring center, e.g. "3.2G".
     private func frequencyText() -> String {
         guard let frequency = hardware.snapshot.cpuFrequency else { return "--" }
-        let value = frequency.performanceGHz ?? frequency.efficiencyGHz ?? frequency.superGHz
+        let value = frequency.overallGHz
+            ?? frequency.performanceGHz ?? frequency.efficiencyGHz ?? frequency.superGHz
         guard let value, value.isFinite, value > 0 else { return "--" }
         return String(format: "%.1fG", value)
     }
@@ -499,8 +500,9 @@ struct DiskCapacitySample: Sendable {
 /// host.
 enum HardwareRingSceneBuilder {
     static func outerRing(progress: Double, color: IconRGBA, splitGapProgress: Bool) -> OuterRingState {
-        OuterRingState(
-            segments: [RingSegmentState(progress: progress, color: .custom(color))],
+        let role: IconColorRole = color.isPrimaryAdaptive ? .primary : .custom(color)
+        return OuterRingState(
+            segments: [RingSegmentState(progress: progress, color: role)],
             gap: .value,
             layout: .standard,
             accessory: nil,

@@ -151,7 +151,8 @@ struct AppIconRingView: View {
                 )
             }
         }
-        .settingsRowAnchor("appIcon.ringContent")
+        .settingsRowAnchor(SettingsRevealAnchor.appIconRingContent)
+        .id(SettingsRevealAnchor.appIconRingContent)
     }
 
     /// Mac battery top-marker card. Pulled out of the picker card so every
@@ -950,6 +951,8 @@ struct AppIconRingView: View {
                 ),
                 isOn: $store.showsMenuBarChargingEffect
             )
+            .settingsRowAnchor(SettingsRevealAnchor.appIconChargingEffectsMenuBar)
+            .id(SettingsRevealAnchor.appIconChargingEffectsMenuBar)
 
             SettingsDivider()
 
@@ -962,6 +965,8 @@ struct AppIconRingView: View {
                 ),
                 isOn: $store.showsDockChargingEffect
             )
+            .settingsRowAnchor(SettingsRevealAnchor.appIconChargingEffectsDock)
+            .id(SettingsRevealAnchor.appIconChargingEffectsDock)
 
             SettingsDivider()
 
@@ -973,6 +978,8 @@ struct AppIconRingView: View {
                 isOn: $store.showsChargingBoltHeartbeat
             )
             .disabled(!store.showsChargingEffect || editor.batteryChargingMarker != .bolt)
+            .settingsRowAnchor(SettingsRevealAnchor.appIconChargingEffectsBoltHeartbeat)
+            .id(SettingsRevealAnchor.appIconChargingEffectsBoltHeartbeat)
 
             if ChargingEffectTestMode.isAvailable() {
                 SettingsDivider()
@@ -990,7 +997,7 @@ struct AppIconRingView: View {
                 .disabled(!store.showsChargingEffect)
             }
         }
-        .settingsRowAnchor("appIcon.chargingEffects")
+        .settingsRowAnchor(SettingsRevealAnchor.appIconChargingEffects)
     }
 }
 
