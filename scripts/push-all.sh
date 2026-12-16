@@ -89,13 +89,28 @@ if (( DRY_RUN )); then
 fi
 
 # One push covers every URL registered on a remote, so `origin` (GitHub plus
-# its Gitee push URL) lands both mirrors in a single transfer.
+# its Gitee push URL) lands both mirrors in a single transfer. A later remote
+# whose URLs are already covered is skipped instead of pushed twice.
+PUSHED_URLS=()
 for remote in "${BEHIND[@]}"; do
+    URLS=()
+    while IFS= read -r url; do
+        [[ -n "$url" ]] && URLS+=("$url")
+    done < <(git remote get-url --push --all "$remote")
+    COVERED=1
+    for url in "${URLS[@]}"; do
+        [[ " ${PUSHED_URLS[*]:-} " == *" $url "* ]] || COVERED=0
+    done
+    if (( COVERED )) && (( ${#PUSHED_URLS[@]} > 0 )); then
+        echo "==> $remote already covered by an earlier push"
+        continue
+    fi
     echo "==> Pushing $BRANCH to $remote"
     if ! GIT_TERMINAL_PROMPT=0 git push "$remote" "$BRANCH:$BRANCH"; then
         echo "Error: $remote rejected the push." >&2
         exit 1
     fi
+    PUSHED_URLS+=("${URLS[@]}")
 done
 
 if (( PUSH_TAGS )); then
