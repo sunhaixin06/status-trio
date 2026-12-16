@@ -175,16 +175,25 @@ echo "==> Image ok: ${SIZE_MB} MB sha256=$SHA256"
 
 # MARK: - Push branch and tag
 
+# Keep every mirror in step: the release is useless if GitHub still points at
+# the previous commit. push-all verifies both ends and repairs the laggard.
+push_out() {
+    if [[ -x scripts/push-all.sh ]]; then
+        bash scripts/push-all.sh --branch "$BRANCH" "$@"
+    elif (( PUSH_ALL_BRANCHES )); then
+        git push "$REMOTE" --all
+    else
+        git push "$REMOTE" "$BRANCH:$BRANCH" "$@"
+    fi
+}
+
 echo "==> Pushing $BRANCH"
-if (( PUSH_ALL_BRANCHES )); then
-    git push "$REMOTE" --all
-else
-    git push "$REMOTE" "$BRANCH:$BRANCH"
-fi
+push_out
 
 echo "==> Tagging $TAG"
 git tag -a "$TAG" -m "Status Trio DIY $VERSION ($BUILD)"
-git push "$REMOTE" "refs/tags/$TAG"
+echo "==> Pushing tags"
+push_out --tags
 
 # MARK: - Release
 
