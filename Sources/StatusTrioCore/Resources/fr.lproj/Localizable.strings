@@ -114,6 +114,11 @@
 "settings.appIcon.middleIcon.inputSourceMarker.systemIcon" = "Icône système";
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "简 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
+"settings.appIcon.middleIcon.inputSourceCase" = "Casse des lettres";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "Affichage des lettres du symbole central pour les dispositions de clavier anglaises. Suivre vérifie Verr. maj et Maj ; les lettres fixes arrêtent la vérification.";
+"settings.appIcon.middleIcon.inputSourceCase.follow" = "Suivre Verr. maj / Maj";
+"settings.appIcon.middleIcon.inputSourceCase.uppercase" = "Toujours A";
+"settings.appIcon.middleIcon.inputSourceCase.lowercase" = "Toujours a";
 "settings.network.connectionIcons" = "Style des icônes de connexion";
 "settings.network.connectionIcons.description" = "Lorsque cette option est activée, l’état sélectionné utilise l’icône de signal Wi-Fi standard au lieu de son symbole spécifique.";
 "settings.network.wifiIconForEthernet" = "Utiliser l’icône Wi-Fi pour Ethernet";
@@ -1714,6 +1719,7 @@
 "menubar.editor.sameAsMain" = "Comme l’icône principale";
 "menubar.editor.panelFormat" = "Panneau : %@";
 "menubar.editor.detailFormat" = "Détails de %@";
+"menubar.editor.summaryAndDetailFormat" = "Résumé + %@";
 "menubar.editor.systemSettingsFormat" = "Réglages du système : %@";
 "menubar.editor.addOrSelect" = "Ajouter ou sélectionner une instance";
 "menubar.editor.textPlaceholder" = "(texte)";
@@ -1908,11 +1914,11 @@
 "settings.colors.primaryHint" = "Couleur principale : suit l'apparence du système — blanche en sombre, noire en clair.";
 
 "quickActions.personal.cleanKeyboard" = "Nettoyer le clavier";
-"quickActions.personal.cleanKeyboardHelp" = "Bloque la saisie clavier. Cliquez à nouveau sur la tuile pour déverrouiller.";
+"quickActions.personal.cleanKeyboardHelp" = "Bloque la saisie clavier. Appuyez sur %@ ou cliquez à nouveau sur la tuile pour déverrouiller.";
 "quickActions.personal.permission" = "Autorisez l’accès Accessibilité dans Réglages Système, puis réessayez.";
 "quickActions.personal.interrupted" = "Le système a interrompu l’action.";
-"quickActions.personal.cleaningKeyboardExitHint" = "Le nettoyage du clavier est actif. Appuyez sur %@ pour quitter le nettoyage de l’écran.";
+"quickActions.personal.cleaningKeyboardExitHint" = "Le nettoyage du clavier est actif. Appuyez sur %@ pour quitter le nettoyage.";
 "quickActions.personal.permissionShort" = "Accès requis";
 "quickActions.personal.permissionTitle" = "Accès Accessibilité requis";
 "quickActions.personal.permissionOpen" = "Ouvrir Réglages Système";
-"quickActions.personal.keyboardCleaningHint" = "Le nettoyage du clavier est actif. Désactivez-le dans le panneau Status Trio.";
+"quickActions.personal.keyboardCleaningHint" = "Le nettoyage du clavier est actif. Appuyez sur %@ pour quitter ou désactivez-le dans le panneau Status Trio.";

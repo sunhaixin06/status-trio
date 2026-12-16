@@ -114,6 +114,11 @@
 "settings.appIcon.middleIcon.inputSourceMarker.systemIcon" = "Icono del sistema";
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "简 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
+"settings.appIcon.middleIcon.inputSourceCase" = "Mayúsculas y minúsculas";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "Cómo muestra el icono central las letras en las distribuciones de teclado en inglés. Seguir comprueba Bloq Mayús y Mayús; las letras fijas dejan de comprobar.";
+"settings.appIcon.middleIcon.inputSourceCase.follow" = "Seguir Bloq Mayús / Mayús";
+"settings.appIcon.middleIcon.inputSourceCase.uppercase" = "Siempre A";
+"settings.appIcon.middleIcon.inputSourceCase.lowercase" = "Siempre a";
 "settings.network.connectionIcons" = "Estilo de los iconos de conexión";
 "settings.network.connectionIcons.description" = "Al activarlo, el estado seleccionado usa el icono estándar de señal Wi-Fi en lugar de su marca especial.";
 "settings.network.wifiIconForEthernet" = "Usar el icono de Wi-Fi para Ethernet";
@@ -1714,6 +1719,7 @@
 "menubar.editor.sameAsMain" = "Igual que el icono principal";
 "menubar.editor.panelFormat" = "Panel: %@";
 "menubar.editor.detailFormat" = "Detalles de %@";
+"menubar.editor.summaryAndDetailFormat" = "Resumen + %@";
 "menubar.editor.systemSettingsFormat" = "Ajustes del sistema: %@";
 "menubar.editor.addOrSelect" = "Añade o selecciona una instancia";
 "menubar.editor.textPlaceholder" = "(texto)";
@@ -1908,11 +1914,11 @@
 "settings.colors.primaryHint" = "Color principal: sigue la apariencia del sistema — blanco en oscuro, negro en claro.";
 
 "quickActions.personal.cleanKeyboard" = "Limpiar teclado";
-"quickActions.personal.cleanKeyboardHelp" = "Bloquea la escritura. Haz clic de nuevo en el recuadro para desbloquear.";
+"quickActions.personal.cleanKeyboardHelp" = "Bloquea la escritura. Pulsa %@ o haz clic de nuevo en el recuadro para desbloquear.";
 "quickActions.personal.permission" = "Permite el acceso de Accesibilidad en Ajustes del Sistema y vuelve a intentarlo.";
 "quickActions.personal.interrupted" = "El sistema interrumpió la acción.";
-"quickActions.personal.cleaningKeyboardExitHint" = "La limpieza del teclado está activa. Pulsa %@ para salir de la limpieza de pantalla.";
+"quickActions.personal.cleaningKeyboardExitHint" = "La limpieza del teclado está activa. Pulsa %@ para salir de la limpieza.";
 "quickActions.personal.permissionShort" = "Acceso requerido";
 "quickActions.personal.permissionTitle" = "Se requiere acceso de Accesibilidad";
 "quickActions.personal.permissionOpen" = "Abrir Ajustes del Sistema";
-"quickActions.personal.keyboardCleaningHint" = "La limpieza del teclado está activa. Desactívala en el panel de Status Trio.";
+"quickActions.personal.keyboardCleaningHint" = "La limpieza del teclado está activa. Pulsa %@ para salir o desactívala en el panel de Status Trio.";

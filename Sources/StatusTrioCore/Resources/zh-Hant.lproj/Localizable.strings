@@ -114,6 +114,11 @@
 "settings.appIcon.middleIcon.inputSourceMarker.systemIcon" = "系統圖示";
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "簡 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
+"settings.appIcon.middleIcon.inputSourceCase" = "字母大小寫";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "英文鍵盤佈局的中間圖示顯示方式。跟隨大小寫會檢查 Caps Lock 與 Shift；固定顯示 A 或 a 後不再檢查按鍵。";
+"settings.appIcon.middleIcon.inputSourceCase.follow" = "跟隨大小寫";
+"settings.appIcon.middleIcon.inputSourceCase.uppercase" = "固定顯示 A";
+"settings.appIcon.middleIcon.inputSourceCase.lowercase" = "固定顯示 a";
 "settings.network.connectionIcons" = "連線圖示樣式";
 "settings.network.connectionIcons.description" = "啟用後，對應狀態會改用一般 Wi‑Fi 訊號圖示，不再顯示專用標記。";
 "settings.network.wifiIconForEthernet" = "有線連線使用 Wi‑Fi 圖示";
@@ -1714,6 +1719,7 @@
 "menubar.editor.sameAsMain" = "與主圖示一致";
 "menubar.editor.panelFormat" = "面板：%@";
 "menubar.editor.detailFormat" = "%@ 詳情";
+"menubar.editor.summaryAndDetailFormat" = "主面板 + %@";
 "menubar.editor.systemSettingsFormat" = "系統設定：%@";
 "menubar.editor.addOrSelect" = "新增或選擇一個實例";
 "menubar.editor.textPlaceholder" = "（文字）";
@@ -1908,11 +1914,11 @@
 "settings.colors.primaryHint" = "主色：跟隨系統外觀，深色顯示白色，淺色顯示黑色。";
 
 "quickActions.personal.cleanKeyboard" = "清潔鍵盤";
-"quickActions.personal.cleanKeyboardHelp" = "封鎖一般鍵盤輸入，再點此方塊解除。";
+"quickActions.personal.cleanKeyboardHelp" = "封鎖一般鍵盤輸入，按 %@ 或再點此方塊解除。";
 "quickActions.personal.permission" = "請在系統設定中授予輔助使用權限，然後重試。";
 "quickActions.personal.interrupted" = "操作已被系統中斷。";
-"quickActions.personal.cleaningKeyboardExitHint" = "鍵盤清潔已開啟，按 %@ 退出螢幕清潔";
+"quickActions.personal.cleaningKeyboardExitHint" = "鍵盤清潔已開啟，按 %@ 退出清潔";
 "quickActions.personal.permissionShort" = "需授權";
 "quickActions.personal.permissionTitle" = "需要輔助使用權限";
 "quickActions.personal.permissionOpen" = "開啟系統設定";
-"quickActions.personal.keyboardCleaningHint" = "目前已開啟鍵盤清潔，請在 Status Trio 面板中關閉";
+"quickActions.personal.keyboardCleaningHint" = "目前已開啟鍵盤清潔，按 %@ 退出，或在 Status Trio 面板中關閉";

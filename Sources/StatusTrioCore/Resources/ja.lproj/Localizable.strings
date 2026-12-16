@@ -114,6 +114,11 @@
 "settings.appIcon.middleIcon.inputSourceMarker.systemIcon" = "システムアイコン";
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "简 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
+"settings.appIcon.middleIcon.inputSourceCase" = "大文字・小文字";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "英語キーボード配列の中央アイコンの文字表示です。フォローは Caps Lock と Shift を確認します。固定表示では確認を停止します。";
+"settings.appIcon.middleIcon.inputSourceCase.follow" = "Caps Lock / Shift に合わせる";
+"settings.appIcon.middleIcon.inputSourceCase.uppercase" = "常に A";
+"settings.appIcon.middleIcon.inputSourceCase.lowercase" = "常に a";
 "settings.network.connectionIcons" = "接続アイコンのスタイル";
 "settings.network.connectionIcons.description" = "有効にすると、選択した状態は専用マークではなく標準の Wi-Fi シグナルアイコンで表示されます。";
 "settings.network.wifiIconForEthernet" = "Ethernet に Wi-Fi アイコンを使用";
@@ -1714,6 +1719,7 @@
 "menubar.editor.sameAsMain" = "メインアイコンと同じ";
 "menubar.editor.panelFormat" = "パネル：%@";
 "menubar.editor.detailFormat" = "%@ の詳細";
+"menubar.editor.summaryAndDetailFormat" = "概要 + %@";
 "menubar.editor.systemSettingsFormat" = "システム設定：%@";
 "menubar.editor.addOrSelect" = "インスタンスを追加または選択";
 "menubar.editor.textPlaceholder" = "（テキスト）";
@@ -1908,11 +1914,11 @@
 "settings.colors.primaryHint" = "メインカラー：システムの外観に従い、ダークでは白、ライトでは黒になります。";
 
 "quickActions.personal.cleanKeyboard" = "キーボード清掃";
-"quickActions.personal.cleanKeyboardHelp" = "キーボード入力を一時的に遮断します。もう一度タイルをクリックすると解除されます。";
+"quickActions.personal.cleanKeyboardHelp" = "キーボード入力を一時的に遮断します。%@ を押すか、もう一度タイルをクリックすると解除されます。";
 "quickActions.personal.permission" = "システム設定でアクセシビリティを許可してから、もう一度お試しください。";
 "quickActions.personal.interrupted" = "システムにより操作が中断されました。";
-"quickActions.personal.cleaningKeyboardExitHint" = "キーボード清掃中です。%@ を押して画面清掃を終了します。";
+"quickActions.personal.cleaningKeyboardExitHint" = "キーボード清掃中です。%@ を押して清掃を終了します。";
 "quickActions.personal.permissionShort" = "要許可";
 "quickActions.personal.permissionTitle" = "アクセシビリティの許可が必要";
 "quickActions.personal.permissionOpen" = "システム設定を開く";
-"quickActions.personal.keyboardCleaningHint" = "キーボード清掃中です。Status Trio パネルでオフにしてください。";
+"quickActions.personal.keyboardCleaningHint" = "キーボード清掃中です。%@ を押して終了するか、Status Trio パネルでオフにしてください。";

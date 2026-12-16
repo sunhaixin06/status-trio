@@ -97,6 +97,11 @@
 "settings.appIcon.middleIcon.inputSourceMarker.systemIcon" = "أيقونة النظام";
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "简 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
+"settings.appIcon.middleIcon.inputSourceCase" = "حالة الأحرف";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "كيف يعرض الرمز الأوسط الأحرف لتخطيطات لوحة المفاتيح الإنجليزية. تتابع المتابعة Caps Lock وShift؛ توقف الأحرف الثابتة الفحص.";
+"settings.appIcon.middleIcon.inputSourceCase.follow" = "متابعة Caps Lock / Shift";
+"settings.appIcon.middleIcon.inputSourceCase.uppercase" = "دائمًا A";
+"settings.appIcon.middleIcon.inputSourceCase.lowercase" = "دائمًا a";
 "settings.network.connectionIcons" = "نمط أيقونات الاتصال";
 "settings.network.connectionIcons.description" = "عند التمكين، تستخدم الحالة المحددة أيقونة إشارة Wi-Fi القياسية بدلًا من علامتها الخاصة.";
 "settings.network.wifiIconForEthernet" = "استخدام أيقونة Wi-Fi لإيثرنت";
@@ -1714,6 +1719,7 @@
 "menubar.editor.sameAsMain" = "مثل الأيقونة الرئيسية";
 "menubar.editor.panelFormat" = "اللوحة: %@";
 "menubar.editor.detailFormat" = "تفاصيل %@";
+"menubar.editor.summaryAndDetailFormat" = "الملخص + %@";
 "menubar.editor.systemSettingsFormat" = "إعدادات النظام: %@";
 "menubar.editor.addOrSelect" = "أضف نسخة أو اخترها";
 "menubar.editor.textPlaceholder" = "(نص)";
@@ -1908,11 +1914,11 @@
 "settings.colors.primaryHint" = "اللون الأساسي: يتبع مظهر النظام — أبيض في الداكن وأسود في الفاتح.";
 
 "quickActions.personal.cleanKeyboard" = "تنظيف لوحة المفاتيح";
-"quickActions.personal.cleanKeyboardHelp" = "احجب الكتابة. انقر على المربع مرة أخرى لإلغاء الحجب.";
+"quickActions.personal.cleanKeyboardHelp" = "احجب الكتابة. اضغط %@ أو انقر على المربع مرة أخرى لإلغاء الحجب.";
 "quickActions.personal.permission" = "امنح إذن الوصول الشامل في إعدادات النظام ثم أعد المحاولة.";
 "quickActions.personal.interrupted" = "قاطع النظام هذا الإجراء.";
-"quickActions.personal.cleaningKeyboardExitHint" = "تنظيف لوحة المفاتيح قيد التشغيل. اضغط على %@ لإنهاء تنظيف الشاشة.";
+"quickActions.personal.cleaningKeyboardExitHint" = "تنظيف لوحة المفاتيح قيد التشغيل. اضغط %@ لإنهاء التنظيف.";
 "quickActions.personal.permissionShort" = "يلزم الإذن";
 "quickActions.personal.permissionTitle" = "يلزم إذن الوصول الشامل";
 "quickActions.personal.permissionOpen" = "فتح إعدادات النظام";
-"quickActions.personal.keyboardCleaningHint" = "تنظيف لوحة المفاتيح قيد التشغيل. أوقفه من لوحة Status Trio.";
+"quickActions.personal.keyboardCleaningHint" = "تنظيف لوحة المفاتيح قيد التشغيل. اضغط %@ للخروج أو أوقفه من لوحة Status Trio.";

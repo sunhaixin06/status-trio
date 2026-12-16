@@ -114,6 +114,11 @@
 "settings.appIcon.middleIcon.inputSourceMarker.systemIcon" = "Systemsymbol";
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "简 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
+"settings.appIcon.middleIcon.inputSourceCase" = "Groß-/Kleinschreibung";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "Wie das mittlere Symbol Buchstaben für englische Tastaturlayouts zeigt. Folgen prüft Caps Lock und Umschalttaste; feste Buchstaben beenden die Prüfung.";
+"settings.appIcon.middleIcon.inputSourceCase.follow" = "Caps Lock / Umschalt folgen";
+"settings.appIcon.middleIcon.inputSourceCase.uppercase" = "Immer A";
+"settings.appIcon.middleIcon.inputSourceCase.lowercase" = "Immer a";
 "settings.network.connectionIcons" = "Stil der Verbindungssymbole";
 "settings.network.connectionIcons.description" = "Wenn aktiviert, verwendet der ausgewählte Status das standardmäßige WLAN-Signal-Symbol anstelle seiner speziellen Markierung.";
 "settings.network.wifiIconForEthernet" = "WLAN-Symbol für Ethernet verwenden";
@@ -1714,6 +1719,7 @@
 "menubar.editor.sameAsMain" = "Wie Hauptsymbol";
 "menubar.editor.panelFormat" = "Panel: %@";
 "menubar.editor.detailFormat" = "%@-Details";
+"menubar.editor.summaryAndDetailFormat" = "Übersicht + %@";
 "menubar.editor.systemSettingsFormat" = "Systemeinstellungen: %@";
 "menubar.editor.addOrSelect" = "Instanz hinzufügen oder auswählen";
 "menubar.editor.textPlaceholder" = "(Text)";
@@ -1908,11 +1914,11 @@
 "settings.colors.primaryHint" = "Primärfarbe: folgt dem Systemerscheinungsbild – weiß im Dunkeln, schwarz im Hellen.";
 
 "quickActions.personal.cleanKeyboard" = "Tastatur reinigen";
-"quickActions.personal.cleanKeyboardHelp" = "Tastatureingaben blockieren. Zum Entsperren erneut auf die Kachel klicken.";
+"quickActions.personal.cleanKeyboardHelp" = "Tastatureingaben blockieren. %@ drücken oder erneut auf die Kachel klicken zum Entsperren.";
 "quickActions.personal.permission" = "Bitte in den Systemeinstellungen den Bedienungshilfen-Zugriff erlauben und erneut versuchen.";
 "quickActions.personal.interrupted" = "Das System hat die Aktion unterbrochen.";
-"quickActions.personal.cleaningKeyboardExitHint" = "Tastaturreinigung ist aktiv. Zum Beenden der Bildschirmreinigung %@ drücken.";
+"quickActions.personal.cleaningKeyboardExitHint" = "Tastaturreinigung ist aktiv. Zum Beenden der Reinigung %@ drücken.";
 "quickActions.personal.permissionShort" = "Zugriff nötig";
 "quickActions.personal.permissionTitle" = "Bedienungshilfen-Zugriff nötig";
 "quickActions.personal.permissionOpen" = "Systemeinstellungen öffnen";
-"quickActions.personal.keyboardCleaningHint" = "Tastaturreinigung ist aktiv. Schalte sie im Status Trio-Panel aus.";
+"quickActions.personal.keyboardCleaningHint" = "Tastaturreinigung ist aktiv. %@ drücken zum Beenden oder im Status Trio-Panel ausschalten.";
