@@ -40,12 +40,12 @@ final class SettingsViewTests: XCTestCase {
     func testSettingsViewDimensionsAndSections() {
         XCTAssertEqual(SettingsView.Section.allCases.count, 15)
         XCTAssertEqual(SettingsView.sidebarWidth, 196)
-        XCTAssertEqual(SettingsView.width, 940)
+        XCTAssertEqual(SettingsView.width, 1000)
         XCTAssertEqual(SettingsView.height, 650)
-        // The window opens at its minimum and can only grow: a narrower detail
-        // column makes the menu-bar instance page drop to the compact picker
-        // bar, which carries no per-instance on/off switch.
-        XCTAssertEqual(SettingsView.minimumWidth, 940)
+        // The window opens at its minimum; a live drag can shrink it down to
+        // the 900 pt drag floor, but the next open raises it back to 1000.
+        XCTAssertEqual(SettingsView.minimumWidth, 1000)
+        XCTAssertEqual(SettingsView.dragMinimumWidth, 900)
         XCTAssertEqual(SettingsView.minimumHeight, 650)
         XCTAssertGreaterThanOrEqual(SettingsView.width, SettingsView.minimumWidth)
         XCTAssertGreaterThanOrEqual(SettingsView.height, SettingsView.minimumHeight)
@@ -441,6 +441,28 @@ final class SettingsViewTests: XCTestCase {
         )
         clearButton.performClick(nil)
         XCTAssertNil(settings.statusPanelShortcut)
+    }
+
+    func testGeneralPaneOffersTheWindowSizeResetOutsideDevelopmentBuilds() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let settings = SettingsStore(defaults: suite.defaults)
+        let localization = Localization(defaults: suite.defaults, preferredLanguages: ["en"])
+        let view = GeneralSectionView(
+            store: settings,
+            localization: localization
+        )
+        let hostingView = NSHostingView(rootView: view)
+        hostingView.frame = NSRect(
+            x: 0,
+            y: 0,
+            width: SettingsView.width - SettingsView.sidebarWidth,
+            height: SettingsView.height
+        )
+        hostingView.layoutSubtreeIfNeeded()
+
+        let buttons = hostingView.descendantsForTesting().compactMap { $0 as? NSButton }
+        XCTAssertEqual(buttons.count, 1, "the General page should expose the window-size reset button")
     }
 
     func testSectionTitlesLocalizedForAllLanguages() {

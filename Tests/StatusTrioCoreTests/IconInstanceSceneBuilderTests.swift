@@ -394,7 +394,8 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
         // forgets input source, power or High Power Mode now differs instead of
         // matching a main icon assembled from the same incomplete inputs.
         let inputSource = live.inputSourceState?.iconDescriptor(
-            markerStyle: store.inputSourceMarkerStyle
+            markerStyle: store.inputSourceMarkerStyle,
+            caseDisplay: store.inputSourceCaseDisplay
         )
         let main = IconPresentationViewModel(
             snapshot: snapshot,
@@ -437,7 +438,12 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
         )
         main.start()
         defer { main.stop() }
-        return main.output.scene
+        // DIY paints its status strip on the main icon only, and the instances
+        // never carry one. Parity here is about the three shared layers, so the
+        // main-only decoration is cleared before the comparison.
+        var scene = main.output.scene
+        scene.statusStrip = nil
+        return scene
     }
 
     private func fixtureEnvironment(

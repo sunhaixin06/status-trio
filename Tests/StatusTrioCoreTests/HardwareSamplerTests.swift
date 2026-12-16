@@ -253,6 +253,24 @@ final class HardwareSamplerTests: XCTestCase {
         XCTAssertEqual(snapshot[.cpuFrequency].value, 3.5)
     }
 
+    func testCPUFrequencyMetricUsesCoreWeightedOverallValue() {
+        let cpu = CPUReading(usage: 10, perCoreUsage: [], sampledAt: date)
+        let frequency = CPUFrequencyReading(efficiencyGHz: 2.0,
+                                            performanceGHz: 4.0,
+                                            superGHz: nil,
+                                            overallGHz: 3.2,
+                                            sampledAt: date)
+        let snapshot = HardwareSampler.collect(
+            ids: [.cpuFrequency], isFirstCPURead: false, at: date,
+            cpuProvider: { _ in cpu },
+            frequencyProvider: { _ in frequency },
+            includeCPUFrequency: true,
+            gpuProvider: { _ in nil },
+            memoryProvider: { _ in nil },
+            sensorProvider: { _, _, _, _, _ in self.sensors() })
+        XCTAssertEqual(snapshot[.cpuFrequency].value, 3.2)
+    }
+
     func testMemoryOnlyDoesNotTouchCPUOrSMC() {
         let snapshot = HardwareSampler.collect(ids: [.memoryUsage], isFirstCPURead: true, at: date,
                                                cpuProvider: { _ in XCTFail("memory must not read CPU"); return nil },
@@ -355,6 +373,55 @@ final class HardwareSamplerTests: XCTestCase {
         XCTAssertEqual(snapshot[.cpuTemperature].source, .smc)
         XCTAssertEqual(snapshot[.gpuTemperature].source, .smc)
         XCTAssertEqual(snapshot[.gpuTemperature].sensorLabel, "GPU area")
+    }
+
+    func testFixedVMMemoryBasisMatchesUsageBytesAndDetail() {
+        let stats = MemoryReader.MemoryStatistics(
+            activeBytes: 0,
+            speculativeBytes: 20,
+            purgeableBytes: 200,
+            wiredBytes: 0,
+            compressedBytes: 0,
+            internalBytes: 300,
+            externalBytes: 50,
+            freeBytes: 100,
+            totalBytes: 1_000
+        )
+        for includePurgeable in [false, true] {
+            let expectedUsed: UInt64 = includePurgeable ? 870 : 670
+            let expectedPercent = Double(expectedUsed) / 10
+            let reading = MemoryReader.reading(
+                from: stats, at: date, includePurgeable: includePurgeable
+            )
+            let detail = MemoryReader.detail(
+                from: stats,
+                swapUsedBytes: 10,
+                swapTotalBytes: 20,
+                pressure: .normal,
+                includePurgeable: includePurgeable,
+                at: date
+            )
+            XCTAssertEqual(reading?.usedBytes, expectedUsed)
+            XCTAssertEqual(detail.usedBytes, expectedUsed)
+            XCTAssertEqual(reading?.percent ?? 0, expectedPercent, accuracy: 0.0001)
+            XCTAssertEqual(detail.percent, expectedPercent, accuracy: 0.0001)
+
+            let snapshot = HardwareSampler.map(
+                ids: [.memoryUsage, .memoryUsedBytes, .memoryFreeBytes],
+                cpu: nil,
+                gpu: nil,
+                memory: reading,
+                sensors: nil,
+                isFirstCPURead: false,
+                at: date
+            )
+            XCTAssertEqual(snapshot[.memoryUsage].value, detail.percent)
+            XCTAssertEqual(snapshot[.memoryUsedBytes].value, Double(detail.usedBytes))
+            XCTAssertEqual(
+                snapshot[.memoryFreeBytes].value,
+                Double(stats.totalBytes - detail.usedBytes)
+            )
+        }
     }
 
     private func sensors(cpu: Double? = nil, gpu: Double? = nil, battery: Double? = nil,
