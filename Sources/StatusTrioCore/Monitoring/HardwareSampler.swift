@@ -13,9 +13,6 @@ final class HardwareSampler: @unchecked Sendable {
     private var cpuReader = CPUReader()
     private let gpuReader = GPUReader()
     private let memoryReader = MemoryReader()
-    /// User option: whether the "Memory Used" figure counts purgeable pages.
-    /// Off (the product default) subtracts them.
-    var includesPurgeableInMemory = false
     private let sensorReader = SensorSMCReader()
     private let networkReader = NetworkThroughputReader()
     private let diskReader = DiskThroughputReader()
@@ -156,7 +153,8 @@ final class HardwareSampler: @unchecked Sendable {
     /// plain metric samples still follow `ids`, so summary consumers are unaffected.
     func read(ids: Set<HardwareMetricID>, at date: Date,
               includeCPUFrequency: Bool = false,
-              details: Set<HardwareDetailKind> = []) async -> HardwareMetricsSnapshot {
+              details: Set<HardwareDetailKind> = [],
+              includePurgeableInMemory: Bool = false) async -> HardwareMetricsSnapshot {
         await withCheckedContinuation { continuation in
             queue.async {
                 let first = !self.hasAttemptedCPURead
@@ -169,9 +167,10 @@ final class HardwareSampler: @unchecked Sendable {
                 // derive both the plain sample and the detail from it.
                 let wantsCPUDetail = detailKinds.contains(.cpu)
                 let wantsGPUDetail = detailKinds.contains(.gpu)
-                let includesPurgeable = self.includesPurgeableInMemory
                 let memorySnapshot = detailKinds.contains(.memory) && ids.contains(.memoryUsage)
-                    ? self.memoryReader.readWithDetail(at: date, includePurgeable: includesPurgeable) : nil
+                    ? self.memoryReader.readWithDetail(
+                        at: date, includePurgeable: includePurgeableInMemory
+                    ) : nil
                 let rootCapacityDue = ids.contains(.diskUsedBytes) || ids.contains(.diskFreeBytes)
                 let externalCapacityDue = ids.contains(.diskExternalTotalBytes) || ids.contains(.diskExternalFreeBytes)
                 let diskRatesDue = !ids.isDisjoint(with: CollectionCollector.diskThroughput.hardwareMetrics)
@@ -203,7 +202,7 @@ final class HardwareSampler: @unchecked Sendable {
                                             memoryProvider: { sampleDate in
                                                 memorySnapshot?.reading
                                                     ?? self.memoryReader.read(at: sampleDate,
-                                                                              includePurgeable: includesPurgeable)
+                                                                              includePurgeable: includePurgeableInMemory)
                                             },
                                             pressureProvider: {
                                                 memorySnapshot?.detail.pressure ?? MemoryReader.pressureLevel()
@@ -419,10 +418,13 @@ final class HardwareSampler: @unchecked Sendable {
                     value: value, unit: .percent, sampledAt: cpu?.sampledAt ?? date, source: .mach,
                     availability: value != nil ? .measured : (isFirstCPURead ? .collecting : .temporarilyUnavailable))
             case .cpuFrequency:
+                // One chip-wide number: the core-count-weighted average when the
+                // reader could compute it, otherwise the old P-first fallback.
                 let value = cpuFrequency.flatMap { reading in
-                    [reading.performanceGHz, reading.efficiencyGHz, reading.superGHz]
-                        .compactMap { $0 }
-                        .first
+                    reading.overallGHz
+                        ?? [reading.performanceGHz, reading.efficiencyGHz, reading.superGHz]
+                            .compactMap { $0 }
+                            .first
                 }
                 snapshot.samples[id] = HardwareMetricSample(
                     value: value, unit: .none, sampledAt: cpuFrequency?.sampledAt ?? date,

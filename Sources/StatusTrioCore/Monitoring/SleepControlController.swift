@@ -549,8 +549,8 @@ final class SleepControlController: ObservableObject {
         }
         guard helperReadiness.isReady, helperCapability.supportsDisableSleep,
               helperCapability != .needsUpdate else { return }
-        let observed = try? await client.setDisableSleep(false)
-        if observed == false {
+        let confirmation = await writeAndConfirmLidSleep(false)
+        if confirmation.observed == false {
             ownership.ownsDisableSleep = false
             isPreventingLidSleep = false
             lidPendingRecovery = false
@@ -750,6 +750,40 @@ final class SleepControlController: ObservableObject {
         case failed
     }
 
+    private struct LidWriteConfirmation {
+        let reply: Bool?
+        let writeError: Error?
+        let observed: Bool?
+        let readError: Error?
+    }
+
+    /// The helper write reply is a request result, not proof of the system
+    /// state. Always confirm with an independent read, even when the write
+    /// request fails, so an old helper cannot report a successful state it
+    /// could not observe.
+    private func writeAndConfirmLidSleep(_ enabled: Bool) async -> LidWriteConfirmation {
+        var reply: Bool?
+        var writeError: Error?
+        do {
+            reply = try await client.setDisableSleep(enabled)
+        } catch {
+            writeError = error
+        }
+        var observed: Bool?
+        var readError: Error?
+        do {
+            observed = try await client.readDisableSleep()
+        } catch {
+            readError = error
+        }
+        return LidWriteConfirmation(
+            reply: reply,
+            writeError: writeError,
+            observed: observed,
+            readError: readError
+        )
+    }
+
     private func runLidWorker() async {
         defer {
             lidWorkerRunning = false
@@ -838,6 +872,7 @@ final class SleepControlController: ObservableObject {
         }
         guard desiredLidSleep else { return .blockedByPolicy }
         guard canEnableLidSleep else { return .blockedByPolicy }
+        if expireLidSessionIfNeeded(generation: generation) { return .superseded }
 
         // Never claim ownership of a value the user (or another tool) set first.
         // A cold helper can miss the very first read; retry the transient
@@ -847,6 +882,7 @@ final class SleepControlController: ObservableObject {
             // A successful read proves the state is reachable again, so any
             // earlier "starting"/"unreadable" notice is stale.
             clearTransientLidState()
+            if expireLidSessionIfNeeded(generation: generation) { return .superseded }
             return await applyEnableLidSleep(current: current, generation: generation)
         case .superseded:
             return .superseded
@@ -978,9 +1014,11 @@ final class SleepControlController: ObservableObject {
             }
             return .superseded
         }
+        if expireLidSessionIfNeeded(generation: generation) { return .superseded }
         guard desiredLidSleep, !isStopped, canEnableLidSleep else {
             return .blockedByPolicy
         }
+        if expireLidSessionIfNeeded(generation: generation) { return .superseded }
         if current {
             if ownership.ownsDisableSleep {
                 isPreventingLidSleep = true
@@ -999,25 +1037,22 @@ final class SleepControlController: ObservableObject {
         // on the next launch (this is the durable pending-cleanup record).
         ownership.ownsDisableSleep = true
         lidInFlightWrite = true
-        var observed: Bool?
-        var writeAnswered = false
-        var writeError: Error?
-        do {
-            observed = try await client.setDisableSleep(true)
-            writeAnswered = true
-        } catch {
-            writeError = error
-            observed = nil
-        }
+        let confirmation = await writeAndConfirmLidSleep(true)
         lidInFlightWrite = false
 
-        var stateIsKnown = writeAnswered
-        var onNow = (observed == true)
-        if !onNow {
-            if let read = try? await client.readDisableSleep() {
-                onNow = read
-                stateIsKnown = true
+        let stateIsKnown = confirmation.observed != nil
+        let onNow = confirmation.observed == true
+        if expireLidSessionIfNeeded(generation: generation) {
+            if onNow {
+                ownership.ownsDisableSleep = true
+                lidPendingRecovery = true
+            } else if stateIsKnown {
+                ownership.ownsDisableSleep = false
+                lidPendingRecovery = false
+            } else {
+                lidPendingRecovery = ownership.ownsDisableSleep
             }
+            return .superseded
         }
         if generation != lidIntentGeneration || isStopped {
             if onNow {
@@ -1050,7 +1085,10 @@ final class SleepControlController: ObservableObject {
             // system permanently unable to sleep after a restart.
             lidPendingRecovery = true
             lidSleepExternalState = .stateUnreadable
-            let (code, detail) = Self.diagnostic(for: writeError ?? HighPowerModeClientError.helperUnavailable)
+            let cause = confirmation.readError
+                ?? confirmation.writeError
+                ?? HighPowerModeClientError.helperUnavailable
+            let (code, detail) = Self.diagnostic(for: cause)
             recordLidFailure(code: code, detail: detail)
             setLidErrorMessage(
                 "The helper did not confirm lid sleep prevention; cleanup will be retried. [\(code)]"
@@ -1059,7 +1097,11 @@ final class SleepControlController: ObservableObject {
         }
         ownership.ownsDisableSleep = false
         let code = DisableSleepDiagnostic.writeObservedMismatch.rawValue
-        recordLidFailure(code: code, detail: "helper replied observed=\(String(describing: observed))")
+        recordLidFailure(
+            code: code,
+            detail: "helper reply=\(String(describing: confirmation.reply)) "
+                + "readback=\(String(describing: confirmation.observed))"
+        )
         setLidErrorMessage("The helper did not apply lid sleep prevention. [\(code)]")
         return .failed
     }
@@ -1072,18 +1114,9 @@ final class SleepControlController: ObservableObject {
             return .applied
         }
         lidInFlightWrite = true
-        let observed: Bool?
-        var writeError: Error?
-        do {
-            observed = try await client.setDisableSleep(false)
-        } catch {
-            writeError = error
-            observed = nil
-        }
+        let confirmation = await writeAndConfirmLidSleep(false)
         lidInFlightWrite = false
-        var offNow = (observed == false)
-        if !offNow { offNow = ((try? await client.readDisableSleep()) == false) }
-        if offNow {
+        if confirmation.observed == false {
             isPreventingLidSleep = false
             ownership.ownsDisableSleep = false
             lidSleepExternalState = nil
@@ -1092,15 +1125,19 @@ final class SleepControlController: ObservableObject {
             lidExternalOwnerNames = []
             lidPendingRecovery = false
             lidDisableAttempts = 0
-            lidProtectionLost = false
             cancelLidReassertState()
             cancelLidTimer()
             clearLidErrorMessageIfOwned()
             return .applied
         }
-        let (code, detail) = writeError.map { Self.diagnostic(for: $0) }
-            ?? (DisableSleepDiagnostic.writeObservedMismatch.rawValue,
-                "helper replied observed=\(String(describing: observed))")
+        let (code, detail): (String, String)
+        if let cause = confirmation.readError ?? confirmation.writeError {
+            (code, detail) = Self.diagnostic(for: cause)
+        } else {
+            code = DisableSleepDiagnostic.writeObservedMismatch.rawValue
+            detail = "helper reply=\(String(describing: confirmation.reply)) "
+                + "readback=\(String(describing: confirmation.observed))"
+        }
         recordLidFailure(code: code, detail: detail)
         setLidErrorMessage("The helper did not clear lid sleep prevention. [\(code)]")
         return .retryableFailure
@@ -1277,6 +1314,21 @@ final class SleepControlController: ObservableObject {
         lidPreservedExpiry = nil
     }
 
+    /// A recovery may still have been running when the original deadline
+    /// arrived. Re-check the current effective deadline around every await so
+    /// an expired session cannot write enable or briefly report itself active.
+    private func expireLidSessionIfNeeded(generation: Int) -> Bool {
+        guard generation == lidIntentGeneration,
+              !isStopped,
+              desiredLidSleep,
+              isPreventingLidSleep || lidReassertInProgress,
+              let expiry = lidReassertInProgress ? lidPreservedExpiry : lidExpiry,
+              now() >= expiry else { return false }
+        lidTimerFired()
+        cancelLidTimer()
+        return true
+    }
+
     private func startLidVerificationLoopIfNeeded() {
         guard hasStarted, lidVerificationLoopTask == nil, !isStopped else { return }
         let interval = lidVerificationInterval
@@ -1395,14 +1447,10 @@ final class SleepControlController: ObservableObject {
             lidPendingRecovery = false
             return
         }
-        let observed = try? await client.setDisableSleep(false)
-        var offNow = (observed == false)
-        if !offNow {
-            offNow = ((try? await client.readDisableSleep()) == false)
-        }
+        let confirmation = await writeAndConfirmLidSleep(false)
         // A toggle that arrived while the write was out owns the session now.
         guard canContinueResidualRecovery(generation) else { return }
-        guard offNow else {
+        guard confirmation.observed == false else {
             lidPendingRecovery = true
             return
         }
