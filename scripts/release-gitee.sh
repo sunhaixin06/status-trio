@@ -70,12 +70,21 @@ if ! git remote get-url "$REMOTE" >/dev/null 2>&1; then
     exit 1
 fi
 REMOTE_URL="$(git remote get-url "$REMOTE")"
-if [[ ! "$REMOTE_URL" =~ gitee\.com[:/]([^/]+)/(.+?)(\.git)?$ ]]; then
-    echo "Error: remote '$REMOTE' ($REMOTE_URL) is not a Gitee repository." >&2
+REMOTE_URL="${REMOTE_URL%.git}"
+case "$REMOTE_URL" in
+    *gitee.com[:/]*) ;;
+    *) echo "Error: remote '$REMOTE' ($REMOTE_URL) is not a Gitee repository." >&2; exit 1 ;;
+esac
+# Handles both https://gitee.com/<owner>/<repo> and git@gitee.com:<owner>/<repo>.
+REPO_PATH="${REMOTE_URL#*gitee.com}"
+REPO_PATH="${REPO_PATH#:}"
+REPO_PATH="${REPO_PATH#/}"
+OWNER="${REPO_PATH%%/*}"
+REPO="${REPO_PATH#*/}"
+if [[ -z "$OWNER" || -z "$REPO" || "$REPO" == */* ]]; then
+    echo "Error: cannot parse owner/repo from $REMOTE_URL." >&2
     exit 1
 fi
-OWNER="${BASH_REMATCH[1]}"
-REPO="${BASH_REMATCH[2]%.git}"
 
 if [[ -z "$BUILD" ]]; then
     # Prefer what is already published: rebuilding over a released number would
