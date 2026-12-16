@@ -1921,3 +1921,9 @@
 "quickActions.personal.permissionTitle" = "Accessibility access needed";
 "quickActions.personal.permissionOpen" = "Open System Settings";
 "quickActions.personal.keyboardCleaningHint" = "Keyboard cleaning is on. Press %@ to exit, or turn it off in the Status Trio panel.";
+
+/* DIY: main icon slot */
+"settings.appIcon.mainSlot.title" = "Main icon slot";
+"settings.appIcon.mainSlot.description" = "What the menu-bar slot that normally shows the main icon draws. Hiding affects only this slot; the other rings are left as they are.";
+"settings.appIcon.mainSlot.hidden" = "Hidden";
+"settings.appIcon.mainSlot.rings" = "Rings";

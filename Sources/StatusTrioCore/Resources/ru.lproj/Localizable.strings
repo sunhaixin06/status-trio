@@ -1922,3 +1922,9 @@
 "quickActions.personal.permissionTitle" = "Требуется доступ «Универсальный доступ»";
 "quickActions.personal.permissionOpen" = "Открыть настройки системы";
 "quickActions.personal.keyboardCleaningHint" = "Очистка клавиатуры включена. Нажмите %@, чтобы выйти, или отключите её в панели Status Trio.";
+
+/* DIY: main icon slot */
+"settings.appIcon.mainSlot.title" = "Место основного значка";
+"settings.appIcon.mainSlot.description" = "Что показывать в месте строки меню, где обычно находится основной значок. Скрытие влияет только на это место; остальные кольца не меняются.";
+"settings.appIcon.mainSlot.hidden" = "Скрыто";
+"settings.appIcon.mainSlot.rings" = "Кольца";

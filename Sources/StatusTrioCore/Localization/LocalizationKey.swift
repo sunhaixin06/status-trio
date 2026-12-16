@@ -1832,6 +1832,10 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     // MARK: - App Icon instances page
 
     case settingsAppIconMainIcon = "settings.appIcon.mainIcon"
+    case settingsAppIconMainSlotTitle = "settings.appIcon.mainSlot.title"
+    case settingsAppIconMainSlotDescription = "settings.appIcon.mainSlot.description"
+    case settingsAppIconMainSlotHidden = "settings.appIcon.mainSlot.hidden"
+    case settingsAppIconMainSlotRings = "settings.appIcon.mainSlot.rings"
     case settingsAppIconRingName = "settings.appIcon.ringName"
     case settingsAppIconRowDisabled = "settings.appIcon.rowDisabled"
     case settingsAppIconAddRing = "settings.appIcon.addRing"

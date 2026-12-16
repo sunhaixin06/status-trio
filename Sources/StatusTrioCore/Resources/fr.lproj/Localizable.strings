@@ -1922,3 +1922,9 @@
 "quickActions.personal.permissionTitle" = "Accès Accessibilité requis";
 "quickActions.personal.permissionOpen" = "Ouvrir Réglages Système";
 "quickActions.personal.keyboardCleaningHint" = "Le nettoyage du clavier est actif. Appuyez sur %@ pour quitter ou désactivez-le dans le panneau Status Trio.";
+
+/* DIY: main icon slot */
+"settings.appIcon.mainSlot.title" = "Emplacement de l’icône principale";
+"settings.appIcon.mainSlot.description" = "Ce qu’affiche l’emplacement de la barre des menus qui montre normalement l’icône principale. Le masquage ne concerne que cet emplacement ; les autres anneaux restent inchangés.";
+"settings.appIcon.mainSlot.hidden" = "Masqué";
+"settings.appIcon.mainSlot.rings" = "Anneaux";

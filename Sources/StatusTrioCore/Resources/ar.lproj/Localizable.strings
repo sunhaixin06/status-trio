@@ -1922,3 +1922,9 @@
 "quickActions.personal.permissionTitle" = "يلزم إذن الوصول الشامل";
 "quickActions.personal.permissionOpen" = "فتح إعدادات النظام";
 "quickActions.personal.keyboardCleaningHint" = "تنظيف لوحة المفاتيح قيد التشغيل. اضغط %@ للخروج أو أوقفه من لوحة Status Trio.";
+
+/* DIY: main icon slot */
+"settings.appIcon.mainSlot.title" = "موضع الأيقونة الرئيسية";
+"settings.appIcon.mainSlot.description" = "ما الذي يعرضه موضع شريط القوائم الذي تظهر فيه الأيقونة الرئيسية عادةً. الإخفاء يؤثر في هذا الموضع فقط ولا يغيّر بقية الحلقات.";
+"settings.appIcon.mainSlot.hidden" = "مخفي";
+"settings.appIcon.mainSlot.rings" = "الحلقات";

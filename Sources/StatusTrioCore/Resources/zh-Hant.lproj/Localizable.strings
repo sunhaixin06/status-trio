@@ -1922,3 +1922,9 @@
 "quickActions.personal.permissionTitle" = "需要輔助使用權限";
 "quickActions.personal.permissionOpen" = "開啟系統設定";
 "quickActions.personal.keyboardCleaningHint" = "目前已開啟鍵盤清潔，按 %@ 退出，或在 Status Trio 面板中關閉";
+
+/* DIY: main icon slot */
+"settings.appIcon.mainSlot.title" = "主圖示位置";
+"settings.appIcon.mainSlot.description" = "決定選單列裡原本放主圖示的位置顯示什麼；隱藏只影響這個位置，不會改動其他圓環。";
+"settings.appIcon.mainSlot.hidden" = "隱藏";
+"settings.appIcon.mainSlot.rings" = "圓環";

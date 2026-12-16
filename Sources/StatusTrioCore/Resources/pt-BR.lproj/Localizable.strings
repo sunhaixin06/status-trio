@@ -1922,3 +1922,9 @@
 "quickActions.personal.permissionTitle" = "Acesso de Acessibilidade necessário";
 "quickActions.personal.permissionOpen" = "Abrir Ajustes do Sistema";
 "quickActions.personal.keyboardCleaningHint" = "A limpeza do teclado está ativa. Pressione %@ para sair ou desative-a no painel do Status Trio.";
+
+/* DIY: main icon slot */
+"settings.appIcon.mainSlot.title" = "Posição do ícone principal";
+"settings.appIcon.mainSlot.description" = "O que a posição da barra de menus que normalmente mostra o ícone principal exibe. Ocultar afeta apenas esta posição; os demais anéis permanecem iguais.";
+"settings.appIcon.mainSlot.hidden" = "Oculto";
+"settings.appIcon.mainSlot.rings" = "Anéis";

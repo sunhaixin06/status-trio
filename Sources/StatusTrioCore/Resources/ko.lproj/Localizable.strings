@@ -1922,3 +1922,9 @@
 "quickActions.personal.permissionTitle" = "손쉬운 사용 권한 필요";
 "quickActions.personal.permissionOpen" = "시스템 설정 열기";
 "quickActions.personal.keyboardCleaningHint" = "키보드 청소가 켜져 있습니다. %@ 키를 눌러 종료하거나 Status Trio 패널에서 끄세요.";
+
+/* DIY: main icon slot */
+"settings.appIcon.mainSlot.title" = "메인 아이콘 위치";
+"settings.appIcon.mainSlot.description" = "메뉴 막대에서 메인 아이콘이 표시되는 위치에 무엇을 표시할지 정합니다. 가리기는 이 위치에만 적용되며 다른 링은 그대로 둡니다.";
+"settings.appIcon.mainSlot.hidden" = "가리기";
+"settings.appIcon.mainSlot.rings" = "링";

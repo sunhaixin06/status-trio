@@ -646,6 +646,7 @@ struct IconInstancesSectionView: View {
         switch segment {
         case .appearance:
             if selectedIsMain {
+                MainIconSlotGroup(store: store)
                 MenuBarAppearanceSettings(store: store)
             }
             IconAppearanceSettingsGroup(

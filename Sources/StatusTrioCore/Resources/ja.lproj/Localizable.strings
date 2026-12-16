@@ -1922,3 +1922,9 @@
 "quickActions.personal.permissionTitle" = "アクセシビリティの許可が必要";
 "quickActions.personal.permissionOpen" = "システム設定を開く";
 "quickActions.personal.keyboardCleaningHint" = "キーボード清掃中です。%@ を押して終了するか、Status Trio パネルでオフにしてください。";
+
+/* DIY: main icon slot */
+"settings.appIcon.mainSlot.title" = "メインアイコンの位置";
+"settings.appIcon.mainSlot.description" = "メニューバーでメインアイコンを表示する位置に何を表示するかを決めます。非表示にしても他のリングは変わりません。";
+"settings.appIcon.mainSlot.hidden" = "非表示";
+"settings.appIcon.mainSlot.rings" = "リング";

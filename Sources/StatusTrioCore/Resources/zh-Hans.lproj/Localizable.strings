@@ -1922,3 +1922,9 @@
 "quickActions.personal.permissionTitle" = "需要辅助功能权限";
 "quickActions.personal.permissionOpen" = "打开系统设置";
 "quickActions.personal.keyboardCleaningHint" = "当前开启了键盘清洁，按 %@ 退出，或在 Status Trio 面板中关闭";
+
+/* DIY: main icon slot */
+"settings.appIcon.mainSlot.title" = "主图标位置";
+"settings.appIcon.mainSlot.description" = "决定菜单栏里原本放主图标的位置显示什么；隐藏只影响这个位置，不会改动其他圆环。";
+"settings.appIcon.mainSlot.hidden" = "隐藏";
+"settings.appIcon.mainSlot.rings" = "圆环";

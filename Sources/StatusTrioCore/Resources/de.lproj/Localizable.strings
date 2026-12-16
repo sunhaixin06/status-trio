@@ -1922,3 +1922,9 @@
 "quickActions.personal.permissionTitle" = "Bedienungshilfen-Zugriff nötig";
 "quickActions.personal.permissionOpen" = "Systemeinstellungen öffnen";
 "quickActions.personal.keyboardCleaningHint" = "Tastaturreinigung ist aktiv. %@ drücken zum Beenden oder im Status Trio-Panel ausschalten.";
+
+/* DIY: main icon slot */
+"settings.appIcon.mainSlot.title" = "Hauptsymbol-Position";
+"settings.appIcon.mainSlot.description" = "Was die Menüleisten-Position zeigt, die sonst das Hauptsymbol enthält. Ausblenden betrifft nur diese Position; die übrigen Ringe bleiben unverändert.";
+"settings.appIcon.mainSlot.hidden" = "Ausgeblendet";
+"settings.appIcon.mainSlot.rings" = "Ringe";

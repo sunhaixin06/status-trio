@@ -1922,3 +1922,9 @@
 "quickActions.personal.permissionTitle" = "Accesso Accessibilità necessario";
 "quickActions.personal.permissionOpen" = "Apri Impostazioni di Sistema";
 "quickActions.personal.keyboardCleaningHint" = "La pulizia della tastiera è attiva. Premi %@ per uscire o disattivala nel pannello Status Trio.";
+
+/* DIY: main icon slot */
+"settings.appIcon.mainSlot.title" = "Posizione dell’icona principale";
+"settings.appIcon.mainSlot.description" = "Cosa mostra la posizione della barra dei menu che di solito ospita l’icona principale. Nascondere riguarda solo questa posizione; gli altri anelli restano invariati.";
+"settings.appIcon.mainSlot.hidden" = "Nascosto";
+"settings.appIcon.mainSlot.rings" = "Anelli";

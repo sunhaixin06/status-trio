@@ -114,6 +114,10 @@ final class SettingsStore: ObservableObject {
     nonisolated static let statusStripStyleDefaultsKey = "statusStripStyle"
     /// DIY status strip: the footer/metric reading scale inside the strip.
     nonisolated static let footerMetricTextScaleDefaultsKey = "footerMetricTextScale"
+    /// What fills the menu-bar slot that normally draws the main icon.
+    nonisolated static let mainIconSlotModeDefaultsKey = "mainIconSlotMode"
+    /// The ring the slot points at while its mode is `.ring`.
+    nonisolated static let mainIconSlotRingIDDefaultsKey = "mainIconSlotRingID"
 
     static let batteryCriticalThresholdRange: ClosedRange<Double> = 0...100
     /// The battery level at which the automation (#246) switches Low Power Mode
@@ -736,6 +740,53 @@ final class SettingsStore: ObservableObject {
     /// DIY status strip: HarmonyOS is the default look; HyperOS stays available.
     @Published var statusStripStyle: StatusStripStyle {
         didSet { persist(statusStripStyle.rawValue, forKey: Self.statusStripStyleDefaultsKey) }
+    }
+
+    /// What the menu-bar's main-icon slot draws: the main icon, nothing, or one
+    /// of the ring instances. Kept next to the strip settings because both
+    /// describe the same slot; neither disturbs the other's rings.
+    @Published var mainIconSlotMode: MainIconSlotMode {
+        didSet { persist(mainIconSlotMode.rawValue, forKey: Self.mainIconSlotModeDefaultsKey) }
+    }
+
+    /// The ring the slot stands in for. Retained while the mode is Hidden so
+    /// flipping back restores the previous pick instead of the main icon.
+    @Published var mainIconSlotRingID: UUID? {
+        didSet {
+            guard mainIconSlotRingID != oldValue else { return }
+            persist(mainIconSlotRingID?.uuidString, forKey: Self.mainIconSlotRingIDDefaultsKey)
+        }
+    }
+
+    /// The slot as the user set it, before the rings are taken into account.
+    var mainIconSlotChoice: MainIconSlotChoice {
+        switch mainIconSlotMode {
+        case .mainIcon: return .mainIcon
+        case .hidden: return .hidden
+        case .ring: return mainIconSlotRingID.map(MainIconSlotChoice.ring) ?? .mainIcon
+        }
+    }
+
+    /// The slot resolved against the live rings. A missing or no-longer-ring
+    /// instance falls back to the main icon; an explicit Hidden never does.
+    func resolvedMainIconSlot() -> MainIconSlotContent {
+        MainIconSlotResolver.resolve(
+            mode: mainIconSlotMode,
+            ringID: mainIconSlotRingID,
+            instances: menuBarInstances.instances
+        )
+    }
+
+    func setMainIconSlot(_ choice: MainIconSlotChoice) {
+        switch choice {
+        case .mainIcon:
+            mainIconSlotMode = .mainIcon
+        case .hidden:
+            mainIconSlotMode = .hidden
+        case .ring(let id):
+            mainIconSlotRingID = id
+            mainIconSlotMode = .ring
+        }
     }
 
     /// DIY status strip: text scale for the footer/metric reading. Clamped to
@@ -3855,6 +3906,11 @@ final class SettingsStore: ObservableObject {
             (defaults.object(forKey: Self.footerMetricTextScaleDefaultsKey) as? NSNumber)?.doubleValue
                 ?? StatusStrip.defaultMetricTextScale
         )
+        // An unset slot keeps the historical behaviour: the main icon.
+        self.mainIconSlotMode = defaults.string(forKey: Self.mainIconSlotModeDefaultsKey)
+            .flatMap(MainIconSlotMode.init(rawValue:)) ?? .mainIcon
+        self.mainIconSlotRingID = defaults.string(forKey: Self.mainIconSlotRingIDDefaultsKey)
+            .flatMap(UUID.init(uuidString:))
         // #315 migration inputs: the old two booleans plus the connected choice.
         let legacyShowsPercentage = defaults.object(forKey: Self.showsBatteryPercentageDefaultsKey) as? Bool ?? true
         self.showsBatteryPowerFlow = defaults.object(forKey: Self.showsBatteryPowerFlowDefaultsKey) as? Bool ?? true

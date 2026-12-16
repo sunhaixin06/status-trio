@@ -189,6 +189,12 @@ final class StatusBarController: NSObject {
     private let backgroundUITesting: BackgroundUITestingConfiguration
     let chargingEffectClock: ChargingEffectClock
     private var iconPresentationCancellable: AnyCancellable?
+    /// Watches the main-slot choice: a hidden slot takes the item off the bar,
+    /// a substituted ring repaints it, and the rings themselves are untouched.
+    private var mainIconSlotCancellable: AnyCancellable?
+    /// The slot's Hide state. Separate from `isStatusItemVisible`, which carries
+    /// the placement intent: clearing Hide must not override Dock-only mode.
+    private var isMainSlotHidden = false
     private var accessibilityCancellable: AnyCancellable?
     /// The single accessibility update waiting on the main actor, so a burst of
     /// emissions cannot queue one stale update per value.
@@ -539,6 +545,18 @@ final class StatusBarController: NSObject {
             }
         scheduleInitialRender()
 
+        mainIconSlotCancellable = Publishers.Merge3(
+            settings.$mainIconSlotMode.map { _ in () },
+            settings.$mainIconSlotRingID.map { _ in () },
+            settings.$menuBarInstances.map { _ in () }
+        )
+        .dropFirst()
+        .sink { [weak self] in
+            guard let self else { return }
+            self.applyMainIconSlot(self.settings.resolvedMainIconSlot())
+        }
+        applyMainIconSlot(settings.resolvedMainIconSlot())
+
         iconPresentationCancellable = iconPresentation.$output
             .removeDuplicates()
             .sink { [weak self] output in
@@ -771,6 +789,45 @@ final class StatusBarController: NSObject {
             hoverGroupTracker.reset()
         }
         visibilityDidChange?()
+    }
+
+    // MARK: - Main icon slot
+
+    /// Applies the main-icon slot choice to this status item.
+    ///
+    /// Only the main icon's own item is affected: rings keep their items, their
+    /// order and their enabled switches. Hide clears hover tracking and closes
+    /// the popover so nothing invisible stays clickable or focusable; clearing
+    /// Hide restores the item only when the placement still wants it.
+    private func applyMainIconSlot(_ content: MainIconSlotContent) {
+        let hidesItem = content == .hidden
+        guard hidesItem != isMainSlotHidden else { return }
+        isMainSlotHidden = hidesItem
+
+        if hidesItem {
+            clearAnimationPresentation()
+            popover.performClose(nil)
+            store.setPopoverVisible(false)
+            statusItem.isVisible = false
+            removeStatusItemHoverTracking()
+            removeHoverMouseMonitors()
+            hoverGroupTracker.reset()
+            return
+        }
+
+        statusItem.isVisible = isStatusItemVisible
+        guard isStatusItemVisible else { return }
+        resetStaticPresentation()
+        renderLatestScene()
+        installStatusItemHoverTracking()
+        if isHoverPresentationEnabled { installHoverMouseMonitors() }
+    }
+
+    /// The ring standing in for the main icon, resolved per render so a deleted
+    /// or edited ring falls back to the main icon instead of stale pixels.
+    private func substitutedMainIconScene() -> IconSceneState? {
+        guard case let .ring(fields) = settings.resolvedMainIconSlot() else { return nil }
+        return IconInstanceSceneBuilder.previewScene(fields: fields, store: settings, now: Date())
     }
 
     func refreshCurrentPresentation() {
@@ -2676,10 +2733,15 @@ final class StatusBarController: NSObject {
     /// tick. The static half runs only when the phase-free key changed; the
     /// overlay half runs per call and is a no-op for a repeated frame.
     private func presentMenuBar(phase: ChargingEffectPhase?) {
-        guard isStatusItemVisible, let button = statusItem.button else { return }
+        guard isStatusItemVisible, !isMainSlotHidden, let button = statusItem.button else { return }
 
         var scene = (latestIconOutput.menuBarTestScene ?? latestIconOutput.scene)
             .withChargingEffectEnabled(isMenuBarChargingEffectEnabled)
+        // A ring chosen for this slot replaces the main icon's artwork only; the
+        // ring keeps drawing on its own item exactly as before.
+        if let substituted = substitutedMainIconScene() {
+            scene = substituted
+        }
         var iconSize = latestIconOutput.menuBarSize
         var effectivePhase = isMenuBarChargingEffectEnabled ? phase : nil
         var forcesSplitPresentation = false
