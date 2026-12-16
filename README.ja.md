@@ -23,13 +23,22 @@ Status Trio DIY は、Status Trio をベースにした macOS ネイティブの
 
 アイコンをクリックすると、バッテリーの詳細と電力の流れ、ネットワーク、Bluetooth、オーディオ、輝度、ハードウェア監視を確認できます。この版では、取得可能な場合のメモリプレッシャーの割合、直近 60 秒のアプリ別消費エネルギー（対応環境では GPU の寄与を含む）、位置情報の権限なしでのローカル IP 表示に対応しました。Wi-Fi のネットワーク名の取得には引き続き位置情報へのアクセスが必要な場合があります。
 
+## メインアイコンの位置
+
+設定 → アプリアイコン → メインアイコン → 外観 → **メインアイコンの位置** で、メニューバーでメインアイコンを表示する位置に何を出すかを決めます。メインアイコン（既定）、何も表示しない、いずれかのリングを代わりに表示、の三択です。
+
+- **非表示**：位置ごと取り除き、クリックやフォーカスできる空白を残しません。他のリングの位置・順序・スイッチは変わりません。
+- **リングに置き換え**：そのリングの描画をこの位置に表示します。リング自身の項目は残るため、無効化済みのリングも代役に使えます。
+- リングが削除されたりテキストに戻るとメインアイコンへ戻ります。「非表示」を選んだ場合は戻りません。
+
 ## ローカル DIY 版のインストール
 
-検証済みのローカルパッケージは **Apple Silicon 向け 1.12.0（ビルド 121）**です。`Status-Trio-DIY-1.12.0-121-arm64.dmg` を開き、**Status Trio DIY.app** を **アプリケーション**にドラッグしてください。バンドル ID はオリジナルと異なる `local.statustrio.diy.status-strip` です。
+検証済みのローカルパッケージは **Apple Silicon 向け 1.13.0（ビルド 133）**です。`Status-Trio-DIY-1.13.0-133-arm64.dmg` を開き、**Status Trio DIY.app** を **アプリケーション**にドラッグしてください。バンドル ID はオリジナルと異なる `local.statustrio.diy.status-strip` です。
 
 - ローカル用のアドホック署名であり、Apple の公証は受けていません。特権ヘルパーを必要とする電源制御はこの署名では使えません。
 - アップストリームの自動更新と本番用テレメトリーは無効です。公式の Homebrew Cask とリリースは DIY 版ではなく Status Trio をインストールします。
 - バイナリのデプロイメントターゲットは macOS 13 です。Ventura 上での実行は未検証です。
+- ダウンロード：[Gitee リリース](https://gitee.com/sidney_admin/status-trio-diy/releases) · [GitHub Releases](https://github.com/sunhaixin06/status-trio/releases)
 
 ## ビルドと検証
 
@@ -37,14 +46,15 @@ Swift 6 と macOS 26 以降の SDK が必要です。スマートフォンのバ
 
 ```bash
 git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git status-trio-diy
+# Gitee mirror: git clone --branch diy/tech-bold https://gitee.com/sidney_admin/status-trio-diy.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 121 ./dist/diy
+bash scripts/package-diy.sh 133 ./dist/diy
 ```
 
 パッケージはビルドに使う Mac のアーキテクチャ向けに生成されます。アプリの起動、インストール、公開は行いません。ビルド番号は `Support/Info.plist` の基準値より大きくしてください。同名の DMG がある場合は番号か出力先を変えます。ドキュメントだけの変更は `bash scripts/verify-local.sh docs` で検証できます。
 
-ビルド 121 はアップストリームの `main`（`bfd2653`）を `diy/tech-bold` にファイル単位で統合し、ブランチを置き換えずに DIY ステータスストリップを維持しています。1444 件の Swift テスト、`verify-local.sh full`、Release ビルド、バンドル契約、DMG の読み取り専用マウントに合格しました。実画面および実機アクセサリーでのテストは未実施です。
+ビルド 133 はアップストリームの `main`（`4c7bdca0`）を `diy/tech-bold` にファイル単位で統合し、ブランチを置き換えずに DIY ステータスストリップを維持しています。5157 件の Swift テスト、`verify-local.sh full`、Release ビルド、バンドル契約、DMG の読み取り専用マウントに合格しました。実画面および実機アクセサリーでのテストは未実施です。`scripts/release-gitee.sh` はパッケージ作成・両ミラーへのプッシュ・Gitee リリース公開を一度に行い、トークンは環境変数 `GITEE_TOKEN` から読みます。
 
 ## オリジナルプロジェクトとライセンス
 

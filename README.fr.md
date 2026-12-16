@@ -23,13 +23,22 @@ Dans **Réglages → Icône de l’app → Apparence générale**, comparez les 
 
 Cliquez sur l’icône pour ouvrir le panneau : batterie et flux d’alimentation, réseau, Bluetooth, audio, luminosité et suivi du matériel. Cette version ajoute le pourcentage de pression mémoire lorsqu’il est disponible, le classement énergétique des apps sur 60 secondes (avec attribution GPU si elle est disponible) et l’adresse IP locale sans autorisation de localisation. Le nom du réseau Wi-Fi peut toujours nécessiter cette autorisation.
 
+## Emplacement de l’icône principale
+
+Réglages → Icône de l’app → Icône principale → Apparence → **Emplacement de l’icône principale** détermine ce qu’affiche l’emplacement de la barre des menus qui montre normalement l’icône principale : l’icône principale (par défaut), rien, ou l’un de vos anneaux à sa place.
+
+- **Masqué** retire l’emplacement sans laisser de zone cliquable ou focalisable ; les autres anneaux gardent leur position, leur ordre et leurs interrupteurs.
+- **Un anneau** dessine sa scène à cet endroit tandis que l’anneau conserve son propre élément : un anneau déjà désactivé peut donc servir de remplaçant.
+- Si l’anneau est supprimé ou redevient du texte, l’emplacement revient à l’icône principale ; choisir Masqué ne revient jamais en arrière.
+
 ## Installer la version DIY locale
 
-Le paquet local vérifié est **1.12.0 (build 121) pour Apple Silicon**. Ouvrez `Status-Trio-DIY-1.12.0-121-arm64.dmg` et faites glisser **Status Trio DIY.app** dans **Applications**. Son identifiant `local.statustrio.diy.status-strip` est distinct de celui de l’app d’origine.
+Le paquet local vérifié est **1.13.0 (build 133) pour Apple Silicon**. Ouvrez `Status-Trio-DIY-1.13.0-133-arm64.dmg` et faites glisser **Status Trio DIY.app** dans **Applications**. Son identifiant `local.statustrio.diy.status-strip` est distinct de celui de l’app d’origine.
 
 - Le paquet a une signature ad hoc et n’est pas notarié par Apple. Les réglages d’alimentation qui nécessitent l’assistant privilégié ne fonctionnent pas avec cette signature.
 - Le paquet DIY désactive les mises à jour automatiques du projet amont et la télémétrie de production. Homebrew et les versions officielles installent Status Trio, pas DIY.
 - La cible de déploiement macOS 13 a été vérifiée dans le binaire. L’exécution sous Ventura n’a pas encore été testée.
+- Téléchargement : [versions Gitee](https://gitee.com/sidney_admin/status-trio-diy/releases) · [GitHub Releases](https://github.com/sunhaixin06/status-trio/releases)
 
 ## Compiler et vérifier
 
@@ -37,14 +46,15 @@ Utilisez Swift 6 et le SDK macOS 26 ou ultérieur. Pour compiler l’assistant d
 
 ```bash
 git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git status-trio-diy
+# Gitee mirror: git clone --branch diy/tech-bold https://gitee.com/sidney_admin/status-trio-diy.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 121 ./dist/diy
+bash scripts/package-diy.sh 133 ./dist/diy
 ```
 
 Le script génère un paquet pour l’architecture du Mac sans lancer, installer ni publier l’application. Choisissez un numéro supérieur à celui de `Support/Info.plist`. Si le DMG existe déjà, changez de numéro ou de dossier de sortie. Pour la documentation seule, lancez `bash scripts/verify-local.sh docs`.
 
-Le build 121 intègre le `main` amont (`bfd2653`) dans `diy/tech-bold` fichier par fichier, en conservant la bande d’état DIY au lieu de remplacer la branche. Les 1444 tests Swift, `verify-local.sh full`, la compilation Release, les contrats du paquet et le montage du DMG en lecture seule ont réussi. L’interface visible et les accessoires physiques n’ont pas été testés.
+Le build 133 intègre le `main` amont (`4c7bdca0`) dans `diy/tech-bold` fichier par fichier, en conservant la bande d’état DIY au lieu de remplacer la branche. Les 5157 tests Swift, `verify-local.sh full`, la compilation Release, les contrats du paquet et le montage du DMG en lecture seule ont réussi. L’interface visible et les accessoires physiques n’ont pas été testés. `scripts/release-gitee.sh` empaquette, pousse vers les deux miroirs et publie une version Gitee en une étape ; il lit `GITEE_TOKEN` dans l’environnement.
 
 ## Projet d’origine et licence
 

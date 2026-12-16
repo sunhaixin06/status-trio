@@ -23,13 +23,22 @@ Status Trio DIY 是基于 Status Trio 改造的原生 macOS 状态监控应用�
 
 点击状态图标打开面板，原有电池详情、功耗流向、网络、蓝牙、音频、亮度和硬件监控仍可使用。本次适配新增了可用时的内存压力百分比、最近 60 秒的应用能耗排行（支持时纳入 GPU 能耗归因），以及未授权定位时显示内网 IP。读取 Wi-Fi 名称仍可能需要定位权限。
 
+## 主图标位置
+
+设置 → 应用图标 → 主图标 → 外观 → **主图标位置** 决定菜单栏里原本放主图标的位置显示什么：主图标（默认）、什么都不显示，或用某个圆环顶替。
+
+- **隐藏**：整个位置从菜单栏移除，不留可点击或可聚焦的空位；其他圆环的位置、顺序和开关都不变。
+- **改用圆环**：该圆环的图形画在这个位置，圆环自己那条仍然保留，所以已禁用的圆环也能拿来顶替。
+- 圆环被删除或改回文字后回退到主图标；显式选择「隐藏」不会回退。
+
 ## 安装本地 DIY 版
 
-已验证的本地安装包是 **1.12.0（构建 121），适用于 Apple Silicon**，文件名为 `Status-Trio-DIY-1.12.0-121-arm64.dmg`。打开 DMG，把 **Status Trio DIY.app** 拖入 **应用程序**。DIY 的 Bundle ID 是 `local.statustrio.diy.status-strip`，与上游版分开。
+已验证的本地安装包是 **1.13.0（构建 133），适用于 Apple Silicon**，文件名为 `Status-Trio-DIY-1.13.0-133-arm64.dmg`。打开 DMG，把 **Status Trio DIY.app** 拖入 **应用程序**。DIY 的 Bundle ID 是 `local.statustrio.diy.status-strip`，与上游版分开。
 
 - 安装包使用本地临时签名（ad-hoc），未经 Apple 公证。依赖特权助手的电源控制在此签名下不可用。
 - DIY 安装包关闭上游自动更新和生产遥测。上游 Homebrew Cask 与 GitHub 发行包安装的是原版 **Status Trio**，不是 DIY。
 - 部署目标为 macOS 13，已检查二进制兼容目标，尚未在 Ventura 上运行验证。
+- 下载：[Gitee 发行版](https://gitee.com/sidney_admin/status-trio-diy/releases) · [GitHub Releases](https://github.com/sunhaixin06/status-trio/releases)
 
 ## 源码构建与验证
 
@@ -37,14 +46,15 @@ Status Trio DIY 是基于 Status Trio 改造的原生 macOS 状态监控应用�
 
 ```bash
 git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git status-trio-diy
+# Gitee mirror: git clone --branch diy/tech-bold https://gitee.com/sidney_admin/status-trio-diy.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 121 ./dist/diy
+bash scripts/package-diy.sh 133 ./dist/diy
 ```
 
 打包脚本按当前 Mac 的架构生成产物，不会启动、安装或发布应用。构建号须大于 `Support/Info.plist` 中的基础构建号；如果同名 DMG 已存在，请使用新的构建号或输出目录。仅修改文档时，运行 `bash scripts/verify-local.sh docs`。
 
-构建 121 把上游 `main`（`bfd2653`）逐文件结合进 `diy/tech-bold`，保留 DIY 状态条而不是整包替换。1444 项 Swift 测试、`verify-local.sh full`、Release 编译、应用包契约和 DMG 只读挂载校验全部通过；未做可见界面和实体外设实测。
+构建 133 把上游 `main`（`4c7bdca0`）逐文件结合进 `diy/tech-bold`，保留 DIY 状态条而不是整包替换。5157 项 Swift 测试、`verify-local.sh full`、Release 编译、应用包契约和 DMG 只读挂载校验全部通过；未做可见界面和实体外设实测。`scripts/release-gitee.sh` 可一次完成打包、双远端推送与 Gitee 发行版发布，令牌从环境变量 `GITEE_TOKEN` 读取。
 
 ## 上游与许可
 

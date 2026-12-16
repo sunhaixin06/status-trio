@@ -14,18 +14,26 @@ Dock. The default version in `Support/Info.plist` follows the upstream source
 baseline; use a higher build number for local DIY packages. The upstream
 appcast is not used or updated by this process.
 
-The current DIY baseline follows upstream `main` at the 1.12.0 line: the DIY
-strip is kept on top of the per-group panel refresh, hardware detail updates,
-the sensor/temperature fixes, quick actions, and the settings migration that
-upstream shipped. The DIY footer supports memory pressure as a measured
-percentage in all three styles. The four hardware panel meters keep their
-linear tracks; split progress fills from the center.
+The current DIY baseline follows upstream `main` at `4c7bdca0` (1.13.0): the DIY
+strip is kept on top of the CPU-frequency and weighted-core readings, the
+per-read purgeable memory snapshots, the sleep-control readback checks, the
+settings window width floor and reset, the input-source letter case, and the
+search entries that now target the ring controls. The DIY footer supports memory
+pressure as a measured percentage in all three styles, and the main-icon slot can
+show the main icon, nothing, or one of the rings. The four hardware panel meters
+keep their linear tracks; split progress fills from the center.
 
-After local verification, run `bash scripts/package-diy.sh 121 ./dist` to build
-the native-architecture DMG (any build number above the plist's). The script ad-hoc signs the app, checks its identity,
-version, architecture and disabled updater, and verifies the disk image. It does
-not open or install the app, publish a release, or notarize the package. The
-privileged Low Power Mode helper is not usable with an ad-hoc signature.
+After local verification, run `bash scripts/package-diy.sh 133 ./dist` to build
+the native-architecture DMG (any build number above the plist's 130). The script
+ad-hoc signs the app, checks its identity, version, architecture and disabled
+updater, and verifies the disk image. It does not open or install the app,
+publish a release, or notarize the package. The privileged Low Power Mode helper
+is not usable with an ad-hoc signature.
+
+`scripts/release-gitee.sh` wraps packaging and publishing: it refuses to run on a
+dirty tree or a build number already released, pushes the branch to both mirrors,
+pushes the tag, creates the release and attaches the DMG. It reads `GITEE_TOKEN`
+from the environment and never writes the token to disk.
 
 On a machine without Homebrew, put the supported native build tools on `PATH`
 and set `MOBILE_BATTERY_TOOLCHAIN_SOURCE=local` for both verification and packaging.

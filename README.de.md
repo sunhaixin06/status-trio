@@ -23,13 +23,22 @@ Unter **Einstellungen → App-Symbol → Allgemeines Erscheinungsbild** lassen s
 
 Ein Klick öffnet das Statuspanel mit Akkudetails, Energiefluss, Netzwerk, Bluetooth, Audio, Helligkeit und Hardwaremesswerten. Wenn verfügbar, erscheinen der Speicherdruck in Prozent und eine App-Energieübersicht für die letzten 60 Sekunden mit GPU-Zuordnung. Die lokale IP-Adresse ist ohne Standortfreigabe sichtbar; der WLAN-Name kann sie weiterhin erfordern.
 
+## Hauptsymbol-Position
+
+Einstellungen → App-Symbol → Hauptsymbol → Darstellung → **Hauptsymbol-Position** legt fest, was die Menüleisten-Position zeigt, die sonst das Hauptsymbol enthält: das Hauptsymbol (Standard), nichts, oder einen deiner Ringe als Ersatz.
+
+- **Ausgeblendet** entfernt die Position, ohne klick- oder fokussierbare Lücke; die übrigen Ringe behalten Position, Reihenfolge und Schalter.
+- **Ein Ring** zeichnet seine Szene an dieser Position, während der Ring sein eigenes Element behält – ein bereits deaktivierter Ring kann einspringen.
+- Wird der Ring gelöscht oder wieder zu Text, fällt die Position auf das Hauptsymbol zurück; „Ausgeblendet“ fällt nie zurück.
+
 ## Lokalen DIY-Build installieren
 
-Das geprüfte lokale Paket ist **1.12.0 (Build 121) für Apple Silicon**. Öffne `Status-Trio-DIY-1.12.0-121-arm64.dmg` und ziehe **Status Trio DIY.app** nach **Programme**. Die Bundle-ID `local.statustrio.diy.status-strip` unterscheidet sich vom Original.
+Das geprüfte lokale Paket ist **1.13.0 (Build 133) für Apple Silicon**. Öffne `Status-Trio-DIY-1.13.0-133-arm64.dmg` und ziehe **Status Trio DIY.app** nach **Programme**. Die Bundle-ID `local.statustrio.diy.status-strip` unterscheidet sich vom Original.
 
 - Das Paket ist Ad-hoc-signiert und nicht von Apple notarisiert. Energieoptionen, die den privilegierten Helfer benötigen, funktionieren mit dieser Signatur nicht.
 - Das DIY-Paket deaktiviert automatische Upstream-Updates und Produktionstelemetrie. Homebrew und die offiziellen Releases installieren das Original, nicht DIY.
 - Das Bereitstellungsziel ist macOS 13; das wurde am Binary geprüft. Ein Laufzeittest unter Ventura steht noch aus.
+- Download: [Gitee-Releases](https://gitee.com/sidney_admin/status-trio-diy/releases) · [GitHub Releases](https://github.com/sunhaixin06/status-trio/releases)
 
 ## Bauen und prüfen
 
@@ -37,14 +46,15 @@ Benötigt werden Swift 6 und das macOS-SDK 26 oder neuer. Für einen erstmaligen
 
 ```bash
 git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git status-trio-diy
+# Gitee mirror: git clone --branch diy/tech-bold https://gitee.com/sidney_admin/status-trio-diy.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 121 ./dist/diy
+bash scripts/package-diy.sh 133 ./dist/diy
 ```
 
 Das Skript baut für die Architektur des Macs, startet oder installiert die App aber nicht und veröffentlicht nichts. Die Buildnummer muss über der Basisnummer in `Support/Info.plist` liegen. Existiert die DMG schon, verwende eine andere Buildnummer oder ein anderes Ausgabeverzeichnis. Für reine Dokumentationsänderungen: `bash scripts/verify-local.sh docs`.
 
-Build 121 integriert das Upstream-`main` (`bfd2653`) Datei für Datei in `diy/tech-bold` und behält den DIY-Statusstreifen statt den Branch zu ersetzen. Alle 1444 Swift-Tests, `verify-local.sh full`, der Release-Build, die Paketverträge und die schreibgeschützte DMG-Prüfung waren erfolgreich. Sichtbare Oberfläche und physische Geräte wurden nicht getestet.
+Build 133 integriert das Upstream-`main` (`4c7bdca0`) Datei für Datei in `diy/tech-bold` und behält den DIY-Statusstreifen statt den Branch zu ersetzen. Alle 5157 Swift-Tests, `verify-local.sh full`, der Release-Build, die Paketverträge und die schreibgeschützte DMG-Prüfung waren erfolgreich. Sichtbare Oberfläche und physische Geräte wurden nicht getestet. `scripts/release-gitee.sh` paketiert, pusht zu beiden Mirrors und veröffentlicht ein Gitee-Release in einem Schritt; das Token kommt aus `GITEE_TOKEN`.
 
 ## Upstream-Projekt und Lizenz
 
