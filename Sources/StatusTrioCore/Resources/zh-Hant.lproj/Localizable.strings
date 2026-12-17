@@ -1928,3 +1928,7 @@
 "settings.appIcon.mainSlot.description" = "決定選單列裡原本放主圖示的位置顯示什麼；隱藏只影響這個位置，不會改動其他圓環。";
 "settings.appIcon.mainSlot.hidden" = "隱藏";
 "settings.appIcon.mainSlot.rings" = "圓環";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "電池與功耗";
+"menubar.iconPreset.fanTemperature" = "風扇與溫度";
+"menubar.iconPreset.airPodsInputSource" = "AirPods 與輸入法";

@@ -1928,3 +1928,7 @@
 "settings.appIcon.mainSlot.description" = "メニューバーでメインアイコンを表示する位置に何を表示するかを決めます。非表示にしても他のリングは変わりません。";
 "settings.appIcon.mainSlot.hidden" = "非表示";
 "settings.appIcon.mainSlot.rings" = "リング";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "バッテリーと電源";
+"menubar.iconPreset.fanTemperature" = "ファンと温度";
+"menubar.iconPreset.airPodsInputSource" = "AirPodsと入力ソース";

@@ -1928,3 +1928,7 @@
 "settings.appIcon.mainSlot.description" = "O que a posição da barra de menus que normalmente mostra o ícone principal exibe. Ocultar afeta apenas esta posição; os demais anéis permanecem iguais.";
 "settings.appIcon.mainSlot.hidden" = "Oculto";
 "settings.appIcon.mainSlot.rings" = "Anéis";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "Bateria e energia";
+"menubar.iconPreset.fanTemperature" = "Ventilador e temperatura";
+"menubar.iconPreset.airPodsInputSource" = "AirPods e fonte de entrada";

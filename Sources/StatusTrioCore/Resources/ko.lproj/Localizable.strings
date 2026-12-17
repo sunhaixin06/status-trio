@@ -1928,3 +1928,7 @@
 "settings.appIcon.mainSlot.description" = "메뉴 막대에서 메인 아이콘이 표시되는 위치에 무엇을 표시할지 정합니다. 가리기는 이 위치에만 적용되며 다른 링은 그대로 둡니다.";
 "settings.appIcon.mainSlot.hidden" = "가리기";
 "settings.appIcon.mainSlot.rings" = "링";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "배터리 및 전원";
+"menubar.iconPreset.fanTemperature" = "팬 및 온도";
+"menubar.iconPreset.airPodsInputSource" = "AirPods 및 입력 소스";

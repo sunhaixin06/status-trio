@@ -1928,3 +1928,7 @@
 "settings.appIcon.mainSlot.description" = "Was die Menüleisten-Position zeigt, die sonst das Hauptsymbol enthält. Ausblenden betrifft nur diese Position; die übrigen Ringe bleiben unverändert.";
 "settings.appIcon.mainSlot.hidden" = "Ausgeblendet";
 "settings.appIcon.mainSlot.rings" = "Ringe";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "Akku & Energie";
+"menubar.iconPreset.fanTemperature" = "Lüfter & Temperatur";
+"menubar.iconPreset.airPodsInputSource" = "AirPods & Eingabequelle";

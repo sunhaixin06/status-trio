@@ -1928,3 +1928,7 @@
 "settings.appIcon.mainSlot.description" = "Cosa mostra la posizione della barra dei menu che di solito ospita l’icona principale. Nascondere riguarda solo questa posizione; gli altri anelli restano invariati.";
 "settings.appIcon.mainSlot.hidden" = "Nascosto";
 "settings.appIcon.mainSlot.rings" = "Anelli";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "Batteria e alimentazione";
+"menubar.iconPreset.fanTemperature" = "Ventola e temperatura";
+"menubar.iconPreset.airPodsInputSource" = "AirPods e sorgente di input";

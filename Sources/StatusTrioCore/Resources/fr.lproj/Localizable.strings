@@ -1928,3 +1928,7 @@
 "settings.appIcon.mainSlot.description" = "Ce qu’affiche l’emplacement de la barre des menus qui montre normalement l’icône principale. Le masquage ne concerne que cet emplacement ; les autres anneaux restent inchangés.";
 "settings.appIcon.mainSlot.hidden" = "Masqué";
 "settings.appIcon.mainSlot.rings" = "Anneaux";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "Batterie et alimentation";
+"menubar.iconPreset.fanTemperature" = "Ventilateur et température";
+"menubar.iconPreset.airPodsInputSource" = "AirPods et source de saisie";

@@ -1927,3 +1927,7 @@
 "settings.appIcon.mainSlot.description" = "What the menu-bar slot that normally shows the main icon draws. Hiding affects only this slot; the other rings are left as they are.";
 "settings.appIcon.mainSlot.hidden" = "Hidden";
 "settings.appIcon.mainSlot.rings" = "Rings";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "Battery & Power";
+"menubar.iconPreset.fanTemperature" = "Fan & Temperature";
+"menubar.iconPreset.airPodsInputSource" = "AirPods & Input Source";

@@ -33,7 +33,7 @@ Status Trio DIY 是以 Status Trio 為基礎的原生 macOS 狀態監控程式�
 
 ## 安裝本機 DIY 版
 
-已驗證的本機套件為 **1.13.0（組建 133），適用於 Apple Silicon**。開啟 `Status-Trio-DIY-1.13.0-133-arm64.dmg`，將 **Status Trio DIY.app** 拖入 **應用程式**。套件識別碼 `local.statustrio.diy.status-strip` 與上游版不同。
+已驗證的本機套件為 **1.13.0（組建 134），適用於 Apple Silicon**。開啟 `Status-Trio-DIY-1.13.0-134-arm64.dmg`，將 **Status Trio DIY.app** 拖入 **應用程式**。套件識別碼 `local.statustrio.diy.status-strip` 與上游版不同。
 
 - 套件使用臨時簽署（ad-hoc），未經 Apple 公證。需要特權輔助程式的電源控制無法在此簽署下使用。
 - DIY 套件停用上游自動更新和正式環境的遙測。官方 Homebrew Cask 和發行套件安裝的是原版，而非 DIY。
@@ -49,12 +49,12 @@ git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git 
 # Gitee mirror: git clone --branch diy/tech-bold https://gitee.com/sidney_admin/status-trio-diy.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 133 ./dist/diy
+bash scripts/package-diy.sh 134 ./dist/diy
 ```
 
 指令碼會依目前 Mac 的架構產生套件，不會啟動、安裝或發佈程式。組建編號必須大於 `Support/Info.plist` 的基準編號。若同名 DMG 已存在，請改用另一個編號或輸出目錄。僅修改文件時，請執行 `bash scripts/verify-local.sh docs`。
 
-組建 133 將上游 `main`（`4c7bdca0`）逐檔結合進 `diy/tech-bold`，保留 DIY 狀態列而非整包替換。5157 項 Swift 測試、`verify-local.sh full`、Release 建置、套件契約及 DMG 唯讀掛載均已通過。未實測可見介面或實體配件。`scripts/release-gitee.sh` 可一次完成打包、雙遠端推送與 Gitee 發行版發佈，權杖從環境變數 `GITEE_TOKEN` 讀取。
+組建 134 將上游 `main`（`4c7bdca0`）逐檔結合進 `diy/tech-bold`，保留 DIY 狀態列而非整包替換。5184 項 Swift 測試、`verify-local.sh full`、Release 建置、套件契約及 DMG 唯讀掛載均已通過。未實測可見介面或實體配件。`scripts/release-gitee.sh` 可一次完成打包、雙遠端推送與 Gitee 發行版發佈，權杖從環境變數 `GITEE_TOKEN` 讀取。
 
 ## 上游與授權
 

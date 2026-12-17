@@ -1928,3 +1928,7 @@
 "settings.appIcon.mainSlot.description" = "ما الذي يعرضه موضع شريط القوائم الذي تظهر فيه الأيقونة الرئيسية عادةً. الإخفاء يؤثر في هذا الموضع فقط ولا يغيّر بقية الحلقات.";
 "settings.appIcon.mainSlot.hidden" = "مخفي";
 "settings.appIcon.mainSlot.rings" = "الحلقات";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "البطارية والطاقة";
+"menubar.iconPreset.fanTemperature" = "المروحة ودرجة الحرارة";
+"menubar.iconPreset.airPodsInputSource" = "AirPods ومصدر الإدخال";

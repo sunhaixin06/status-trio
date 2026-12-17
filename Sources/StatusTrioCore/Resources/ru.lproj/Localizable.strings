@@ -1928,3 +1928,7 @@
 "settings.appIcon.mainSlot.description" = "Что показывать в месте строки меню, где обычно находится основной значок. Скрытие влияет только на это место; остальные кольца не меняются.";
 "settings.appIcon.mainSlot.hidden" = "Скрыто";
 "settings.appIcon.mainSlot.rings" = "Кольца";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "Аккумулятор и питание";
+"menubar.iconPreset.fanTemperature" = "Вентилятор и температура";
+"menubar.iconPreset.airPodsInputSource" = "AirPods и источник ввода";

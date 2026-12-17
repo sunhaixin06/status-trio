@@ -1928,3 +1928,7 @@
 "settings.appIcon.mainSlot.description" = "决定菜单栏里原本放主图标的位置显示什么；隐藏只影响这个位置，不会改动其他圆环。";
 "settings.appIcon.mainSlot.hidden" = "隐藏";
 "settings.appIcon.mainSlot.rings" = "圆环";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "电池与功耗";
+"menubar.iconPreset.fanTemperature" = "风扇与温度";
+"menubar.iconPreset.airPodsInputSource" = "AirPods 与输入法";
