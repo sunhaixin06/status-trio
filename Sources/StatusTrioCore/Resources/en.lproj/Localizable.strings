@@ -1611,6 +1611,40 @@
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
 "settings.tab.menuBarInstances" = "Menu Bar Layout";
+"settings.tab.menuBarGroups" = "Menu Bar Groups";
+"menubar.groups.instances" = "Items";
+"menubar.groups.rename" = "Rename Group";
+"menubar.groups.dragHint" = "Drag an item onto a group to merge it";
+"menubar.groups.dragIntoGroup" = "Drag an item here to merge it into this group";
+"menubar.groups.grouped" = "Groups";
+"menubar.groups.ungrouped" = "Not grouped";
+"menubar.groups.new" = "New Group";
+"menubar.groups.limit" = "You can add up to 10 groups.";
+"menubar.groups.footnote" = "Grouped items share one menu-bar item and the gap between them is yours to set. Everything else keeps its own item.";
+"menubar.groups.name" = "Group name";
+"menubar.groups.members" = "Members";
+"menubar.groups.gap" = "Gap";
+"menubar.groups.click" = "Group click";
+"menubar.groups.clickHint" = "Applies when you click the space between members";
+"menubar.groups.rightClick" = "Group right-click";
+"menubar.groups.rightClickHint" = "A right-click anywhere inside the group belongs to the group";
+"menubar.groups.addTo" = "Add to Group";
+"menubar.groups.remove" = "Remove from Group";
+"menubar.groups.delete" = "Delete Group";
+"menubar.groups.deleteMessage" = "Members are not deleted; they return to their own menu-bar items.";
+"menubar.groups.emptyGroupHint" = "No members yet. This group appears in the menu bar once you add one.";
+"menubar.groups.empty" = "No ungrouped items.";
+"menubar.groups.enabled" = "Enable group";
+"menubar.groups.moveUp" = "Move up";
+"menubar.groups.moveDown" = "Move down";
+"menubar.groups.addMember" = "Add to Group";
+"menubar.groups.followMainIcon" = "Same as main icon";
+"menubar.groups.openPanel" = "Open main panel";
+"menubar.groups.none" = "Do nothing";
+"menubar.groups.defaultName" = "Group %d";
+"menubar.groups.mainIcon" = "Main icon";
+"menubar.groups.kindRing" = "Icon instance";
+"menubar.groups.kindText" = "Menu-bar instance";
 "menubar.editor.instances" = "Instances";
 "menubar.editor.new" = "New";
 "menubar.editor.blankInstance" = "Blank instance";
@@ -1706,6 +1740,7 @@
 "menubar.editor.fixedRed" = "Fixed red";
 "menubar.editor.spacing" = "Spacing & interaction";
 "menubar.editor.innerPadding" = "Inner padding";
+"menubar.editor.lineSpacing" = "Line spacing";
 "menubar.editor.outerMargin" = "Outer margin";
 "menubar.editor.click" = "Click";
 "menubar.editor.hover" = "Hover";
@@ -1913,14 +1948,14 @@
 "settings.colors.primaryHint" = "Primary: follows the system appearance - white in dark, black in light.";
 
 "quickActions.personal.cleanKeyboard" = "Key Clean";
-"quickActions.personal.cleanKeyboardHelp" = "Block typing. Press %@ or click this tile again to unlock.";
+"quickActions.personal.cleanKeyboardHelp" = "Block the keyboard, including F1–F12. Hold Esc for 3 seconds to unlock.";
 "quickActions.personal.permission" = "Allow Accessibility access in System Settings, then try again.";
 "quickActions.personal.interrupted" = "System interrupted the action.";
-"quickActions.personal.cleaningKeyboardExitHint" = "Keyboard cleaning is on. Press %@ to exit cleaning.";
+"quickActions.personal.cleaningKeyboardExitHint" = "Keyboard cleaning is on. Hold Esc for 3 seconds to exit cleaning.";
 "quickActions.personal.permissionShort" = "Needs access";
 "quickActions.personal.permissionTitle" = "Accessibility access needed";
 "quickActions.personal.permissionOpen" = "Open System Settings";
-"quickActions.personal.keyboardCleaningHint" = "Keyboard cleaning is on. Press %@ to exit, or turn it off in the Status Trio panel.";
+"quickActions.personal.keyboardCleaningHint" = "Keyboard cleaning is on. Hold Esc for 3 seconds to exit.";
 
 /* DIY: main icon slot */
 "settings.appIcon.mainSlot.title" = "Main icon slot";
@@ -1931,3 +1966,8 @@
 "menubar.iconPreset.batteryPower" = "Battery & Power";
 "menubar.iconPreset.fanTemperature" = "Fan & Temperature";
 "menubar.iconPreset.airPodsInputSource" = "AirPods & Input Source";
+"settings.quickActions.keyboardCleaning" = "Keyboard cleaning";
+"settings.quickActions.keyboardCleaning.blocksPointer" = "Also block the trackpad and mouse";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "Ignore trackpad and mouse clicks, drags and scrolling while cleaning the keyboard, so wiping it cannot trigger anything. Hold Esc for 3 seconds to exit.";
+"settings.quickActions.keyboardCleaning.footnote" = "Only applies while Key Clean is enabled in the status panel.";
+"quickActions.personal.keyboardCleaningPointerHint" = "Keyboard cleaning is on; the trackpad and mouse are blocked. Hold Esc for 3 seconds to exit.";

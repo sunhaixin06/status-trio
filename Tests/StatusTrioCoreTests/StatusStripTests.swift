@@ -81,6 +81,28 @@ final class StatusStripTests: XCTestCase {
         }
     }
 
+    func testGroupedMainIconUsesTheDIYStripAtItsActualWidth() throws {
+        let appearance = try XCTUnwrap(NSAppearance(named: .darkAqua))
+        let phase = ChargingEffectPhase(step: 18, stepsPerCycle: 40, kind: .steady)
+        for layout in StatusStripLayout.allCases {
+            let scene = scene(layout, from: snapshot())
+            for scale in [CGFloat(1), 2] {
+                let expected = try raster(scene, dark: true, scale: scale, phase: phase)
+                let ink = try XCTUnwrap(MenuBarGroupRenderer.mainIconInk(
+                    scene: scene, size: 24, scale: scale, appearance: appearance, phase: phase
+                ))
+                let image = try XCTUnwrap(ink.custom)
+                let bitmap = try XCTUnwrap(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+                XCTAssertEqual(try data(bitmap), try data(expected), "\(layout) at \(scale)x")
+                let strip = try XCTUnwrap(scene.statusStrip)
+                XCTAssertEqual(ink.size, StatusStripRenderer.imageSize(strip, size: 24))
+                let grouped = try XCTUnwrap(MenuBarGroupRenderer.compose([ink], gap: 4))
+                XCTAssertEqual(grouped.size, ink.size)
+                XCTAssertEqual(grouped.member(at: ink.size.width - 1), .mainIcon)
+            }
+        }
+    }
+
     func testAllLayoutsStillDrawWarningsWithoutChangingWidth() throws {
         for layout in StatusStripLayout.allCases {
             let normal = scene(layout, from: snapshot(charging: false))

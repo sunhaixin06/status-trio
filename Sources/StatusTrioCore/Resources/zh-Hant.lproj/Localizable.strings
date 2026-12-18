@@ -1612,6 +1612,40 @@
 "menubar.instance.disable" = "停用此實例";
 "menubar.instance.editStyle" = "修改樣式…";
 "settings.tab.menuBarInstances" = "選單列版面";
+"settings.tab.menuBarGroups" = "選單列分組";
+"menubar.groups.instances" = "項目";
+"menubar.groups.rename" = "重新命名分組";
+"menubar.groups.dragHint" = "將項目拖曳到分組即可合併";
+"menubar.groups.dragIntoGroup" = "將項目拖曳到這裡，合併進本分組";
+"menubar.groups.grouped" = "已分組";
+"menubar.groups.ungrouped" = "未分組";
+"menubar.groups.new" = "新增分組";
+"menubar.groups.limit" = "最多可以新增 10 個分組。";
+"menubar.groups.footnote" = "加入分組的項目會在選單列合併成一項，組內間距由你決定。其他項目仍各自佔有一項。";
+"menubar.groups.name" = "分組名稱";
+"menubar.groups.members" = "成員";
+"menubar.groups.gap" = "組內間距";
+"menubar.groups.click" = "整組點擊";
+"menubar.groups.clickHint" = "點擊成員之間的間隙時套用";
+"menubar.groups.rightClick" = "整組右鍵";
+"menubar.groups.rightClickHint" = "在分組內任意位置按右鍵都歸整組處理";
+"menubar.groups.addTo" = "加入分組";
+"menubar.groups.remove" = "移出分組";
+"menubar.groups.delete" = "刪除分組";
+"menubar.groups.deleteMessage" = "成員不會被刪除，會回到各自的選單列項目。";
+"menubar.groups.emptyGroupHint" = "還沒有成員。加入一個成員後，這個分組才會顯示在選單列。";
+"menubar.groups.empty" = "沒有未分組的項目。";
+"menubar.groups.enabled" = "啟用分組";
+"menubar.groups.moveUp" = "上移";
+"menubar.groups.moveDown" = "下移";
+"menubar.groups.addMember" = "加入分組";
+"menubar.groups.followMainIcon" = "與主圖示一致";
+"menubar.groups.openPanel" = "開啟主面板";
+"menubar.groups.none" = "不執行任何動作";
+"menubar.groups.defaultName" = "分組 %d";
+"menubar.groups.mainIcon" = "主圖示";
+"menubar.groups.kindRing" = "圖示實例";
+"menubar.groups.kindText" = "選單列實例";
 "menubar.editor.instances" = "實例";
 "menubar.editor.new" = "新建";
 "menubar.editor.blankInstance" = "空白實例";
@@ -1707,6 +1741,7 @@
 "menubar.editor.fixedRed" = "固定紅色";
 "menubar.editor.spacing" = "間距與互動";
 "menubar.editor.innerPadding" = "內邊距";
+"menubar.editor.lineSpacing" = "行距";
 "menubar.editor.outerMargin" = "外邊距";
 "menubar.editor.click" = "點擊";
 "menubar.editor.hover" = "懸浮";
@@ -1914,14 +1949,14 @@
 "settings.colors.primaryHint" = "主色：跟隨系統外觀，深色顯示白色，淺色顯示黑色。";
 
 "quickActions.personal.cleanKeyboard" = "清潔鍵盤";
-"quickActions.personal.cleanKeyboardHelp" = "封鎖一般鍵盤輸入，按 %@ 或再點此方塊解除。";
+"quickActions.personal.cleanKeyboardHelp" = "封鎖鍵盤輸入（包括 F1–F12 功能鍵），按住 Esc 3 秒退出。";
 "quickActions.personal.permission" = "請在系統設定中授予輔助使用權限，然後重試。";
 "quickActions.personal.interrupted" = "操作已被系統中斷。";
-"quickActions.personal.cleaningKeyboardExitHint" = "鍵盤清潔已開啟，按 %@ 退出清潔";
+"quickActions.personal.cleaningKeyboardExitHint" = "鍵盤清潔已開啟，按住 Esc 3 秒退出清潔";
 "quickActions.personal.permissionShort" = "需授權";
 "quickActions.personal.permissionTitle" = "需要輔助使用權限";
 "quickActions.personal.permissionOpen" = "開啟系統設定";
-"quickActions.personal.keyboardCleaningHint" = "目前已開啟鍵盤清潔，按 %@ 退出，或在 Status Trio 面板中關閉";
+"quickActions.personal.keyboardCleaningHint" = "目前已開啟鍵盤清潔，按住 Esc 3 秒退出";
 
 /* DIY: main icon slot */
 "settings.appIcon.mainSlot.title" = "主圖示位置";
@@ -1932,3 +1967,8 @@
 "menubar.iconPreset.batteryPower" = "電池與功耗";
 "menubar.iconPreset.fanTemperature" = "風扇與溫度";
 "menubar.iconPreset.airPodsInputSource" = "AirPods 與輸入法";
+"settings.quickActions.keyboardCleaning" = "鍵盤清潔";
+"settings.quickActions.keyboardCleaning.blocksPointer" = "同時封鎖觸控板與滑鼠";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "清潔鍵盤期間忽略觸控板與滑鼠的點擊、拖曳和捲動，避免擦拭時誤觸。按住 Esc 3 秒退出清潔。";
+"settings.quickActions.keyboardCleaning.footnote" = "僅在狀態面板啟用「清潔鍵盤」時生效。";
+"quickActions.personal.keyboardCleaningPointerHint" = "鍵盤清潔已開啟，觸控板與滑鼠已封鎖；按住 Esc 3 秒退出。";

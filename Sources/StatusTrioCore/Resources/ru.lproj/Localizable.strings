@@ -1612,6 +1612,40 @@
 "menubar.instance.disable" = "Отключить этот экземпляр";
 "menubar.instance.editStyle" = "Изменить стиль…";
 "settings.tab.menuBarInstances" = "Раскладка строки меню";
+"settings.tab.menuBarGroups" = "Группы строки меню";
+"menubar.groups.instances" = "Элементы";
+"menubar.groups.rename" = "Переименовать группу";
+"menubar.groups.dragHint" = "Перетащите элемент на группу, чтобы объединить их";
+"menubar.groups.dragIntoGroup" = "Перетащите элемент сюда, чтобы объединить его с этой группой";
+"menubar.groups.grouped" = "Группы";
+"menubar.groups.ungrouped" = "Без группы";
+"menubar.groups.new" = "Новая группа";
+"menubar.groups.limit" = "Можно добавить до 10 групп.";
+"menubar.groups.footnote" = "Объединённые в группу элементы занимают один пункт в строке меню, а промежуток между ними задаёте вы. Остальные элементы сохраняют собственные пункты.";
+"menubar.groups.name" = "Название группы";
+"menubar.groups.members" = "Участники";
+"menubar.groups.gap" = "Промежуток";
+"menubar.groups.click" = "Нажатие на группу";
+"menubar.groups.clickHint" = "Действует при нажатии на промежуток между участниками";
+"menubar.groups.rightClick" = "Правый клик по группе";
+"menubar.groups.rightClickHint" = "Правый клик в любом месте группы относится к группе.";
+"menubar.groups.addTo" = "Добавить в группу";
+"menubar.groups.remove" = "Убрать из группы";
+"menubar.groups.delete" = "Удалить группу";
+"menubar.groups.deleteMessage" = "Участники не удаляются, а возвращаются к собственным пунктам строки меню.";
+"menubar.groups.emptyGroupHint" = "Участников пока нет. Группа появится в строке меню, как только вы добавите хотя бы одного.";
+"menubar.groups.empty" = "Нет элементов вне групп.";
+"menubar.groups.enabled" = "Включить группу";
+"menubar.groups.moveUp" = "Переместить вверх";
+"menubar.groups.moveDown" = "Переместить вниз";
+"menubar.groups.addMember" = "Добавить в группу";
+"menubar.groups.followMainIcon" = "Как основной значок";
+"menubar.groups.openPanel" = "Открыть основную панель";
+"menubar.groups.none" = "Ничего не делать";
+"menubar.groups.defaultName" = "Группа %d";
+"menubar.groups.mainIcon" = "Основной значок";
+"menubar.groups.kindRing" = "Экземпляр значка";
+"menubar.groups.kindText" = "Экземпляр строки меню";
 "menubar.editor.instances" = "Экземпляры";
 "menubar.editor.new" = "Новый";
 "menubar.editor.blankInstance" = "Пустой экземпляр";
@@ -1707,6 +1741,7 @@
 "menubar.editor.fixedRed" = "Постоянный красный";
 "menubar.editor.spacing" = "Отступы и взаимодействие";
 "menubar.editor.innerPadding" = "Внутренний отступ";
+"menubar.editor.lineSpacing" = "Межстрочный интервал";
 "menubar.editor.outerMargin" = "Внешний отступ";
 "menubar.editor.click" = "Нажатие";
 "menubar.editor.hover" = "Наведение";
@@ -1914,14 +1949,14 @@
 "settings.colors.primaryHint" = "Основной цвет: следует оформлению системы — белый в тёмном, чёрный в светлом.";
 
 "quickActions.personal.cleanKeyboard" = "Очистка клавиатуры";
-"quickActions.personal.cleanKeyboardHelp" = "Блокирует ввод с клавиатуры. Нажмите %@ или снова щёлкните плитку, чтобы разблокировать.";
+"quickActions.personal.cleanKeyboardHelp" = "Блокирует ввод с клавиатуры, включая F1–F12. Удерживайте Esc 3 секунды, чтобы разблокировать.";
 "quickActions.personal.permission" = "Разрешите доступ в разделе «Универсальный доступ» в настройках системы и повторите попытку.";
 "quickActions.personal.interrupted" = "Система прервала действие.";
-"quickActions.personal.cleaningKeyboardExitHint" = "Очистка клавиатуры включена. Нажмите %@, чтобы завершить очистку.";
+"quickActions.personal.cleaningKeyboardExitHint" = "Очистка клавиатуры включена. Удерживайте Esc 3 секунды, чтобы выйти.";
 "quickActions.personal.permissionShort" = "Нужен доступ";
 "quickActions.personal.permissionTitle" = "Требуется доступ «Универсальный доступ»";
 "quickActions.personal.permissionOpen" = "Открыть настройки системы";
-"quickActions.personal.keyboardCleaningHint" = "Очистка клавиатуры включена. Нажмите %@, чтобы выйти, или отключите её в панели Status Trio.";
+"quickActions.personal.keyboardCleaningHint" = "Очистка клавиатуры включена. Удерживайте Esc 3 секунды, чтобы выйти.";
 
 /* DIY: main icon slot */
 "settings.appIcon.mainSlot.title" = "Место основного значка";
@@ -1932,3 +1967,8 @@
 "menubar.iconPreset.batteryPower" = "Аккумулятор и питание";
 "menubar.iconPreset.fanTemperature" = "Вентилятор и температура";
 "menubar.iconPreset.airPodsInputSource" = "AirPods и источник ввода";
+"settings.quickActions.keyboardCleaning" = "Очистка клавиатуры";
+"settings.quickActions.keyboardCleaning.blocksPointer" = "Также блокировать трекпад и мышь";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "Во время очистки клавиатуры клики, перетаскивания и прокрутка трекпада и мыши игнорируются, чтобы при протирании ничего не сработало. Удерживайте Esc 3 секунды, чтобы выйти.";
+"settings.quickActions.keyboardCleaning.footnote" = "Действует, только когда «Очистка клавиатуры» включена в панели состояния.";
+"quickActions.personal.keyboardCleaningPointerHint" = "Очистка клавиатуры включена; трекпад и мышь заблокированы. Удерживайте Esc 3 секунды, чтобы выйти.";

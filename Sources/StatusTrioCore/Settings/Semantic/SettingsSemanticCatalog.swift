@@ -403,6 +403,12 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
+        pref("icon.menuBarGroups", "菜单栏分组", "icon", .object, "记录菜单栏项的分组、顺序及间隙。成员保留自己的图标配置，分组仅影响菜单栏。") { d in
+            d.uiPath = "设置 › 菜单栏分组"
+            d.storageKey = MenuBarGroupsPersistence.defaultsKey
+            d.defaultValue = .object(["schemaVersion": n(1), "groups": .array([])])
+            d.accessPolicy = SettingsAccessPolicy(transferable: true)
+        },
         pref("icon.footer.metricTextScale", "自定义读数大小", "icon", .number, "自定义指标的数值与单位的字号倍率。") { d in
             d.uiPath = "设置 › 应用图标 › 底部显示 › 读数大小"
             d.defaultValue = n(StatusStrip.defaultMetricTextScale)
@@ -847,6 +853,13 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 快捷操作 › 面板"
             d.defaultValue = b(false)
             d.storageKey = "appearanceToggleKeepsAutomatic"
+            d.accessPolicy = .transferable
+            d.provider = "core"
+        },
+        pref("quickActions.cleanKeyboardBlocksPointer", "清理键盘时同时屏蔽触控板", "battery", .boolean, "开启后，清洁键盘期间会忽略触控板与鼠标的点击、拖动和滚动，避免擦拭时误触；按住 Esc 3 秒仍可退出清洁。CGEvent 无法区分触控板与鼠标，因此两者会一起被屏蔽。") { d in
+            d.uiPath = "设置 › 快捷操作 › 键盘清洁"
+            d.defaultValue = b(false)
+            d.storageKey = "cleanKeyboardBlocksPointer"
             d.accessPolicy = .transferable
             d.provider = "core"
         },

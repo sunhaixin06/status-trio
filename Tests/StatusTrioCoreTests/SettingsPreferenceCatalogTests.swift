@@ -67,6 +67,27 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
         }
     }
 
+    func testCleanKeyboardBlocksPointerRoundTrips() {
+        withStore { source, defaults in
+            // Blocking the pointer is opt-in: the shipped default keeps it free.
+            XCTAssertFalse(source.cleanKeyboardBlocksPointer)
+            XCTAssertEqual(
+                SettingsPreferenceCatalog.snapshot(source)["cleanKeyboardBlocksPointer"],
+                .bool(false)
+            )
+            source.cleanKeyboardBlocksPointer = true
+            XCTAssertEqual(
+                defaults.object(forKey: "cleanKeyboardBlocksPointer") as? Bool,
+                true
+            )
+            let snapshot = SettingsPreferenceCatalog.snapshot(source)
+            withStore { target, _ in
+                SettingsPreferenceCatalog.apply(snapshot, to: target)
+                XCTAssertTrue(target.cleanKeyboardBlocksPointer)
+            }
+        }
+    }
+
     func testSnapshotUsesAnExplicitPortableAllowlist() {
         withStore { store, defaults in
             defaults.set("private-value", forKey: "unrecognizedFutureSetting")
@@ -77,6 +98,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "panelLevelSliderColor", "panelLevelSliderMatchesBrightnessThickness",
                 "popupPanelScrollWheelAdjustsSliders",
                 "quickActionColumns", "quickActionTileHeight", "appearanceToggleKeepsAutomatic",
+                "cleanKeyboardBlocksPointer",
                 "menuBarRightClickAction", "iconSize", "statusStripLayout", "statusStripStyle",
                 "footerMetricTextScale", "batteryOnBatteryMarker",
                 "batteryChargingMarker", "batteryConnectedMarker", "batteryNoBatteryMarker",
@@ -108,6 +130,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "enabledPopupSections", "useBetterDisplayCombinedBrightness",
                 "popupPanelScrollAdjustsVolume", "returnsToSummaryOnOpen",
                 "popupVolumeNaturalScrolling", "popupVolumeScrollFeedbackOverride", "popupScrollWheelStepPercent", "menuBarInstances",
+                "menuBarGroups",
                 "showsLegacyChargeToFullButton", "legacySleepPolicy"
             ]
             XCTAssertEqual(Set(snapshot.keys), expected)
@@ -118,6 +141,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
         withStore { source, _ in
             source.iconSize = 31
             source.statusStripLayout = .connection
+            source.statusStripStyle = .hyperOS
             source.footerMetricTextScale = 1.15
             source.volumeDisplayStyle = .verticalBar
             source.showsMenuBarChargingEffect = false
@@ -135,6 +159,8 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             source.movePopupSections(fromOffsets: IndexSet(integer: 7), toOffset: 0)
             source.setHardwareRingSlot(.gpu, enabled: false)
             source.setHardwareSummaryMetric(.fan, enabled: false)
+            let group = MenuBarGroup(name: "DIY", members: [.mainIcon], gap: 7)
+            source.menuBarGroups = MenuBarGroupsConfiguration(groups: [group])
             let snapshot = SettingsPreferenceCatalog.snapshot(source)
             let prepared = SettingsPreferenceCatalog.prepare(snapshot)
             XCTAssertTrue(prepared.warnings.isEmpty)

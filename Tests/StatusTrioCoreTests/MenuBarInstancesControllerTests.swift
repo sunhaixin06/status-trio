@@ -124,6 +124,32 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         XCTAssertEqual(controller.item(for: a.id)?.isVisible, false)
     }
 
+    func testGroupWithoutRenderableMembersDoesNotReserveAnEmptyItem() throws {
+        let (controller, _) = makeController()
+        let group = MenuBarGroup(members: [.mainIcon])
+        let groups = MenuBarGroupsConfiguration(groups: [group])
+        controller.sync(.empty, groups: groups)
+        let handle = try XCTUnwrap(controller.groupItem(for: group.id) as? FakeHandle)
+        XCTAssertFalse(handle.isVisible)
+
+        let footprint = NSImage(size: NSSize(width: 92, height: 24))
+        let visible = MenuBarRenderState(image: footprint, width: 92)
+        controller.updateGroup(id: group.id, renderState: visible)
+        XCTAssertTrue(handle.isVisible)
+        XCTAssertEqual(handle.length, 92)
+        handle.resetVisibilityHistory()
+        controller.updateGroup(id: group.id, renderState: visible)
+        XCTAssertTrue(handle.visibilityHistory.isEmpty)
+
+        controller.updateGroup(id: group.id, renderState: MenuBarRenderState(image: nil, width: 0))
+        XCTAssertFalse(handle.isVisible)
+        XCTAssertNil(handle.image)
+        controller.sync(.empty, groups: groups)
+        XCTAssertFalse(handle.isVisible)
+        controller.updateGroup(id: group.id, renderState: visible)
+        XCTAssertTrue(handle.isVisible)
+    }
+
     func testProgrammaticVisibleDoesNotCallOnUserRemoved() {
         let (controller, _) = makeController()
         let a = instance(.cpuUsage)

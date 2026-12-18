@@ -173,6 +173,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `showsDockChargingEffect` | `Bool` | `init` | `showsDockChargingEffect` | SettingsStore.swift:702 | `publicPreference` | ✅ |
 | `quickActionIDs` | `[QuickActionID]` | `QuickActionID.defaultOrder` | `quickActionIDs` | SettingsStore.swift | `publicPreference`（面板布局，不进入导出/导入） | ✅ |
 | `quickActionColumns` | `QuickActionColumns` | `init` | `quickActionColumns` | SettingsStore.swift | `publicPreference`（面板网格每行 4/5 个，进入导出/导入） | ✅ |
+| `cleanKeyboardBlocksPointer` | `Bool` | `false` | `cleanKeyboardBlocksPointer` | SettingsStore.swift | `publicPreference`（清洁键盘时可同时屏蔽触控板与鼠标，进入导出/导入） | ✅ |
 | `showsHighEnergyApps` | `Bool` | `init` | `showsHighEnergyApps` | SettingsStore.swift:630 | `publicPreference` | ✅ |
 | `showsKeepScreenButton` | `Bool`（computed） | `quickActionIDs` 的成员关系 | `quickActionIDs` | SettingsStore.swift（计算桥接） | `derived` | ✅ |
 | `showsKeepSystemButton` | `Bool`（computed） | `quickActionIDs` 的成员关系 | `quickActionIDs` | SettingsStore.swift（计算桥接） | `derived` | ✅ |
@@ -375,6 +376,7 @@ These keys are still read for migration/data continuity but are **not** the auth
 | Setting | Storage key | Type | Semantic id | Transfer | Notes |
 |---|---|---|---|---|---|
 | `menuBarInstances` | `menuBarInstances.v1` + `menuBarInstances.v3` | ordered list of instance objects | — (not in catalog) | yes | User-defined menu-bar status items. Menu-bar only; independent of the main icon and never touches the Dock. `v1` stays a `v1.12.0`-readable text projection; `v3` is the complete snapshot plus the previous and pending projections used to finish or merge an interrupted save. Persisted as versioned JSON (`schemaVersion`), validated on load/import against the shipped limits (cap 20). Intentionally excluded from `SettingsSemanticCatalog`: it is a collection-shaped blob, not a single-value preference, and the development profile has no per-instance switch. |
+| `menuBarGroups` | `menuBarGroups.v1` | versioned group objects | `icon.menuBarGroups` | yes | Participates in transfer after `menuBarInstances` so member UUIDs resolve. Limited to 10 groups, 12 members per group and a 0–20 pt gap. The grouped main icon follows the DIY main-slot selection and menu-bar placement. Development profiles and external writers cannot alter group membership. |
 
 Each line element may also carry per-element overrides inside the same blob
 (no separate key): `color`, `fontFamily`, `fontSize` (clamped to 8–18),
@@ -382,6 +384,9 @@ Each line element may also carry per-element overrides inside the same blob
 `nil` follows the row (and the layout's default size), which keeps old
 instances unchanged. The element inspector in the menu-bar editor exposes the
 size / bold / monospaced overrides with an「自动」reset.
+
+Double-line text instances store `lineSpacing` in the instance payload. The
+editor and import clamp it to 0–8 pt. Older payloads without the field use 0 pt.
 
 ## 图标实例 / Ring Icon Instances (2026-12-08)
 

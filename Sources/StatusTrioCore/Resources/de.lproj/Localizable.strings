@@ -1612,6 +1612,40 @@
 "menubar.instance.disable" = "Diese Instanz deaktivieren";
 "menubar.instance.editStyle" = "Stil bearbeiten…";
 "settings.tab.menuBarInstances" = "Menüleisten-Layout";
+"settings.tab.menuBarGroups" = "Menüleisten-Gruppen";
+"menubar.groups.instances" = "Elemente";
+"menubar.groups.rename" = "Gruppe umbenennen";
+"menubar.groups.dragHint" = "Element auf eine Gruppe ziehen, um es mit ihr zusammenzuführen";
+"menubar.groups.dragIntoGroup" = "Element hierher ziehen, um es in diese Gruppe aufzunehmen";
+"menubar.groups.grouped" = "Gruppen";
+"menubar.groups.ungrouped" = "Nicht gruppiert";
+"menubar.groups.new" = "Neue Gruppe";
+"menubar.groups.limit" = "Sie können bis zu 10 Gruppen hinzufügen.";
+"menubar.groups.footnote" = "Gruppierte Elemente teilen sich ein Menüleisten-Element. Den Abstand zwischen ihnen legen Sie selbst fest. Alle übrigen behalten ihr eigenes Element.";
+"menubar.groups.name" = "Gruppenname";
+"menubar.groups.members" = "Mitglieder";
+"menubar.groups.gap" = "Abstand";
+"menubar.groups.click" = "Klick auf die Gruppe";
+"menubar.groups.clickHint" = "Gilt für Klicks auf den Abstand zwischen Mitgliedern";
+"menubar.groups.rightClick" = "Rechtsklick auf die Gruppe";
+"menubar.groups.rightClickHint" = "Jeder Rechtsklick innerhalb der Gruppe gehört zur Gruppe.";
+"menubar.groups.addTo" = "Zur Gruppe hinzufügen";
+"menubar.groups.remove" = "Aus der Gruppe entfernen";
+"menubar.groups.delete" = "Gruppe löschen";
+"menubar.groups.deleteMessage" = "Mitglieder werden nicht gelöscht. Sie kehren zu ihren eigenen Menüleisten-Elementen zurück.";
+"menubar.groups.emptyGroupHint" = "Noch keine Mitglieder. Diese Gruppe erscheint in der Menüleiste, sobald Sie eines hinzufügen.";
+"menubar.groups.empty" = "Keine Elemente ohne Gruppe.";
+"menubar.groups.enabled" = "Gruppe aktivieren";
+"menubar.groups.moveUp" = "Nach oben verschieben";
+"menubar.groups.moveDown" = "Nach unten verschieben";
+"menubar.groups.addMember" = "Zur Gruppe hinzufügen";
+"menubar.groups.followMainIcon" = "Wie Hauptsymbol";
+"menubar.groups.openPanel" = "Hauptpanel öffnen";
+"menubar.groups.none" = "Nichts tun";
+"menubar.groups.defaultName" = "Gruppe %d";
+"menubar.groups.mainIcon" = "Hauptsymbol";
+"menubar.groups.kindRing" = "Symbol-Instanz";
+"menubar.groups.kindText" = "Menüleisten-Instanz";
 "menubar.editor.instances" = "Instanzen";
 "menubar.editor.new" = "Neu";
 "menubar.editor.blankInstance" = "Leere Instanz";
@@ -1707,6 +1741,7 @@
 "menubar.editor.fixedRed" = "Festes Rot";
 "menubar.editor.spacing" = "Abstand & Interaktion";
 "menubar.editor.innerPadding" = "Innenabstand";
+"menubar.editor.lineSpacing" = "Zeilenabstand";
 "menubar.editor.outerMargin" = "Außenabstand";
 "menubar.editor.click" = "Klicken";
 "menubar.editor.hover" = "Darauf zeigen";
@@ -1914,14 +1949,14 @@
 "settings.colors.primaryHint" = "Primärfarbe: folgt dem Systemerscheinungsbild – weiß im Dunkeln, schwarz im Hellen.";
 
 "quickActions.personal.cleanKeyboard" = "Tastatur reinigen";
-"quickActions.personal.cleanKeyboardHelp" = "Tastatureingaben blockieren. %@ drücken oder erneut auf die Kachel klicken zum Entsperren.";
+"quickActions.personal.cleanKeyboardHelp" = "Blockiert Tastatureingaben einschließlich F1–F12. Esc 3 Sekunden gedrückt halten zum Entsperren.";
 "quickActions.personal.permission" = "Bitte in den Systemeinstellungen den Bedienungshilfen-Zugriff erlauben und erneut versuchen.";
 "quickActions.personal.interrupted" = "Das System hat die Aktion unterbrochen.";
-"quickActions.personal.cleaningKeyboardExitHint" = "Tastaturreinigung ist aktiv. Zum Beenden der Reinigung %@ drücken.";
+"quickActions.personal.cleaningKeyboardExitHint" = "Tastaturreinigung ist aktiv. Esc 3 Sekunden gedrückt halten zum Beenden.";
 "quickActions.personal.permissionShort" = "Zugriff nötig";
 "quickActions.personal.permissionTitle" = "Bedienungshilfen-Zugriff nötig";
 "quickActions.personal.permissionOpen" = "Systemeinstellungen öffnen";
-"quickActions.personal.keyboardCleaningHint" = "Tastaturreinigung ist aktiv. %@ drücken zum Beenden oder im Status Trio-Panel ausschalten.";
+"quickActions.personal.keyboardCleaningHint" = "Tastaturreinigung ist aktiv. Esc 3 Sekunden gedrückt halten zum Beenden.";
 
 /* DIY: main icon slot */
 "settings.appIcon.mainSlot.title" = "Hauptsymbol-Position";
@@ -1932,3 +1967,8 @@
 "menubar.iconPreset.batteryPower" = "Akku & Energie";
 "menubar.iconPreset.fanTemperature" = "Lüfter & Temperatur";
 "menubar.iconPreset.airPodsInputSource" = "AirPods & Eingabequelle";
+"settings.quickActions.keyboardCleaning" = "Tastaturreinigung";
+"settings.quickActions.keyboardCleaning.blocksPointer" = "Trackpad und Maus ebenfalls blockieren";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "Während der Tastaturreinigung werden Klicks, Ziehen und Scrollen von Trackpad und Maus ignoriert, damit beim Abwischen nichts ausgelöst wird. Esc 3 Sekunden gedrückt halten zum Beenden.";
+"settings.quickActions.keyboardCleaning.footnote" = "Gilt nur, wenn „Tastatur reinigen“ im Statuspanel aktiviert ist.";
+"quickActions.personal.keyboardCleaningPointerHint" = "Tastaturreinigung ist aktiv; Trackpad und Maus sind blockiert. Esc 3 Sekunden gedrückt halten zum Beenden.";

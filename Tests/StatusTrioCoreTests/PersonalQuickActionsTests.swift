@@ -70,11 +70,13 @@ private final class RecordingCleaningScreen: CleaningScreenControlling {
 
 @MainActor
 private final class RecordingKeyboardHint: CleaningKeyboardHinting {
-    private(set) var shownTexts: [String] = []
+    private(set) var shown: [(text: String, sticky: Bool)] = []
     private(set) var hideCount = 0
 
-    func show(text: String) {
-        shownTexts.append(text)
+    var shownTexts: [String] { shown.map(\.text) }
+
+    func show(text: String, sticky: Bool) {
+        shown.append((text, sticky))
     }
 
     func hide() {
@@ -92,7 +94,9 @@ final class PersonalQuickActionsTests: XCTestCase {
         let localization: Localization
     }
 
-    private func makeHarness() throws -> Harness {
+    private func makeHarness(
+        escapeHoldDuration: Duration = KeyboardCleaningExit.holdDuration
+    ) throws -> Harness {
         let name = "StatusTrioCoreTests.PersonalQuickActions.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         addTeardownBlock { TestUserDefaults.removeSuite(named: name) }
@@ -104,7 +108,8 @@ final class PersonalQuickActionsTests: XCTestCase {
             screen: screen,
             keyboard: keyboard,
             keyboardHint: hint,
-            permissionProvider: { true }
+            permissionProvider: { true },
+            escapeHoldDuration: escapeHoldDuration
         )
         return Harness(
             actions: actions,
@@ -118,14 +123,51 @@ final class PersonalQuickActionsTests: XCTestCase {
     private func keyEvent(
         keyCode: CGKeyCode = CGKeyCode(kVK_Return),
         flags: CGEventFlags = [],
-        isRepeat: Bool = false
+        isRepeat: Bool = false,
+        keyDown: Bool = true
     ) throws -> CGEvent {
         let event = try XCTUnwrap(
-            CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: true)
+            CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: keyDown)
         )
         event.flags = flags
         event.setIntegerValueField(.keyboardEventAutorepeat, value: isRepeat ? 1 : 0)
         return event
+    }
+
+    /// A function-row key (brightness, volume, playback, Mission Control…)
+    /// arrives as `NX_SYSDEFINED` with subtype 8, not as an ordinary key event.
+    private func systemDefinedEvent(subtype: Int16 = 8, keyType: Int32 = 2) throws -> CGEvent {
+        let data1 = (Int(keyType) << 16) | (0xA << 8)
+        let nsEvent = try XCTUnwrap(NSEvent.otherEvent(
+            with: .systemDefined,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            subtype: subtype,
+            data1: data1,
+            data2: -1
+        ))
+        return try XCTUnwrap(nsEvent.cgEvent)
+    }
+
+    private func pointerEvent(_ type: CGEventType) throws -> CGEvent {
+        let mouseType: CGEventType
+        switch type {
+        case .scrollWheel:
+            return try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .pixel,
+                                          wheelCount: 1, wheel1: 10, wheel2: 0, wheel3: 0))
+        case .mouseMoved: mouseType = .mouseMoved
+        case .leftMouseDown: mouseType = .leftMouseDown
+        case .leftMouseUp: mouseType = .leftMouseUp
+        case .rightMouseDown: mouseType = .rightMouseDown
+        default: mouseType = .leftMouseDragged
+        }
+        return try XCTUnwrap(CGEvent(
+            mouseEventSource: nil, mouseType: mouseType,
+            mouseCursorPosition: .zero, mouseButton: .left
+        ))
     }
 
     private func drainMainQueue() {
@@ -134,17 +176,25 @@ final class PersonalQuickActionsTests: XCTestCase {
         wait(for: [drained], timeout: 1)
     }
 
-    func testCleaningScreenExitRequiresReturnAndAllFourModifiers() throws {
-        let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Return), keyDown: true))
-        event.flags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
-        XCTAssertTrue(ScreenExitHotKey.isExitKey(event))
+    private func wait(milliseconds: Int) {
+        let waited = expectation(description: "waited \(milliseconds) ms")
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(milliseconds)) {
+            waited.fulfill()
+        }
+        wait(for: [waited], timeout: 2)
+    }
 
-        event.flags.remove(.maskControl)
-        XCTAssertFalse(ScreenExitHotKey.isExitKey(event))
-
-        event.flags.insert(.maskControl)
-        event.setIntegerValueField(.keyboardEventKeycode, value: Int64(kVK_Escape))
-        XCTAssertFalse(ScreenExitHotKey.isExitKey(event))
+    func testKeyboardCleaningExitRecognizesEscapeOnly() throws {
+        XCTAssertTrue(KeyboardCleaningExit.isEscape(
+            try keyEvent(keyCode: CGKeyCode(kVK_Escape))
+        ))
+        // The old four-modifier Return is now just another swallowed key.
+        XCTAssertFalse(KeyboardCleaningExit.isEscape(
+            try keyEvent(
+                keyCode: CGKeyCode(kVK_Return),
+                flags: [.maskCommand, .maskAlternate, .maskControl, .maskShift]
+            )
+        ))
     }
 
     func testCleaningScreenHintFollowsKeyboardCleaningState() throws {
@@ -157,7 +207,7 @@ final class PersonalQuickActionsTests: XCTestCase {
         XCTAssertEqual(view.shortcutHint, "按 ⌘W 退出")
 
         view.keyboardCleaningActive = true
-        XCTAssertEqual(view.shortcutHint, "键盘清洁已开启，按 ⌃⌥⇧⌘ + Return 退出清洁")
+        XCTAssertEqual(view.shortcutHint, "键盘清洁已开启，按住 Esc 3 秒退出清洁")
 
         view.keyboardCleaningActive = false
         XCTAssertEqual(view.shortcutHint, "按 ⌘W 退出")
@@ -200,13 +250,16 @@ final class PersonalQuickActionsTests: XCTestCase {
         )
     }
 
-    func testKeyboardCleaningSwallowsNormalKeysAndIncompleteHotKey() throws {
+    func testKeyboardCleaningSwallowsNormalKeysAndChords() throws {
         let harness = try makeHarness()
         harness.actions.toggle(.cleanKeyboard, localization: harness.localization)
 
         XCTAssertTrue(harness.actions.isOn(.cleanKeyboard))
         XCTAssertEqual(harness.keyboard.startCount, 1)
-        XCTAssertEqual(harness.keyboard.lastEvents, [.keyDown, .keyUp, .flagsChanged])
+        XCTAssertEqual(
+            harness.keyboard.lastEvents,
+            [.keyDown, .keyUp, .flagsChanged, .systemDefined]
+        )
         XCTAssertTrue(harness.keyboard.lastFiltering)
 
         XCTAssertTrue(harness.keyboard.send(
@@ -219,27 +272,30 @@ final class PersonalQuickActionsTests: XCTestCase {
         ))
         XCTAssertTrue(harness.keyboard.send(
             .keyDown,
-            try keyEvent(flags: .shortcutModifiers, isRepeat: true)
+            try keyEvent(
+                flags: [.maskCommand, .maskAlternate, .maskControl, .maskShift],
+                isRepeat: true
+            )
         ))
 
         drainMainQueue()
 
         XCTAssertEqual(harness.keyboard.stopCount, 0)
         XCTAssertTrue(harness.actions.isOn(.cleanKeyboard))
-        XCTAssertTrue(harness.hint.shownTexts.contains { $0.contains(ScreenExitHotKey.label) })
+        XCTAssertTrue(harness.hint.shownTexts.contains { $0.contains("Esc 3 秒") })
     }
 
-    func testKeyboardCleaningHotKeyDefersStopAndIsIdempotent() throws {
-        let harness = try makeHarness()
+    func testHoldingEscapeForTheHoldDurationStopsCleaning() throws {
+        let harness = try makeHarness(escapeHoldDuration: .milliseconds(80))
         harness.actions.toggle(.cleanKeyboard, localization: harness.localization)
 
         XCTAssertTrue(harness.keyboard.send(
             .keyDown,
-            try keyEvent(flags: .shortcutModifiers)
+            try keyEvent(keyCode: CGKeyCode(kVK_Escape))
         ))
         XCTAssertEqual(harness.keyboard.stopCount, 0)
 
-        drainMainQueue()
+        wait(milliseconds: 150)
 
         XCTAssertEqual(harness.keyboard.stopCount, 1)
         XCTAssertEqual(harness.hint.hideCount, 1)
@@ -249,8 +305,28 @@ final class PersonalQuickActionsTests: XCTestCase {
         XCTAssertEqual(harness.keyboard.stopCount, 1)
     }
 
-    func testCombinedCleaningHotKeyEndsBothOnce() throws {
-        let harness = try makeHarness()
+    func testReleasingEscapeBeforeTheHoldCancelsExit() throws {
+        let harness = try makeHarness(escapeHoldDuration: .milliseconds(120))
+        harness.actions.toggle(.cleanKeyboard, localization: harness.localization)
+
+        XCTAssertTrue(harness.keyboard.send(
+            .keyDown,
+            try keyEvent(keyCode: CGKeyCode(kVK_Escape))
+        ))
+        wait(milliseconds: 30)
+        XCTAssertTrue(harness.keyboard.send(
+            .keyUp,
+            try keyEvent(keyCode: CGKeyCode(kVK_Escape), keyDown: false)
+        ))
+        wait(milliseconds: 180)
+
+        XCTAssertEqual(harness.keyboard.stopCount, 0)
+        XCTAssertTrue(harness.actions.isOn(.cleanKeyboard))
+        harness.actions.stopKeyboardCleaning()
+    }
+
+    func testHoldingEscapeEndsBothCleaningModesOnce() throws {
+        let harness = try makeHarness(escapeHoldDuration: .milliseconds(80))
         harness.actions.toggle(.cleanScreen, localization: harness.localization)
         harness.actions.toggle(.cleanKeyboard, localization: harness.localization)
 
@@ -260,12 +336,12 @@ final class PersonalQuickActionsTests: XCTestCase {
 
         XCTAssertTrue(harness.keyboard.send(
             .keyDown,
-            try keyEvent(flags: .shortcutModifiers)
+            try keyEvent(keyCode: CGKeyCode(kVK_Escape))
         ))
         XCTAssertEqual(harness.keyboard.stopCount, 0)
         XCTAssertEqual(harness.screen.hideCount, 0)
 
-        drainMainQueue()
+        wait(milliseconds: 150)
 
         XCTAssertEqual(harness.keyboard.stopCount, 1)
         XCTAssertEqual(harness.screen.hideCount, 1)
@@ -339,7 +415,7 @@ final class PersonalQuickActionsTests: XCTestCase {
     }
 
     func testStaleHintAndExitCallbacksDoNotAffectRestartedCleaning() throws {
-        let harness = try makeHarness()
+        let harness = try makeHarness(escapeHoldDuration: .milliseconds(80))
         harness.actions.toggle(.cleanKeyboard, localization: harness.localization)
 
         XCTAssertTrue(harness.keyboard.send(
@@ -348,7 +424,7 @@ final class PersonalQuickActionsTests: XCTestCase {
         ))
         XCTAssertTrue(harness.keyboard.send(
             .keyDown,
-            try keyEvent(flags: .shortcutModifiers)
+            try keyEvent(keyCode: CGKeyCode(kVK_Escape))
         ))
 
         harness.actions.stopKeyboardCleaning()
@@ -356,10 +432,86 @@ final class PersonalQuickActionsTests: XCTestCase {
         XCTAssertEqual(harness.keyboard.stopCount, 1)
         XCTAssertEqual(harness.keyboard.startCount, 2)
 
-        drainMainQueue()
+        wait(milliseconds: 150)
 
         XCTAssertEqual(harness.keyboard.stopCount, 1)
         XCTAssertTrue(harness.actions.isOn(.cleanKeyboard))
         XCTAssertTrue(harness.hint.shownTexts.isEmpty)
+    }
+
+    func testKeyboardCleaningSwallowsFunctionRowSystemEventsOnly() throws {
+        let harness = try makeHarness()
+        harness.actions.toggle(.cleanKeyboard, localization: harness.localization)
+
+        // Brightness (2), volume (0) and play/pause (16) all share subtype 8.
+        for keyType in [Int32(2), 0, 16] {
+            XCTAssertTrue(harness.keyboard.send(
+                .systemDefined, try systemDefinedEvent(subtype: 8, keyType: keyType)
+            ))
+        }
+        // Power, sleep, restart and shutdown use the same event type but must
+        // keep working while the keyboard is being cleaned.
+        for subtype in [Int16(1), 11, 12, 13] {
+            XCTAssertFalse(harness.keyboard.send(
+                .systemDefined, try systemDefinedEvent(subtype: subtype)
+            ))
+        }
+    }
+
+    func testKeyboardCleaningBlocksPointerOnlyWhenOptionEnabled() throws {
+        var blocksPointer = false
+        let harness = try makeHarness()
+
+        harness.actions.toggle(
+            .cleanKeyboard, localization: harness.localization, blocksPointer: blocksPointer
+        )
+        XCTAssertFalse(harness.keyboard.lastEvents.contains(.leftMouseDown))
+        XCTAssertFalse(harness.keyboard.lastEvents.contains(.scrollWheel))
+        XCTAssertFalse(harness.keyboard.send(.leftMouseDown, try pointerEvent(.leftMouseDown)))
+        XCTAssertTrue(harness.hint.shownTexts.allSatisfy { !$0.contains("触控板") })
+        harness.actions.stopKeyboardCleaning()
+
+        blocksPointer = true
+        harness.actions.toggle(
+            .cleanKeyboard, localization: harness.localization, blocksPointer: blocksPointer
+        )
+        XCTAssertTrue(harness.keyboard.lastEvents.contains(.leftMouseDown))
+        XCTAssertTrue(harness.keyboard.lastEvents.contains(.leftMouseUp))
+        XCTAssertTrue(harness.keyboard.lastEvents.contains(.mouseMoved))
+        XCTAssertTrue(harness.keyboard.lastEvents.contains(.scrollWheel))
+        XCTAssertTrue(harness.keyboard.lastEvents.contains(.rightMouseDown))
+        XCTAssertTrue(harness.keyboard.send(.leftMouseDown, try pointerEvent(.leftMouseDown)))
+        XCTAssertTrue(harness.keyboard.send(.leftMouseUp, try pointerEvent(.leftMouseUp)))
+        XCTAssertTrue(harness.keyboard.send(.mouseMoved, try pointerEvent(.mouseMoved)))
+        XCTAssertTrue(harness.keyboard.send(.scrollWheel, try pointerEvent(.scrollWheel)))
+        // The keyboard still uses the same swallowed events with the pointer
+        // blocked; exit is the hold gesture, covered above.
+        XCTAssertTrue(harness.keyboard.send(
+            .keyDown, try keyEvent(keyCode: CGKeyCode(kVK_ANSI_A))
+        ))
+        harness.actions.stopKeyboardCleaning()
+        XCTAssertFalse(harness.actions.isOn(.cleanKeyboard))
+    }
+
+    func testBlockedPointerHintIsStickyAndVisibleBeforeAnyKeyPress() throws {
+        let harness = try makeHarness()
+        harness.actions.toggle(
+            .cleanKeyboard, localization: harness.localization, blocksPointer: true
+        )
+
+        let initial = try XCTUnwrap(harness.hint.shown.first)
+        XCTAssertTrue(initial.sticky)
+        XCTAssertTrue(initial.text.contains("触控板与鼠标已屏蔽"))
+        XCTAssertTrue(initial.text.contains("Esc 3 秒"))
+
+        XCTAssertTrue(harness.keyboard.send(
+            .keyDown, try keyEvent(keyCode: CGKeyCode(kVK_ANSI_A))
+        ))
+        drainMainQueue()
+        XCTAssertEqual(harness.hint.shown.count, 2)
+        XCTAssertTrue(harness.hint.shown.last?.sticky ?? false)
+
+        harness.actions.stopKeyboardCleaning()
+        XCTAssertEqual(harness.hint.hideCount, 1)
     }
 }

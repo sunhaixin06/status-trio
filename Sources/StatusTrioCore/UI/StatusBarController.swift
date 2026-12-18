@@ -17,6 +17,16 @@ private struct UncheckedSendableNSEvent: @unchecked Sendable {
     let event: NSEvent
 }
 
+/// Placement, the DIY slot choice and group membership arrive independently.
+struct MainIconMenuBarVisibility {
+    var requested: Bool
+    var grouped = false
+    var slotHidden = false
+
+    var visible: Bool { requested && !slotHidden }
+    var standalone: Bool { visible && !grouped }
+}
+
 private struct StatusBarAccessibilityKey: Equatable {
     let snapshot: StatusSnapshot
     let language: AppLanguage
@@ -192,9 +202,7 @@ final class StatusBarController: NSObject {
     /// Watches the main-slot choice: a hidden slot takes the item off the bar,
     /// a substituted ring repaints it, and the rings themselves are untouched.
     private var mainIconSlotCancellable: AnyCancellable?
-    /// The slot's Hide state. Separate from `isStatusItemVisible`, which carries
-    /// the placement intent: clearing Hide must not override Dock-only mode.
-    private var isMainSlotHidden = false
+    private var mainIconSlotContent = MainIconSlotContent.mainIcon
     private var accessibilityCancellable: AnyCancellable?
     /// The single accessibility update waiting on the main actor, so a burst of
     /// emissions cannot queue one stale update per value.
@@ -325,11 +333,16 @@ final class StatusBarController: NSObject {
         /// Times the non-template fallback raster replaced the template base.
         var fallbackRasters = 0
     }
+    private var mainIconVisibility: MainIconMenuBarVisibility
     private var isStatusItemVisible: Bool
+    var groupedMainIconDidChange: (@MainActor () -> Void)?
+    var groupedMainIconNeedsPhase: Bool {
+        mainIconVisibility.grouped && mainIconVisibility.visible && menuBarScene().outerRing?.effect != nil
+    }
     /// The status item is the charging animation's surface; whoever owns the
     /// placement decision is told when it changes so the clock can stop.
     var visibilityDidChange: (@MainActor () -> Void)?
-    var isMenuBarVisible: Bool { isStatusItemVisible }
+    var isMenuBarVisible: Bool { mainIconVisibility.visible }
     private var accessibilityKey: StatusBarAccessibilityKey?
     private var latestIconOutput: IconPresentationOutput
     /// While every display is asleep the status item is not visible; AppKit
@@ -488,6 +501,7 @@ final class StatusBarController: NSObject {
         self.openSettings = openSettings
         self.openAppBatterySettings = openAppBatterySettings
         self.quitAction = quitAction
+        self.mainIconVisibility = MainIconMenuBarVisibility(requested: isVisible)
         self.isStatusItemVisible = isVisible
         self.isMenuBarChargingEffectEnabled = settings.showsMenuBarChargingEffect
         self.latestIconOutput = iconPresentation.output
@@ -545,17 +559,16 @@ final class StatusBarController: NSObject {
             }
         scheduleInitialRender()
 
-        mainIconSlotCancellable = Publishers.Merge3(
-            settings.$mainIconSlotMode.map { _ in () },
-            settings.$mainIconSlotRingID.map { _ in () },
-            settings.$menuBarInstances.map { _ in () }
+        mainIconSlotCancellable = Publishers.CombineLatest3(
+            settings.$mainIconSlotMode,
+            settings.$mainIconSlotRingID,
+            settings.$menuBarInstances
         )
-        .dropFirst()
-        .sink { [weak self] in
-            guard let self else { return }
-            self.applyMainIconSlot(self.settings.resolvedMainIconSlot())
+        .map { mode, ringID, configuration in
+            MainIconSlotResolver.resolve(mode: mode, ringID: ringID, instances: configuration.instances)
         }
-        applyMainIconSlot(settings.resolvedMainIconSlot())
+        .removeDuplicates()
+        .sink { [weak self] content in self?.applyMainIconSlot(content) }
 
         iconPresentationCancellable = iconPresentation.$output
             .removeDuplicates()
@@ -738,6 +751,25 @@ final class StatusBarController: NSObject {
     }
 
     func setVisible(_ isVisible: Bool) {
+        guard mainIconVisibility.requested != isVisible else { return }
+        mainIconVisibility.requested = isVisible
+        updateMainIconVisibility()
+    }
+
+    func setMainIconGrouped(_ grouped: Bool) {
+        guard mainIconVisibility.grouped != grouped else { return }
+        mainIconVisibility.grouped = grouped
+        updateMainIconVisibility()
+    }
+
+    private func updateMainIconVisibility() {
+        applyStandaloneVisibility()
+        if mainIconVisibility.grouped { groupedMainIconDidChange?() }
+        visibilityDidChange?()
+    }
+
+    private func applyStandaloneVisibility() {
+        let isVisible = mainIconVisibility.standalone
         guard isStatusItemVisible != isVisible else { return }
         isStatusItemVisible = isVisible
 
@@ -788,50 +820,50 @@ final class StatusBarController: NSObject {
             removeHoverMouseMonitors()
             hoverGroupTracker.reset()
         }
-        visibilityDidChange?()
     }
 
     // MARK: - Main icon slot
 
-    /// Applies the main-icon slot choice to this status item.
-    ///
-    /// Only the main icon's own item is affected: rings keep their items, their
-    /// order and their enabled switches. Hide clears hover tracking and closes
-    /// the popover so nothing invisible stays clickable or focusable; clearing
-    /// Hide restores the item only when the placement still wants it.
+    /// Applies the slot choice to the independent item or its group member.
     private func applyMainIconSlot(_ content: MainIconSlotContent) {
-        let hidesItem = content == .hidden
-        guard hidesItem != isMainSlotHidden else { return }
-        isMainSlotHidden = hidesItem
-
-        if hidesItem {
-            clearAnimationPresentation()
-            popover.performClose(nil)
-            store.setPopoverVisible(false)
-            statusItem.isVisible = false
-            removeStatusItemHoverTracking()
-            removeHoverMouseMonitors()
-            hoverGroupTracker.reset()
-            return
+        guard content != mainIconSlotContent else { return }
+        mainIconSlotContent = content
+        let hidden = content == .hidden
+        if mainIconVisibility.slotHidden != hidden {
+            mainIconVisibility.slotHidden = hidden
+            updateMainIconVisibility()
+        } else {
+            renderLatestScene()
         }
-
-        statusItem.isVisible = isStatusItemVisible
-        guard isStatusItemVisible else { return }
-        resetStaticPresentation()
-        renderLatestScene()
-        installStatusItemHoverTracking()
-        if isHoverPresentationEnabled { installHoverMouseMonitors() }
     }
 
-    /// The ring standing in for the main icon, resolved per render so a deleted
-    /// or edited ring falls back to the main icon instead of stale pixels.
-    private func substitutedMainIconScene() -> IconSceneState? {
-        guard case let .ring(fields) = settings.resolvedMainIconSlot() else { return nil }
-        return IconInstanceSceneBuilder.previewScene(fields: fields, store: settings, now: Date())
+    private func menuBarScene() -> IconSceneState {
+        let scene: IconSceneState
+        if case let .ring(fields) = mainIconSlotContent {
+            scene = IconInstanceSceneBuilder.previewScene(fields: fields, store: settings, now: Date())
+        } else {
+            scene = latestIconOutput.menuBarTestScene ?? latestIconOutput.scene
+        }
+        return scene.withChargingEffectEnabled(isMenuBarChargingEffectEnabled)
     }
 
     func refreshCurrentPresentation() {
         renderLatestScene()
+    }
+
+    func menuBarInkForGroup(
+        scale: CGFloat,
+        appearance: NSAppearance,
+        phase: ChargingEffectPhase?
+    ) -> MenuBarGroupMemberInk? {
+        guard mainIconVisibility.visible else { return nil }
+        return MenuBarGroupRenderer.mainIconInk(
+            scene: menuBarScene(),
+            size: latestIconOutput.menuBarSize,
+            scale: scale,
+            appearance: appearanceProvider?() ?? appearance,
+            phase: phase
+        )
     }
 
     func flushPendingPresentationForTesting() {
@@ -1664,6 +1696,34 @@ final class StatusBarController: NSObject {
             // The panel is nonactivating and becomes key on its own. Forcing
             // activation here lets the next status-item press deactivate and
             // close it before mouse-up, which would reopen it (#224).
+            presentPopover(
+                relativeTo: button.bounds,
+                of: button,
+                preferredEdge: .minY,
+                activatesApplication: false
+            )
+        }
+    }
+
+    /// The same toggle as `togglePopover()`, anchored to an arbitrary status
+    /// button.
+    ///
+    /// A main icon merged into a menu-bar group has no visible item of its own,
+    /// so its own button cannot anchor the panel; the group's button can.
+    func togglePopover(anchoredTo button: NSStatusBarButton) {
+        if !popover.isShown, reopenSuppression.shouldSuppressReopen(at: Date()) {
+            return
+        }
+        guard popoverToggleGate.shouldAccept(at: Date()) else { return }
+        switch Self.statusItemClickAction(
+            isShown: popover.isShown,
+            presentedByHover: popoverPresentedByHover
+        ) {
+        case .close:
+            closePopover()
+        case .pin:
+            pinHoverPresentedPopover()
+        case .present:
             presentPopover(
                 relativeTo: button.bounds,
                 of: button,
@@ -2733,15 +2793,8 @@ final class StatusBarController: NSObject {
     /// tick. The static half runs only when the phase-free key changed; the
     /// overlay half runs per call and is a no-op for a repeated frame.
     private func presentMenuBar(phase: ChargingEffectPhase?) {
-        guard isStatusItemVisible, !isMainSlotHidden, let button = statusItem.button else { return }
-
-        var scene = (latestIconOutput.menuBarTestScene ?? latestIconOutput.scene)
-            .withChargingEffectEnabled(isMenuBarChargingEffectEnabled)
-        // A ring chosen for this slot replaces the main icon's artwork only; the
-        // ring keeps drawing on its own item exactly as before.
-        if let substituted = substitutedMainIconScene() {
-            scene = substituted
-        }
+        guard isStatusItemVisible, let button = statusItem.button else { return }
+        var scene = menuBarScene()
         var iconSize = latestIconOutput.menuBarSize
         var effectivePhase = isMenuBarChargingEffectEnabled ? phase : nil
         var forcesSplitPresentation = false
@@ -3109,6 +3162,9 @@ final class StatusBarController: NSObject {
         } else {
             lastAsleepRenderAt = nil
         }
+        if mainIconVisibility.grouped && mainIconVisibility.visible {
+            groupedMainIconDidChange?()
+        }
         presentMenuBar(phase: currentChargingEffectPhase)
     }
 
@@ -3389,6 +3445,40 @@ final class StatusBarController: NSObject {
         ) else {
             return
         }
+        menu.popUp(positioning: nil, at: point, in: nil)
+    }
+
+    /// Pops the same right-click menu anchored to an arbitrary status button.
+    ///
+    /// A merged menu-bar group (issue #454) owns its own status item, so its
+    /// right-click must open below that item; reusing `showMenu()` would place
+    /// it under the main icon instead.
+    func showContextMenu(anchoredTo button: NSStatusBarButton) {
+        let screens = NSScreen.screens.map {
+            StatusPanelShortcutScreen(frame: $0.frame, visibleFrame: $0.visibleFrame)
+        }
+        guard let window = button.window else {
+            // No window means the item is being re-materialised; the main-icon
+            // path already retries on the next run-loop turn.
+            showMenu()
+            return
+        }
+        let windowRect = button.convert(button.bounds, to: nil)
+        let screenRect = window.convertToScreen(windowRect)
+        guard let point = StatusMenuPresentationPolicy.anchorPoint(
+            for: screenRect,
+            screens: screens
+        ) else {
+            return
+        }
+        let menu = StatusMenuBuilder.makeMenu(
+            version: Self.appVersion,
+            settingsTarget: self,
+            settingsAction: #selector(handleOpenSettings),
+            localization: localization,
+            updateTarget: self,
+            updateAction: #selector(handleCheckForUpdates)
+        )
         menu.popUp(positioning: nil, at: point, in: nil)
     }
 }

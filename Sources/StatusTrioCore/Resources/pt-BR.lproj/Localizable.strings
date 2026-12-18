@@ -1612,6 +1612,40 @@
 "menubar.instance.disable" = "Desativar esta instância";
 "menubar.instance.editStyle" = "Editar estilo…";
 "settings.tab.menuBarInstances" = "Layout da barra de menus";
+"settings.tab.menuBarGroups" = "Grupos da barra de menus";
+"menubar.groups.instances" = "Itens";
+"menubar.groups.rename" = "Renomear grupo";
+"menubar.groups.dragHint" = "Arraste um item até um grupo para mesclá-lo";
+"menubar.groups.dragIntoGroup" = "Arraste um item aqui para mesclá-lo a este grupo";
+"menubar.groups.grouped" = "Grupos";
+"menubar.groups.ungrouped" = "Sem grupo";
+"menubar.groups.new" = "Novo grupo";
+"menubar.groups.limit" = "Você pode adicionar até 10 grupos.";
+"menubar.groups.footnote" = "Os itens agrupados compartilham um único item na barra de menus, e o espaço entre eles fica a seu critério. Todos os demais mantêm seu próprio item.";
+"menubar.groups.name" = "Nome do grupo";
+"menubar.groups.members" = "Membros";
+"menubar.groups.gap" = "Espaçamento";
+"menubar.groups.click" = "Clique no grupo";
+"menubar.groups.clickHint" = "Aplica-se ao clicar no espaço entre os membros";
+"menubar.groups.rightClick" = "Clique direito no grupo";
+"menubar.groups.rightClickHint" = "Qualquer clique direito dentro do grupo pertence ao grupo.";
+"menubar.groups.addTo" = "Adicionar ao grupo";
+"menubar.groups.remove" = "Remover do grupo";
+"menubar.groups.delete" = "Excluir grupo";
+"menubar.groups.deleteMessage" = "Os membros não são excluídos. Eles voltam aos próprios itens na barra de menus.";
+"menubar.groups.emptyGroupHint" = "Ainda não há membros. Este grupo aparece na barra de menus assim que você adicionar um.";
+"menubar.groups.empty" = "Nenhum item sem grupo.";
+"menubar.groups.enabled" = "Ativar grupo";
+"menubar.groups.moveUp" = "Mover para cima";
+"menubar.groups.moveDown" = "Mover para baixo";
+"menubar.groups.addMember" = "Adicionar ao grupo";
+"menubar.groups.followMainIcon" = "Igual ao ícone principal";
+"menubar.groups.openPanel" = "Abrir painel principal";
+"menubar.groups.none" = "Não fazer nada";
+"menubar.groups.defaultName" = "Grupo %d";
+"menubar.groups.mainIcon" = "Ícone principal";
+"menubar.groups.kindRing" = "Instância de ícone";
+"menubar.groups.kindText" = "Instância da barra de menus";
 "menubar.editor.instances" = "Instâncias";
 "menubar.editor.new" = "Novo";
 "menubar.editor.blankInstance" = "Instância vazia";
@@ -1707,6 +1741,7 @@
 "menubar.editor.fixedRed" = "Vermelho fixo";
 "menubar.editor.spacing" = "Espaçamento e interação";
 "menubar.editor.innerPadding" = "Preenchimento interno";
+"menubar.editor.lineSpacing" = "Espaçamento entre linhas";
 "menubar.editor.outerMargin" = "Margem externa";
 "menubar.editor.click" = "Clique";
 "menubar.editor.hover" = "Passar o cursor";
@@ -1914,14 +1949,14 @@
 "settings.colors.primaryHint" = "Cor principal: segue a aparência do sistema — branca no escuro, preta no claro.";
 
 "quickActions.personal.cleanKeyboard" = "Limpar teclado";
-"quickActions.personal.cleanKeyboardHelp" = "Bloqueia a digitação. Pressione %@ ou clique no bloco de novo para desbloquear.";
+"quickActions.personal.cleanKeyboardHelp" = "Bloqueia o teclado, incluindo F1–F12. Mantenha Esc pressionado por 3 segundos para desbloquear.";
 "quickActions.personal.permission" = "Permita o acesso de Acessibilidade nos Ajustes do Sistema e tente novamente.";
 "quickActions.personal.interrupted" = "O sistema interrompeu a ação.";
-"quickActions.personal.cleaningKeyboardExitHint" = "A limpeza do teclado está ativa. Pressione %@ para sair da limpeza.";
+"quickActions.personal.cleaningKeyboardExitHint" = "A limpeza do teclado está ativa. Mantenha Esc pressionado por 3 segundos para sair.";
 "quickActions.personal.permissionShort" = "Acesso necessário";
 "quickActions.personal.permissionTitle" = "Acesso de Acessibilidade necessário";
 "quickActions.personal.permissionOpen" = "Abrir Ajustes do Sistema";
-"quickActions.personal.keyboardCleaningHint" = "A limpeza do teclado está ativa. Pressione %@ para sair ou desative-a no painel do Status Trio.";
+"quickActions.personal.keyboardCleaningHint" = "A limpeza do teclado está ativa. Mantenha Esc pressionado por 3 segundos para sair.";
 
 /* DIY: main icon slot */
 "settings.appIcon.mainSlot.title" = "Posição do ícone principal";
@@ -1932,3 +1967,8 @@
 "menubar.iconPreset.batteryPower" = "Bateria e energia";
 "menubar.iconPreset.fanTemperature" = "Ventilador e temperatura";
 "menubar.iconPreset.airPodsInputSource" = "AirPods e fonte de entrada";
+"settings.quickActions.keyboardCleaning" = "Limpeza do teclado";
+"settings.quickActions.keyboardCleaning.blocksPointer" = "Bloquear também o trackpad e o mouse";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "Durante a limpeza do teclado, cliques, arrastos e rolagem do trackpad e do mouse são ignorados para evitar toques acidentais ao limpar. Mantenha Esc pressionado por 3 segundos para sair.";
+"settings.quickActions.keyboardCleaning.footnote" = "Só se aplica quando “Limpar teclado” está ativado no painel de status.";
+"quickActions.personal.keyboardCleaningPointerHint" = "A limpeza do teclado está ativa; trackpad e mouse estão bloqueados. Mantenha Esc pressionado por 3 segundos para sair.";

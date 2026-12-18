@@ -1612,6 +1612,40 @@
 "menubar.instance.disable" = "이 인스턴스 비활성화";
 "menubar.instance.editStyle" = "스타일 편집…";
 "settings.tab.menuBarInstances" = "메뉴 막대 레이아웃";
+"settings.tab.menuBarGroups" = "메뉴 막대 그룹";
+"menubar.groups.instances" = "항목";
+"menubar.groups.rename" = "그룹 이름 변경";
+"menubar.groups.dragHint" = "항목을 그룹으로 끌어서 병합하세요";
+"menubar.groups.dragIntoGroup" = "항목을 여기로 끌어서 이 그룹에 병합하세요";
+"menubar.groups.grouped" = "그룹";
+"menubar.groups.ungrouped" = "그룹 없음";
+"menubar.groups.new" = "새 그룹";
+"menubar.groups.limit" = "그룹은 최대 10개까지 추가할 수 있습니다.";
+"menubar.groups.footnote" = "그룹화된 항목은 메뉴 막대에서 하나의 항목을 공유하며, 항목 사이의 간격은 직접 설정할 수 있습니다. 나머지 항목은 각자 고유한 항목을 유지합니다.";
+"menubar.groups.name" = "그룹 이름";
+"menubar.groups.members" = "멤버";
+"menubar.groups.gap" = "간격";
+"menubar.groups.click" = "그룹 클릭";
+"menubar.groups.clickHint" = "멤버 사이의 빈 공간을 클릭할 때 적용됩니다";
+"menubar.groups.rightClick" = "그룹 우클릭";
+"menubar.groups.rightClickHint" = "그룹 내 어디서든 우클릭하면 그룹의 동작이 실행됩니다";
+"menubar.groups.addTo" = "그룹에 추가";
+"menubar.groups.remove" = "그룹에서 제거";
+"menubar.groups.delete" = "그룹 삭제";
+"menubar.groups.deleteMessage" = "멤버는 삭제되지 않으며 각자의 메뉴 막대 항목으로 돌아갑니다.";
+"menubar.groups.emptyGroupHint" = "아직 멤버가 없습니다. 멤버를 하나 추가하면 이 그룹이 메뉴 막대에 표시됩니다.";
+"menubar.groups.empty" = "그룹에 속하지 않은 항목이 없습니다.";
+"menubar.groups.enabled" = "그룹 활성화";
+"menubar.groups.moveUp" = "위로 이동";
+"menubar.groups.moveDown" = "아래로 이동";
+"menubar.groups.addMember" = "그룹에 추가";
+"menubar.groups.followMainIcon" = "메인 아이콘과 동일";
+"menubar.groups.openPanel" = "메인 패널 열기";
+"menubar.groups.none" = "아무 작업도 하지 않음";
+"menubar.groups.defaultName" = "그룹 %d";
+"menubar.groups.mainIcon" = "메인 아이콘";
+"menubar.groups.kindRing" = "아이콘 인스턴스";
+"menubar.groups.kindText" = "메뉴 막대 인스턴스";
 "menubar.editor.instances" = "인스턴스";
 "menubar.editor.new" = "새로 만들기";
 "menubar.editor.blankInstance" = "빈 인스턴스";
@@ -1707,6 +1741,7 @@
 "menubar.editor.fixedRed" = "고정 빨강";
 "menubar.editor.spacing" = "간격 및 상호 작용";
 "menubar.editor.innerPadding" = "안쪽 여백";
+"menubar.editor.lineSpacing" = "줄 간격";
 "menubar.editor.outerMargin" = "바깥 여백";
 "menubar.editor.click" = "클릭";
 "menubar.editor.hover" = "호버";
@@ -1914,14 +1949,14 @@
 "settings.colors.primaryHint" = "기본 색상: 시스템 모양을 따르며, 다크에서는 흰색, 라이트에서는 검은색입니다.";
 
 "quickActions.personal.cleanKeyboard" = "키보드 청소";
-"quickActions.personal.cleanKeyboardHelp" = "키보드 입력을 차단합니다. %@ 키를 누르거나 이 타일을 다시 클릭하면 해제됩니다.";
+"quickActions.personal.cleanKeyboardHelp" = "F1–F12 기능 키를 포함한 키보드 입력을 차단합니다. Esc 키를 3초 동안 길게 누르면 해제됩니다.";
 "quickActions.personal.permission" = "시스템 설정에서 손쉬운 사용 권한을 허용한 뒤 다시 시도하세요.";
 "quickActions.personal.interrupted" = "시스템이 작업을 중단했습니다.";
-"quickActions.personal.cleaningKeyboardExitHint" = "키보드 청소가 켜져 있습니다. %@ 키를 눌러 청소를 종료하세요.";
+"quickActions.personal.cleaningKeyboardExitHint" = "키보드 청소가 켜져 있습니다. Esc 키를 3초 동안 길게 누르면 종료됩니다.";
 "quickActions.personal.permissionShort" = "권한 필요";
 "quickActions.personal.permissionTitle" = "손쉬운 사용 권한 필요";
 "quickActions.personal.permissionOpen" = "시스템 설정 열기";
-"quickActions.personal.keyboardCleaningHint" = "키보드 청소가 켜져 있습니다. %@ 키를 눌러 종료하거나 Status Trio 패널에서 끄세요.";
+"quickActions.personal.keyboardCleaningHint" = "키보드 청소가 켜져 있습니다. Esc 키를 3초 동안 길게 누르면 종료됩니다.";
 
 /* DIY: main icon slot */
 "settings.appIcon.mainSlot.title" = "메인 아이콘 위치";
@@ -1932,3 +1967,8 @@
 "menubar.iconPreset.batteryPower" = "배터리 및 전원";
 "menubar.iconPreset.fanTemperature" = "팬 및 온도";
 "menubar.iconPreset.airPodsInputSource" = "AirPods 및 입력 소스";
+"settings.quickActions.keyboardCleaning" = "키보드 청소";
+"settings.quickActions.keyboardCleaning.blocksPointer" = "트랙패드와 마우스도 차단";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "키보드 청소 중에는 트랙패드와 마우스의 클릭, 드래그, 스크롤을 무시하여 닦을 때 실수로 조작하지 않게 합니다. Esc 키를 3초 동안 길게 누르면 종료됩니다.";
+"settings.quickActions.keyboardCleaning.footnote" = "상태 패널에서 ‘키보드 청소’를 켜 둔 경우에만 적용됩니다.";
+"quickActions.personal.keyboardCleaningPointerHint" = "키보드 청소가 켜져 있으며 트랙패드와 마우스가 차단되었습니다. Esc 키를 3초 동안 길게 누르면 종료됩니다.";

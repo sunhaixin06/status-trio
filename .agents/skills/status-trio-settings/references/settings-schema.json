@@ -3623,6 +3623,31 @@
     {
       "accessPolicy" : {
         "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : false,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "icon",
+      "defaultValue" : {
+        "groups" : [
+
+        ],
+        "schemaVersion" : 1
+      },
+      "description" : "记录菜单栏项的分组、顺序及间隙。成员保留自己的图标配置，分组仅影响菜单栏。",
+      "id" : "icon.menuBarGroups",
+      "storageKey" : "menuBarGroups.v1",
+      "title" : "菜单栏分组",
+      "type" : "object",
+      "uiPath" : "设置 › 菜单栏分组"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
         "developmentProfile" : true,
         "externalRead" : true,
         "externalWrite" : false,
@@ -4745,6 +4770,27 @@
       "title" : "切换深色模式时保留「自动」外观",
       "type" : "boolean",
       "uiPath" : "设置 › 快捷操作 › 面板"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "defaultValue" : false,
+      "description" : "开启后，清洁键盘期间会忽略触控板与鼠标的点击、拖动和滚动，避免擦拭时误触；按住 Esc 3 秒仍可退出清洁。CGEvent 无法区分触控板与鼠标，因此两者会一起被屏蔽。",
+      "id" : "quickActions.cleanKeyboardBlocksPointer",
+      "provider" : "core",
+      "storageKey" : "cleanKeyboardBlocksPointer",
+      "title" : "清理键盘时同时屏蔽触控板",
+      "type" : "boolean",
+      "uiPath" : "设置 › 快捷操作 › 键盘清洁"
     },
     {
       "accessPolicy" : {

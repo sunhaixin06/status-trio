@@ -48,6 +48,13 @@ enum SettingsPreferenceCatalog {
                 let prepared = prepareBatteryColors(roles)
                 result[key] = .object(prepared.values)
                 warnings.append(contentsOf: prepared.warnings)
+            } else if key == "menuBarGroups" {
+                if let config = decodeMenuBarGroups(value) {
+                    result[key] = encodeMenuBarGroups(config)
+                } else {
+                    result[key] = preference.defaultValue
+                    warnings.append("Invalid preference; using default: \(key)")
+                }
             } else if key == SettingsStore.statusStripStyleDefaultsKey,
                       case let .string(raw) = value, StatusStripStyle(rawValue: raw) != nil {
                 // Known styles round-trip; an unknown string falls through to
@@ -274,6 +281,7 @@ enum SettingsPreferenceCatalog {
             popupOrderPreference,
             enabledSectionsPreference,
             menuBarInstancesPreference,
+            menuBarGroupsPreference,
             boolean("popupPanelScrollAdjustsVolume", \.popupPanelScrollAdjustsVolume,
                     default: SettingsStore.defaultPopupPanelScrollAdjustsVolume),
             boolean("popupPanelScrollWheelAdjustsSliders", \.popupPanelScrollWheelAdjustsSliders,
@@ -282,6 +290,7 @@ enum SettingsPreferenceCatalog {
             enumeration("quickActionColumns", \.quickActionColumns, default: .four),
             enumeration("quickActionTileHeight", \.quickActionTileHeight, default: .standard),
             boolean("appearanceToggleKeepsAutomatic", \.appearanceToggleKeepsAutomatic, default: false),
+            boolean("cleanKeyboardBlocksPointer", \.cleanKeyboardBlocksPointer, default: false),
             boolean("showsPanelDetailsAlongside", \.showsPanelDetailsAlongside, default: false),
             boolean("showsPanelOnHover", \.showsPanelOnHover, default: false),
             enumeration("panelOpenAnimation", \.panelOpenAnimation, default: .fade,
@@ -754,6 +763,47 @@ enum SettingsPreferenceCatalog {
                 store.menuBarInstances = config
             }
         )
+    }
+
+    /// Merged menu-bar items (issue #454).
+    ///
+    /// Exported alongside `menuBarInstances` because a group references its
+    /// members by instance id and the instance document preserves those ids, so
+    /// a transferred document restores the same grouping instead of silently
+    /// un-merging everything.
+    private static var menuBarGroupsPreference: Preference {
+        Preference(
+            key: "menuBarGroups",
+            defaultValue: encodeMenuBarGroups(.empty),
+            read: { encodeMenuBarGroups($0.menuBarGroups) },
+            isValid: { decodeMenuBarGroups($0) != nil },
+            write: { value, store in
+                guard let config = decodeMenuBarGroups(value) else { return }
+                let liveInstanceIDs = Set(store.menuBarInstances.instances.map(\.id))
+                store.menuBarGroups = config.validated(liveInstanceIDs: liveInstanceIDs).config
+            }
+        )
+    }
+
+    private static func encodeMenuBarGroups(_ config: MenuBarGroupsConfiguration) -> Value {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let data = try? encoder.encode(config),
+              let text = String(data: data, encoding: .utf8) else {
+            return .string("")
+        }
+        return .string(text)
+    }
+
+    private static func decodeMenuBarGroups(_ value: Value) -> MenuBarGroupsConfiguration? {
+        guard case .string(let text) = value,
+              let data = text.data(using: .utf8),
+              let config = try? JSONDecoder().decode(MenuBarGroupsConfiguration.self, from: data) else {
+            return nil
+        }
+        // `validated()` keeps the first ten groups, so an oversized import is
+        // repaired instead of falling back to an empty configuration.
+        return config.validated().config
     }
 
     /// Per-ring visibility for the status-panel summary, exported so a transfer
