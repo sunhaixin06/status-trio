@@ -1,12 +1,16 @@
 import AppKit
 import SwiftUI
 
-/// Per-state choices stay editable when state colouring is off, so switching it
-/// off never discards a saved palette.
+/// Per-state choices are disabled while state colouring is off, with a note that
+/// the saved palette is reused once state colouring is turned back on.
 struct BatteryStatusColorsView: View {
     /// Per-role colours are layered fields; the box resolves the icon being
     /// edited (the main icon, or one instance).
     @ObservedObject var context: IconEditorContextBox
+    /// Effective value of the shared "black & white when charging or on power"
+    /// option. While state colouring is on and this is on, charging and connected
+    /// draw the foreground colour, so those rows are disabled and explained.
+    let monochromeCharging: Bool
     /// See `BatteryStatusColorsGroup.showsReferenceDetails`.
     var showsReferenceDetails: Bool = true
     /// The trailing description + "reset all" block. The shared group renders
@@ -16,22 +20,40 @@ struct BatteryStatusColorsView: View {
     @EnvironmentObject private var localization: Localization
 
     var body: some View {
+        let statusColorsEnabled = context.context.usesBatteryStatusColors
         ForEach(BatteryStatusColorRole.allCases, id: \.self) { role in
+            let reasonKey = role.disabledExplanationKey(
+                statusColorsEnabled: statusColorsEnabled,
+                monochromeCharging: monochromeCharging
+            )
+            let isDimmed = reasonKey != nil
             SettingsDivider()
             BatteryStatusColorRow(
                 role: role,
                 selection: selectionBinding(for: role),
-                showsReferenceDetails: showsReferenceDetails
+                showsReferenceDetails: showsReferenceDetails,
+                isDimmed: isDimmed
             )
+            .disabled(isDimmed)
+            // A disabled row no longer reacts to its own controls, so keep a
+            // transparent layer above it to explain the disabled state on click
+            // (and as a hover tooltip) instead of silently swallowing the click.
+            .overlay {
+                if let reasonKey {
+                    DisabledRowExplanation(reason: localization.string(reasonKey))
+                }
+            }
+            if statusColorsEnabled && monochromeCharging && role == .connected {
+                SettingsHintRow(text: localization.string(.settingsBatteryColorsMonochromeOverride))
+            }
+        }
+        if !statusColorsEnabled {
+            SettingsHintRow(text: localization.string(.settingsBatteryColorsInactive))
         }
 
         if showsFooter {
         SettingsDivider()
         VStack(alignment: .leading, spacing: 8) {
-            if !context.context.usesBatteryStatusColors {
-                Text(localization.string(.settingsBatteryColorsInactive))
-                    .foregroundStyle(.secondary)
-            }
             Text(localization.string(.settingsBatteryColorsReferenceDescription))
                 .foregroundStyle(.secondary)
             Button(localization.string(.settingsBatteryColorsResetAll)) {
@@ -59,10 +81,63 @@ struct BatteryStatusColorsView: View {
     }
 }
 
+extension BatteryStatusColorRole {
+    /// The roles whose drawn colour is replaced by the foreground when the
+    /// black-and-white charging option is on.
+    var isCoveredByMonochromeCharging: Bool {
+        self == .charging || self == .connected
+    }
+
+    /// Why this colour row cannot be edited right now, or nil when it is active.
+    /// Turning off all state colouring is the wider reason, so it wins over the
+    /// monochrome-charging lock on the charging and connected rows.
+    func disabledExplanationKey(
+        statusColorsEnabled: Bool,
+        monochromeCharging: Bool
+    ) -> LocalizationKey? {
+        if !statusColorsEnabled { return .settingsBatteryColorsInactive }
+        if monochromeCharging && isCoveredByMonochromeCharging {
+            return .settingsBatteryColorsMonochromeOverride
+        }
+        return nil
+    }
+}
+
+/// Transparent hit area over a disabled colour row. SwiftUI disables the row's
+/// controls without explaining why, so a click opens a native popover with the
+/// same message shown under the colour list; hovering shows it as a tooltip.
+private struct DisabledRowExplanation: View {
+    let reason: String
+    @State private var isPresented = false
+
+    var body: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .onTapGesture { isPresented = true }
+            .popover(isPresented: $isPresented) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "info.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    Text(reason)
+                        .font(.callout)
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(14)
+                .frame(width: 320, alignment: .leading)
+            }
+            .help(reason)
+    }
+}
+
 private struct BatteryStatusColorRow: View {
     let role: BatteryStatusColorRole
     @Binding var selection: BatteryStatusColorSelection
     let showsReferenceDetails: Bool
+    /// `.disabled` dims the controls an AppKit bridge draws, but not this
+    /// row's leading glyph tile or title; callers dim those here too.
+    let isDimmed: Bool
     @EnvironmentObject private var localization: Localization
     @Environment(\.colorScheme) private var colorScheme
 
@@ -73,10 +148,14 @@ private struct BatteryStatusColorRow: View {
         let light = resolution(dark: false)
         let dark = resolution(dark: true)
         VStack(alignment: .leading, spacing: 0) {
-            SettingsRow(title: title) {
-                stateBadge(color: Color(cgColor: (colorScheme == .dark ? dark : light).color))
-            } trailing: {
-                HStack(spacing: 8) {
+            SettingsRow(
+                symbol,
+                tint: isDimmed
+                    ? .secondary
+                    : Color(cgColor: (colorScheme == .dark ? dark : light).color),
+                title: title
+            ) {
+                HStack(spacing: 6) {
                     Button {
                         selection = .primary
                     } label: {
@@ -110,6 +189,7 @@ private struct BatteryStatusColorRow: View {
                     .accessibilityLabel("\(title), \(localization.string(.settingsBatteryColorsReset))")
                 }
             }
+            .foregroundStyle(isDimmed ? Color.secondary : Color.primary)
 
             if showsReferenceDetails {
             HStack(spacing: 14) {
@@ -136,19 +216,6 @@ private struct BatteryStatusColorRow: View {
             .padding(.bottom, SettingsMetrics.rowPaddingV)
             }
         }
-    }
-
-    private func stateBadge(color: Color) -> some View {
-        let size = SettingsMetrics.iconSize
-        return RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
-            .fill(color.opacity(colorScheme == .dark ? 0.16 : 0.10))
-            .frame(width: size, height: size)
-            .overlay {
-                Image(systemName: SymbolFallback.name(symbol, "questionmark.circle"))
-                    .font(.system(size: size * 0.52, weight: .semibold))
-                    .foregroundStyle(color)
-            }
-            .accessibilityHidden(true)
     }
 
     /// A swatch for the system semantic colour; selecting it clears any override.
@@ -222,7 +289,7 @@ private struct BatteryStatusColorRow: View {
         case .charging: return "bolt.fill"
         case .connected: return "powerplug.fill"
         case .lowPower: return "leaf.fill"
-        case .highPower: return "speedometer"
+        case .highPower: return "bolt.batteryblock.fill"
         case .critical: return "exclamationmark.triangle.fill"
         }
     }
@@ -250,11 +317,16 @@ private struct BatteryStatusColorRow: View {
 
     private func referencePreview(_ resolved: BatteryStatusColorResolution, dark: Bool) -> some View {
         HStack(spacing: 7) {
-            ZStack(alignment: .leading) {
-                Capsule().fill((dark ? Color.white : Color.black).opacity(0.22))
-                Capsule().fill(Color(cgColor: resolved.color)).frame(width: 15)
+            ZStack {
+                Circle()
+                    .trim(from: 0.08, to: 0.92)
+                    .stroke((dark ? Color.white : Color.black).opacity(0.22), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                Circle()
+                    .trim(from: 0.08, to: 0.72)
+                    .stroke(Color(cgColor: resolved.color), style: StrokeStyle(lineWidth: 3, lineCap: .round))
             }
-            .frame(width: 22, height: 3)
+            .rotationEffect(.degrees(90))
+            .frame(width: 18, height: 18)
             .padding(7)
             .background(dark ? Color.black : Color.white, in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.secondary.opacity(0.25)))

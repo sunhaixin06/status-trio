@@ -23,7 +23,7 @@ pressure as a measured percentage in all three styles, and the main-icon slot ca
 show the main icon, nothing, or one of the rings. The four hardware panel meters
 keep their linear tracks; split progress fills from the center.
 
-After local verification, run `bash scripts/package-diy.sh 134 ./dist` to build
+After local verification, run `bash scripts/package-diy.sh 135 ./dist` to build
 the native-architecture DMG (any build number above the plist's 130). The script
 ad-hoc signs the app, checks its identity, version, architecture and disabled
 updater, and verifies the disk image. It does not open or install the app,

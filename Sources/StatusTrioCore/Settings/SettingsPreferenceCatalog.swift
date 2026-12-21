@@ -39,6 +39,12 @@ enum SettingsPreferenceCatalog {
                 warnings.append(contentsOf: Self.migrateLegacyPanelRefresh(values[key], into: &result, existing: values))
                 continue
             }
+            if key == Self.legacyAppIconPlacementKey {
+                warnings.append(contentsOf: Self.migrateLegacyAppIconPlacement(
+                    values[key], into: &result, existing: values
+                ))
+                continue
+            }
             guard let preference = catalog[key] else {
                 warnings.append("Unknown preference: \(key)")
                 continue
@@ -52,19 +58,9 @@ enum SettingsPreferenceCatalog {
                 if let config = decodeMenuBarGroups(value) {
                     result[key] = encodeMenuBarGroups(config)
                 } else {
-                    result[key] = preference.defaultValue
+                    result[key] = encodeMenuBarGroups(.initial)
                     warnings.append("Invalid preference; using default: \(key)")
                 }
-            } else if key == SettingsStore.statusStripStyleDefaultsKey,
-                      case let .string(raw) = value, StatusStripStyle(rawValue: raw) != nil {
-                // Known styles round-trip; an unknown string falls through to
-                // the invalid branch so it warns and resets to the default.
-                result[key] = .string(raw)
-            } else if key == SettingsStore.statusStripLayoutDefaultsKey,
-                      case let .string(raw) = value, let layout = StatusStripLayout(storedValue: raw) {
-                // DIY: legacy strip layout names are accepted on import and
-                // written back as one of the three current layouts.
-                result[key] = .string(layout.rawValue)
             } else if preference.isValid(value) {
                 result[key] = value
             } else {
@@ -94,6 +90,9 @@ enum SettingsPreferenceCatalog {
     /// six per-group settings. An export made before the split still carries it;
     /// fold it into the group settings instead of reporting it as unknown.
     private static let legacyPanelRefreshKey = "hardwarePanelRefreshSeconds"
+    /// The retired four-way icon placement. Old exports still carry it; seed
+    /// whichever of the three visibility switches the document does not set.
+    private static let legacyAppIconPlacementKey = "appIconPlacement"
 
     private static let refreshGroupStorageKeys: [(collector: CollectionCollector, key: String)] = [
         (.cpuUsage, "hardwareCPUUsageRefreshSeconds"),
@@ -126,6 +125,29 @@ enum SettingsPreferenceCatalog {
         return []
     }
 
+    private static func migrateLegacyAppIconPlacement(
+        _ value: Value?, into result: inout [String: Value], existing: [String: Value]
+    ) -> [String] {
+        guard let value else { return [] }
+        let visibility: AppIconVisibility
+        var warnings: [String] = []
+        if case let .string(raw) = value, let placement = AppIconPlacement(rawValue: raw) {
+            visibility = AppIconVisibility(legacy: placement)
+        } else {
+            visibility = .default
+            warnings.append("Invalid preference; using default: \(legacyAppIconPlacementKey)")
+        }
+        let migrated: [String: Value] = [
+            "showsDockIcon": .bool(visibility.showsDockIcon),
+            "showsMenuBarIcons": .bool(visibility.showsMenuBarIcons),
+            "showsMenuBarTextInstances": .bool(visibility.showsMenuBarTextInstances),
+        ]
+        for (key, value) in migrated where existing[key] == nil {
+            result[key] = value
+        }
+        return warnings
+    }
+
     private static var brightnessPreferences: [Preference] {
         [
             boolean(
@@ -138,7 +160,9 @@ enum SettingsPreferenceCatalog {
 
     private static var generalPreferences: [Preference] {
         [
-            enumeration("appIconPlacement", \.appIconPlacement, default: .menuBar),
+            boolean("showsDockIcon", \.showsDockIcon, default: false),
+            boolean("showsMenuBarIcons", \.showsMenuBarIcons, default: true),
+            boolean("showsMenuBarTextInstances", \.showsMenuBarTextInstances, default: true),
             enumeration("dockIconBackgroundPreference", \.dockIconBackgroundPreference, default: .system),
             enumeration("panelBackgroundStyle", \.panelBackgroundStyle, default: PanelBackgroundStyle.systemDefault),
             enumeration("statusTrioAppearance", \.statusTrioAppearance, default: .system),
@@ -158,10 +182,6 @@ enum SettingsPreferenceCatalog {
 
     private static var iconPreferences: [Preference] {
         [
-            enumeration(SettingsStore.statusStripLayoutDefaultsKey, \.statusStripLayout, default: .unified),
-            enumeration(SettingsStore.statusStripStyleDefaultsKey, \.statusStripStyle, default: .harmony),
-            number(SettingsStore.footerMetricTextScaleDefaultsKey, \.footerMetricTextScale,
-                   default: StatusStrip.defaultMetricTextScale, range: StatusStrip.metricTextScaleRange),
             number("iconSize", \.iconSize, default: SettingsStore.defaultIconSize, range: SettingsStore.iconSizeRange),
             number("batterySymbolScale", \.batterySymbolScale,
                    default: SettingsStore.defaultBatterySymbolScale, range: SettingsStore.batterySymbolScaleRange),
@@ -770,11 +790,12 @@ enum SettingsPreferenceCatalog {
     /// Exported alongside `menuBarInstances` because a group references its
     /// members by instance id and the instance document preserves those ids, so
     /// a transferred document restores the same grouping instead of silently
-    /// un-merging everything.
+    /// un-merging everything. The auto-join preference and explicit independent
+    /// choices travel in this same payload, so importing never runs a bulk move.
     private static var menuBarGroupsPreference: Preference {
         Preference(
             key: "menuBarGroups",
-            defaultValue: encodeMenuBarGroups(.empty),
+            defaultValue: encodeMenuBarGroups(.initial),
             read: { encodeMenuBarGroups($0.menuBarGroups) },
             isValid: { decodeMenuBarGroups($0) != nil },
             write: { value, store in
@@ -801,7 +822,7 @@ enum SettingsPreferenceCatalog {
               let config = try? JSONDecoder().decode(MenuBarGroupsConfiguration.self, from: data) else {
             return nil
         }
-        // `validated()` keeps the first ten groups, so an oversized import is
+        // `validated()` preserves the default and up to ten custom groups, so an oversized import is
         // repaired instead of falling back to an empty configuration.
         return config.validated().config
     }

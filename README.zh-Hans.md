@@ -33,7 +33,7 @@ Status Trio DIY 是基于 Status Trio 改造的原生 macOS 状态监控应用�
 
 ## 安装本地 DIY 版
 
-已验证的本地安装包是 **1.13.0（构建 134），适用于 Apple Silicon**，文件名为 `Status-Trio-DIY-1.13.0-134-arm64.dmg`。打开 DMG，把 **Status Trio DIY.app** 拖入 **应用程序**。DIY 的 Bundle ID 是 `local.statustrio.diy.status-strip`，与上游版分开。
+已验证的本地安装包是 **1.13.0（构建 135），适用于 Apple Silicon**，文件名为 `Status-Trio-DIY-1.13.0-135-arm64.dmg`。打开 DMG，把 **Status Trio DIY.app** 拖入 **应用程序**。DIY 的 Bundle ID 是 `local.statustrio.diy.status-strip`，与上游版分开。
 
 - 安装包使用本地临时签名（ad-hoc），未经 Apple 公证。依赖特权助手的电源控制在此签名下不可用。
 - DIY 安装包关闭上游自动更新和生产遥测。上游 Homebrew Cask 与 GitHub 发行包安装的是原版 **Status Trio**，不是 DIY。
@@ -49,12 +49,12 @@ git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git 
 # Gitee mirror: git clone --branch diy/tech-bold https://gitee.com/sidney_admin/status-trio-diy.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 134 ./dist/diy
+bash scripts/package-diy.sh 135 ./dist/diy
 ```
 
 打包脚本按当前 Mac 的架构生成产物，不会启动、安装或发布应用。构建号须大于 `Support/Info.plist` 中的基础构建号；如果同名 DMG 已存在，请使用新的构建号或输出目录。仅修改文档时，运行 `bash scripts/verify-local.sh docs`。
 
-构建 134 把上游 `main`（`4c7bdca0`）逐文件结合进 `diy/tech-bold`，保留 DIY 状态条而不是整包替换。5184 项 Swift 测试、`verify-local.sh full`、Release 编译、应用包契约和 DMG 只读挂载校验全部通过；未做可见界面和实体外设实测。`scripts/release-gitee.sh` 可一次完成打包、双远端推送与 Gitee 发行版发布，令牌从环境变量 `GITEE_TOKEN` 读取。
+构建 135 把上游 `main`（`4c7bdca0`）逐文件结合进 `diy/tech-bold`，保留 DIY 状态条而不是整包替换。5300 项 Swift 测试、`verify-local.sh full`、Release 编译、应用包契约和 DMG 只读挂载校验全部通过；未做可见界面和实体外设实测。`scripts/release-gitee.sh` 可一次完成打包、双远端推送与 Gitee 发行版发布，令牌从环境变量 `GITEE_TOKEN` 读取。
 
 ## 上游与许可
 

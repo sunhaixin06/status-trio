@@ -123,7 +123,9 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "icon.airPods.ringUsesDualRing",
         "icon.airPods.topSymbolInRing",
         "icon.airPodsRingFallback",
-        "icon.appIconPlacement",
+        "icon.showsDockIcon",
+        "icon.showsMenuBarIcons",
+        "icon.showsMenuBarTextInstances",
         "icon.center.customIcon",
         "icon.center.source",
         "icon.center.metric",
@@ -148,6 +150,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "icon.outerRing.hardware.secondaryMetric",
         "icon.outerRing.hardware.topContent",
         "icon.outerRing.hardware.splitGapProgress",
+        "icon.menuBarGroups.autoJoin",
         "icon.outerRing.source",
         "icon.ring.monochromeCharging",
         "icon.ringShape",
@@ -217,6 +220,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.showsPanelOnHover)
         case "panel.behavior.keepOpenWhenOpeningSettings":
             return .bool(store.keepsPanelOpenWhenOpeningSettings)
+        case "icon.menuBarGroups.autoJoin":
+            return .bool(store.menuBarGroups.autoJoinDefaultGroup)
         case "icon.outerRing.source":
             return .string(store.outerRingContent.rawValue)
         case "icon.outerRing.hardware.layout":
@@ -373,8 +378,12 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.alwaysShowsAllInputDevices)
         case "brightness.betterDisplay.combined":
             return .bool(store.useBetterDisplayCombinedBrightness)
-        case "icon.appIconPlacement":
-            return .string(store.appIconPlacement.rawValue)
+        case "icon.showsDockIcon":
+            return .bool(store.showsDockIcon)
+        case "icon.showsMenuBarIcons":
+            return .bool(store.showsMenuBarIcons)
+        case "icon.showsMenuBarTextInstances":
+            return .bool(store.showsMenuBarTextInstances)
         case "icon.dockIconBackground":
             return .string(store.dockIconBackgroundPreference.rawValue)
         case "icon.airPodsRingFallback":
@@ -574,6 +583,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.showsPanelOnHover = flag }
         case "panel.behavior.keepOpenWhenOpeningSettings":
             if case .bool(let flag) = value { store.keepsPanelOpenWhenOpeningSettings = flag }
+        case "icon.menuBarGroups.autoJoin":
+            if case .bool(let flag) = value, store.menuBarGroups.autoJoinDefaultGroup != flag {
+                store.setAutoJoinDefaultGroup(flag, applyToExisting: false)
+            }
         case "icon.outerRing.source":
             if case .string(let raw) = value, let parsed = OuterRingContent(rawValue: raw) {
                 store.outerRingContent = parsed
@@ -754,8 +767,12 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.alwaysShowsAllInputDevices = flag }
         case "brightness.betterDisplay.combined":
             if case .bool(let flag) = value { store.useBetterDisplayCombinedBrightness = flag }
-        case "icon.appIconPlacement":
-            if case .string(let raw) = value, let parsed = AppIconPlacement(rawValue: raw) { store.appIconPlacement = parsed }
+        case "icon.showsDockIcon":
+            if case .bool(let flag) = value { store.showsDockIcon = flag }
+        case "icon.showsMenuBarIcons":
+            if case .bool(let flag) = value { store.showsMenuBarIcons = flag }
+        case "icon.showsMenuBarTextInstances":
+            if case .bool(let flag) = value { store.showsMenuBarTextInstances = flag }
         case "icon.dockIconBackground":
             if case .string(let raw) = value, let parsed = DockIconBackgroundPreference(rawValue: raw) { store.dockIconBackgroundPreference = parsed }
         case "icon.airPodsRingFallback":

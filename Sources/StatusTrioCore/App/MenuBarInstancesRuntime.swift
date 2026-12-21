@@ -39,10 +39,6 @@ final class MenuBarInstancesRuntime: NSObject {
     /// Group buttons by group id, so a right-click or a gap click can be routed
     /// without a scan over every status item.
     private var groupButtons: [UUID: NSStatusBarButton] = [:]
-    private var groupAppearanceObservations: [UUID: NSKeyValueObservation] = [:]
-    /// Whether the main icon is currently drawn inside a group instead of its
-    /// own status item.
-    private var mainIconGrouped = false
     private var latestHardware = HardwareMetricsSnapshot()
     private var latestStatus: StatusSnapshot = .placeholder
     /// Avoid re-rendering an item when a status/hardware notification carries
@@ -202,6 +198,9 @@ final class MenuBarInstancesRuntime: NSObject {
         overlayPresenters[id]?.presentedImageForDiagnostics
             ?? systemLayerPresenters[id]?.presentedImageForDiagnostics
     }
+    func groupCompositionMembersForTesting(for id: UUID) -> [MenuBarGroupMember]? {
+        groupCompositions[id]?.memberRanges.map(\.member)
+    }
     /// Test-visible: how many times a text instance's live ink was drawn.
     func textLayerContentsUpdateCount(for id: UUID) -> Int {
         textViews[id]?.drawCount ?? 0
@@ -296,12 +295,19 @@ final class MenuBarInstancesRuntime: NSObject {
         statusBar: MenuBarStatusBarProviding = SystemStatusBar(),
         seedPresets: Bool = true
     ) {
+        // The default group uses the original main-icon status item. There is
+        // no second standalone main item to hide or race with AppKit autosave.
+        statusBarController.beginDefaultGroupHosting()
         items = MenuBarInstancesController(
             statusBar: statusBar,
             onUserRemoved: { [weak self] id in
                 self?.userRemoved(id)
             },
-            purgeAutosaveState: purgeAutosaveState
+            purgeAutosaveState: purgeAutosaveState,
+            defaultGroupItem: statusBarController.defaultGroupItemForRuntime,
+            setDefaultGroupVisible: { [weak self] visible in
+                self?.statusBarController.setDefaultGroupVisible(visible)
+            }
         )
         // Hover for instances shares the controller's global mouse-moved
         // monitor: `NSTrackingArea` never delivers enter/exit on status-bar
@@ -310,11 +316,15 @@ final class MenuBarInstancesRuntime: NSObject {
         statusBarController.menuBarInstanceHoverProvider = { [weak self] in
             self?.instanceHoverTargets() ?? []
         }
-        // A grouped main icon has no status item of its own, so its own render
-        // path tells this runtime when its scene changed and lets the group
-        // recompose on the next coalesced pass.
-        statusBarController.groupedMainIconDidChange = { [weak self] in
+        // The default group hosts the main icon on its own native item. The
+        // controller forwards scene changes for composition and visibility
+        // changes so the group can appear, disappear or omit the main ink.
+        statusBarController.defaultGroupMainIconDidChange = { [weak self] in
             self?.scheduleRender()
+        }
+        statusBarController.mainIconVisibilityDidChange = { [weak self] in
+            guard let self else { return }
+            self.apply(self.configuration)
         }
         if seedPresets {
             MenuBarInstancePresetSeeder.ensureBuiltIns(
@@ -387,32 +397,25 @@ final class MenuBarInstancesRuntime: NSObject {
         // this surface draws the effect at all, so both menu-bar rendering
         // paths flip on the same run-loop turn instead of the instance waiting
         // out the trailing data-frame floor.
-        // "Dock Only" hides the whole surface and "Both"/"Menu Bar" bring it
-        // back. Re-sync so items keep their saved positions while hidden.
-        lastMenuBarVisibleState = settings.appIconPlacement.showsMenuBarInstances
-        latestAppIconPlacement = settings.appIconPlacement
-        settings.$appIconPlacement
+        // Re-sync whenever either menu-bar switch changes so items keep their
+        // saved positions while hidden. A Dock-only change cannot alter the
+        // menu bar and must not rebuild its items.
+        latestAppIconVisibility = settings.appIconVisibility
+        settings.$appIconVisibility
             .removeDuplicates()
-            .sink { [weak self] placement in
+            .sink { [weak self] visibility in
                 guard let self else { return }
-                let previous = self.latestAppIconPlacement
+                let previous = self.latestAppIconVisibility
                 // The payload is the new value: `@Published` emits from
-                // `willSet`, so the store still reports the old placement here.
-                self.latestAppIconPlacement = placement
-                let visible = placement.showsMenuBarInstances
-                if visible != self.lastMenuBarVisibleState {
-                    // The first delivery is the current value; only a real change
-                    // may re-sync (and repaint) the surface.
-                    self.lastMenuBarVisibleState = visible
-                    self.apply(self.configuration)
-                    return
-                }
-                // The custom instances' surface did not move, but the main
-                // icon's menu-bar placement did ("Both" <-> "Dock"). A group
-                // that contains it must re-compose without it (or with it
-                // again).
-                guard previous?.showsMenuBarIcon != placement.showsMenuBarIcon else { return }
-                self.renderAll()
+                // `willSet`, so the store still reports the old value here.
+                self.latestAppIconVisibility = visibility
+                guard let previous else { return }
+                let menuBarChanged =
+                    previous.showsMenuBarIcons != visibility.showsMenuBarIcons
+                    || previous.showsMenuBarTextInstances
+                        != visibility.showsMenuBarTextInstances
+                guard menuBarChanged else { return }
+                self.apply(self.configuration)
             }
             .store(in: &cancellables)
 
@@ -581,7 +584,27 @@ final class MenuBarInstancesRuntime: NSObject {
         if let groups {
             menuBarGroups = groups
         }
-        items.sync(config, groups: menuBarGroups, menuBarVisible: menuBarItemsVisible)
+        // Membership and enabled state change with configuration, never on a phase tick.
+        let drawable = Set(config.instances.lazy.filter {
+            $0.isEnabled && $0.hasVisibleContent && self.instanceIsVisibleByKind($0)
+        }.map(\.id))
+        renderableGroupIDs = Set(menuBarGroups.groups.compactMap { group in
+            guard group.isEnabled else { return nil }
+            if group.isDefaultGroup, mainIconShowsInMenuBar {
+                return group.id
+            }
+            guard group.members.contains(where: { member in
+                guard let id = member.instanceID else { return false }
+                return drawable.contains(id)
+            }) else { return nil }
+            return group.id
+        })
+        clearInactiveGroupPresentations()
+        items.sync(
+            config,
+            groups: statusBarGroups(from: menuBarGroups),
+            visibility: currentAppIconVisibility
+        )
         renderedFingerprints.removeAll()
         let currentIDs = Set(items.itemIDs)
         // Buttons of removed instances are not reused (ids are UUIDs); drop
@@ -634,21 +657,43 @@ final class MenuBarInstancesRuntime: NSObject {
             }
         }
         bindGroupButtons()
-        updateMainIconGrouping()
         updateDemand(config)
         renderAll()
     }
 
-    /// Hides the main icon's own status item while it belongs to an enabled
-    /// group, and restores it when it leaves. The controller owns the combined
-    /// decision so the placement setting ("Dock" / "Both") still wins.
-    private func updateMainIconGrouping() {
-        let grouped = menuBarGroups.groups.contains {
-            $0.isEnabled && $0.members.contains(.mainIcon)
+    private var renderableGroupIDs: Set<UUID> = []
+
+    private func groupDisplaysStatusItem(_ group: MenuBarGroup) -> Bool {
+        renderableGroupIDs.contains(group.id)
+    }
+
+    /// Keeps hidden instance-bearing groups in the controller so their members
+    /// do not fall back to standalone items, while omitting groups that would
+    /// otherwise create a status item without any drawable content.
+    private func statusBarGroups(from groups: MenuBarGroupsConfiguration) -> MenuBarGroupsConfiguration {
+        var result = groups
+        result.groups = groups.groups.compactMap { group in
+            let displays = groupDisplaysStatusItem(group)
+            let hasInstanceMember = group.members.contains { $0.instanceID != nil }
+            guard group.isDefaultGroup || displays || hasInstanceMember else { return nil }
+            var effective = group
+            effective.isEnabled = displays
+            return effective
         }
-        guard grouped != mainIconGrouped else { return }
-        mainIconGrouped = grouped
-        statusBarController.setMainIconGrouped(grouped)
+        return result
+    }
+
+    private func clearInactiveGroupPresentations() {
+        let activeGroupIDs = renderableGroupIDs
+        for id in groupCompositions.keys where !activeGroupIDs.contains(id) {
+            groupCompositions[id] = nil
+        }
+        for id in overlayPresenters.keys where !activeGroupIDs.contains(id) {
+            overlayPresenters.removeValue(forKey: id)?.clear()
+        }
+        for id in systemLayerPresenters.keys where !activeGroupIDs.contains(id) {
+            systemLayerPresenters.removeValue(forKey: id)?.clear()
+        }
     }
 
     /// Gives every merged item the same click plumbing a single instance has.
@@ -658,20 +703,12 @@ final class MenuBarInstancesRuntime: NSObject {
         let liveIDs = Set(items.groupItemIDs)
         for id in groupButtons.keys where !liveIDs.contains(id) {
             groupButtons[id] = nil
-            groupAppearanceObservations.removeValue(forKey: id)?.invalidate()
             overlayPresenters.removeValue(forKey: id)?.clear()
             systemLayerPresenters.removeValue(forKey: id)?.clear()
             groupCompositions[id] = nil
         }
         for id in liveIDs {
             guard let button = items.groupItem(for: id)?.button else { continue }
-            if groupButtons[id] !== button {
-                groupAppearanceObservations[id]?.invalidate()
-                groupAppearanceObservations[id] = button.observe(\.effectiveAppearance, options: [.new]) {
-                    [weak self] _, _ in
-                    Task { @MainActor in self?.scheduleRender() }
-                }
-            }
             button.target = self
             button.action = #selector(handleClick(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -685,14 +722,14 @@ final class MenuBarInstancesRuntime: NSObject {
     }
 
     private func updateDemand(_ config: MenuBarInstancesConfiguration) {
-        // "Dock Only" hides the whole surface: nothing samples for items that
-        // draw no status bar.
+        // Hidden kinds do not sample: an icon-only or text-only surface
+        // releases the demand of the other kind.
         let hiddenGroupMembers = hiddenGroupMemberIDs
-        let displayable = menuBarItemsVisible
-            ? config.instances.filter {
-                $0.isEnabled && $0.hasVisibleContent && !hiddenGroupMembers.contains($0.id)
-            }
-            : []
+        let displayable = config.instances.filter {
+            $0.isEnabled && $0.hasVisibleContent
+                && !hiddenGroupMembers.contains($0.id)
+                && instanceIsVisibleByKind($0)
+        }
         let metrics = displayable.flatMap { $0.demandedMetrics }
         let externalPaths = settings.hardwareSSDExternalVolumePaths
         // Ring instances add their arc/top/footer samples through the
@@ -778,9 +815,10 @@ final class MenuBarInstancesRuntime: NSObject {
     func renderAll() {
         guard items != nil else { return }
         lastRenderAt = Date()
-        // A hidden menu bar still owns its instances, but nothing samples or
-        // animates for them. `apply` restores the surface and calls back in.
-        guard menuBarItemsVisible else {
+        // A menu bar with both instance kinds hidden still owns its instances,
+        // but nothing samples or animates for them. `apply` restores the
+        // surface and calls back in.
+        guard anyMenuBarInstanceVisible || mainIconShowsInMenuBar else {
             chargingRingInstanceIDs = []
             refreshChargingClockClaim()
             // Release the demand once, not on every repaint that reaches this
@@ -799,8 +837,26 @@ final class MenuBarInstancesRuntime: NSObject {
         let groupedIDs = menuBarGroups.groupedInstanceIDs
         let enabledGroupMemberIDs = Set(
             menuBarGroups.groups
-                .filter(\.isEnabled)
-                .flatMap { $0.members.compactMap(\.instanceID) }
+                .filter { groupDisplaysStatusItem($0) }
+                .flatMap { group in
+                    group.members.compactMap { member -> UUID? in
+                        guard let id = member.instanceID,
+                              let instance = configuration.instances.first(where: { $0.id == id }),
+                              instance.isEnabled,
+                              instance.hasVisibleContent,
+                              instanceIsVisibleByKind(instance) else { return nil }
+                        return id
+                    }
+                }
+        )
+        let visibleStandaloneIDs = Set(
+            items.itemIDs.filter { id in
+                guard let instance = configuration.instances.first(where: { $0.id == id }) else {
+                    return false
+                }
+                return instance.isEnabled && instance.hasVisibleContent
+                    && instanceIsVisibleByKind(instance)
+            }
         )
         // Resolve every ring scene once for this data frame, then render. The
         // charging claim is decided from the complete set instead of from a
@@ -809,7 +865,7 @@ final class MenuBarInstancesRuntime: NSObject {
         let frameLiveInputs = sceneLiveInputs()
         let effectIDs = scenes.prepare(
             configuration: configuration,
-            enabledIDs: Set(items.itemIDs).union(enabledGroupMemberIDs),
+            enabledIDs: visibleStandaloneIDs.union(enabledGroupMemberIDs),
             liveInputs: frameLiveInputs,
             environment: IconInstanceSceneBuilder.installedEnvironment,
             now: frameNow
@@ -819,7 +875,9 @@ final class MenuBarInstancesRuntime: NSObject {
         // item drops back to the static frame until the next tick.
         let livePhase = chargingEffectClock.phase
         for instance in configuration.instances
-        where instance.hasVisibleContent && instance.isEnabled && !groupedIDs.contains(instance.id) {
+        where instance.hasVisibleContent && instance.isEnabled
+            && instanceIsVisibleByKind(instance)
+            && !groupedIDs.contains(instance.id) {
             guard let item = items.item(for: instance.id) else { continue }
             // The menu bar's own appearance can differ from the app's (a
             // transparent dark bar in light mode). Resolve label colours with
@@ -886,7 +944,7 @@ final class MenuBarInstancesRuntime: NSObject {
             presentLiveInk(input, measurement: measurement, in: item.button, scale: backingScale, id: instance.id)
             renderedFingerprints[instance.id] = fingerprint
         }
-        for group in menuBarGroups.groups where group.isEnabled && group.hasVisibleContent {
+        for group in menuBarGroups.groups where groupDisplaysStatusItem(group) {
             renderGroup(group, liveInputs: frameLiveInputs, now: frameNow, phase: livePhase)
         }
         refreshChargingClockClaim()
@@ -907,8 +965,7 @@ final class MenuBarInstancesRuntime: NSObject {
         now: Date,
         phase: ChargingEffectPhase?
     ) {
-        guard menuBarItemsVisible, group.isEnabled,
-              let handle = items.groupItem(for: group.id),
+        guard let handle = items.groupItem(for: group.id),
               let button = handle.button else { return }
         // The menu bar's own appearance decides the default ink colour, exactly
         // like a standalone instance reading its own button.
@@ -926,18 +983,20 @@ final class MenuBarInstancesRuntime: NSObject {
                 // item would show. Placement still decides whether the main
                 // icon belongs in the menu bar at all ("Dock" keeps it out).
                 guard mainIconShowsInMenuBar,
-                      let ink = statusBarController.menuBarInkForGroup(
-                        scale: button.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2,
-                        appearance: appearance,
-                        phase: phase
-                      ) else { continue }
-                inks.append(ink)
+                      let ink = statusBarController.menuBarInkForGroup(phase: phase) else { continue }
+                inks.append(MenuBarGroupMemberInk(
+                    member: .mainIcon,
+                    system: ink.system,
+                    custom: ink.custom,
+                    size: ink.size
+                ))
                 continue
             }
             guard let instanceID = member.instanceID,
                   let instance = configuration.instances.first(where: { $0.id == instanceID }),
                   instance.isEnabled,
-                  instance.hasVisibleContent else { continue }
+                  instance.hasVisibleContent,
+                  instanceIsVisibleByKind(instance) else { continue }
             if case let .ring(fields) = instance.content {
                 if let ink = ringInk(
                     for: instance,
@@ -961,7 +1020,8 @@ final class MenuBarInstancesRuntime: NSObject {
         }
         guard let composition = MenuBarGroupRenderer.compose(inks, gap: CGFloat(group.gap)) else {
             // No member draws anything right now (all disabled, empty or a
-            // failed raster): hide the item and clear the previous frame.
+            // failed raster): keep the slot at zero width rather than showing a
+            // blank, unclickable item, and drop any ink left by the last frame.
             items.updateGroup(id: group.id, renderState: MenuBarRenderState(image: nil, width: 0))
             groupCompositions[group.id] = nil
             overlayPresenters.removeValue(forKey: group.id)?.clear()
@@ -1064,25 +1124,39 @@ final class MenuBarInstancesRuntime: NSObject {
     /// once here lets the 20 Hz phase frames reuse the result: the animation
     /// pays for one composite raster per frame, not for a mapper + resolver +
     /// scene build per frame.
-    /// Mirrors the last applied placement so a redundant publisher delivery
-    /// cannot trigger a second render pass.
-    private var lastMenuBarVisibleState = true
-    /// Mirrors the placement delivered by the publisher, because the sink runs
-    /// inside `willSet` where the store still holds the old value.
-    private var latestAppIconPlacement: AppIconPlacement?
+    /// Mirrors the visibility delivered by the publisher, because the sink
+    /// runs inside `willSet` where the store still holds the old value.
+    private var latestAppIconVisibility: AppIconVisibility?
     /// Whether the hidden-surface demand has already been released.
     private var demandIsSuppressed = false
 
-    /// Whether the menu bar may show custom instances. "Dock Only" is the one
-    /// placement that empties the bar, including the instances.
-    private var menuBarItemsVisible: Bool {
-        (latestAppIconPlacement ?? settings.appIconPlacement).showsMenuBarInstances
+    private var currentAppIconVisibility: AppIconVisibility {
+        latestAppIconVisibility ?? settings.appIconVisibility
     }
 
-    /// Whether the main icon may draw in the menu bar under the current
-    /// placement. "Dock" and "Dock Only" keep it out of a group too.
+    /// Whether ring (icon) instances may draw in the menu bar.
+    private var iconInstancesVisible: Bool {
+        currentAppIconVisibility.showsMenuBarIcons
+    }
+
+    /// Whether text instances may draw in the menu bar.
+    private var textInstancesVisible: Bool {
+        currentAppIconVisibility.showsMenuBarTextInstances
+    }
+
+    private var anyMenuBarInstanceVisible: Bool {
+        iconInstancesVisible || textInstancesVisible
+    }
+
+    private func instanceIsVisibleByKind(_ instance: MenuBarInstance) -> Bool {
+        instance.content.isRing ? iconInstancesVisible : textInstancesVisible
+    }
+
+    /// Whether the main icon may draw in the menu bar. The controller receives
+    /// AppIconController's final decision, including its activation fallback,
+    /// so the group does not keep a second copy of that policy.
     private var mainIconShowsInMenuBar: Bool {
-        (latestAppIconPlacement ?? settings.appIconPlacement).showsMenuBarIcon
+        statusBarController.isMenuBarVisible
     }
 
     /// Instances that belong to a disabled group. Their group item is hidden,
@@ -1122,6 +1196,7 @@ final class MenuBarInstancesRuntime: NSObject {
         let hiddenGroupMembers = hiddenGroupMemberIDs
         return configuration.instances.contains { instance in
             guard instance.isEnabled, instance.hasVisibleContent,
+                  instanceIsVisibleByKind(instance),
                   !hiddenGroupMembers.contains(instance.id),
                   case .ring(let fields) = instance.content else { return false }
             return fields.connectionCenterSource.needsPowerSampling
@@ -1270,7 +1345,7 @@ final class MenuBarInstancesRuntime: NSObject {
         // for a scene build. The main icon's clock is owned by AppEnvironment,
         // but a grouped main icon still has to ride the same frames.
         let ids = animatedChargingInstanceIDs
-        let mainIconNeedsPhase = statusBarController.groupedMainIconNeedsPhase
+        let mainIconNeedsPhase = statusBarController.defaultGroupMainIconNeedsPhase
         guard !ids.isEmpty || mainIconNeedsPhase else { return }
         let frameNow = sceneNow()
         let frameLiveInputs = sceneLiveInputs()
@@ -1278,7 +1353,7 @@ final class MenuBarInstancesRuntime: NSObject {
         for instance in configuration.instances where ids.contains(instance.id) {
             guard case .ring(let fields) = instance.content else { continue }
             if let group = menuBarGroups.group(containingInstance: instance.id) {
-                if group.isEnabled {
+                if groupDisplaysStatusItem(group) {
                     groupIDsToRender.insert(group.id)
                 }
                 continue
@@ -1295,7 +1370,7 @@ final class MenuBarInstancesRuntime: NSObject {
         }
         if mainIconNeedsPhase {
             for group in menuBarGroups.groups
-            where group.isEnabled && group.members.contains(.mainIcon) {
+            where group.members.contains(.mainIcon) && groupDisplaysStatusItem(group) {
                 groupIDsToRender.insert(group.id)
             }
         }
@@ -1345,6 +1420,7 @@ final class MenuBarInstancesRuntime: NSObject {
         var ids: Set<UUID> = []
         for instance in configuration.instances
         where instance.isEnabled && instance.hasVisibleContent
+            && instanceIsVisibleByKind(instance)
             && !hiddenGroupMembers.contains(instance.id) {
             guard case .ring = instance.content else { continue }
             if chargingRingInstanceIDs.contains(instance.id) {
@@ -1445,7 +1521,8 @@ final class MenuBarInstancesRuntime: NSObject {
         // surface also stops the clock, and a stopped clock must not paint one
         // more frame into a runtime that is going away.
         chargingPhaseCancellable = nil
-        statusBarController.groupedMainIconDidChange = nil
+        statusBarController.defaultGroupMainIconDidChange = nil
+        statusBarController.mainIconVisibilityDidChange = nil
         if let spaceChangeObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(spaceChangeObserver)
             self.spaceChangeObserver = nil
@@ -1469,10 +1546,7 @@ final class MenuBarInstancesRuntime: NSObject {
         systemLayerPresenters.removeAll()
         for presenter in ringLayerPresenters.values { presenter.clear() }
         ringLayerPresenters.removeAll()
-        if mainIconGrouped {
-            mainIconGrouped = false
-            statusBarController.setMainIconGrouped(false)
-        }
+        statusBarController.endDefaultGroupHosting()
 
         ringRenderFailureLoggedAt.removeAll()
     }
@@ -1489,7 +1563,6 @@ final class MenuBarInstancesRuntime: NSObject {
         statusBarController.menuBarInstanceHoverProvider = nil
         buttonByInstance.removeAll()
         groupButtons.removeAll()
-        groupAppearanceObservations.removeAll()
         groupCompositions.removeAll()
         appearanceObservations.values.forEach { $0.invalidate() }
         appearanceObservations.removeAll()
@@ -1519,31 +1592,17 @@ final class MenuBarInstancesRuntime: NSObject {
             // button's own centre, so the event cannot say which member was
             // hit. The pointer's real position can.
             let point = groupClickPoint(sender: sender, event: event)
-            if let member = groupCompositions[id]?.member(at: point.x) {
-                switch member {
-                case .mainIcon:
-                    // Inside a group the main icon keeps its own click, but the
-                    // panel must open under the group's button: the main item
-                    // itself is hidden and has no window to anchor to.
-                    statusBarController.togglePopover(anchoredTo: sender)
-                    return
-                case .instance(let instanceID):
-                    if let instance = configuration.instances.first(where: { $0.id == instanceID }) {
-                        performClick(instance: instance, button: sender)
-                        return
-                    }
-                }
-            }
-            // The gap between members belongs to whichever member is nearest,
-            // so a click never lands on a dead strip.
-            if let nearest = nearestMember(of: group, at: point.x) {
-                switch nearest {
-                case .mainIcon:
-                    statusBarController.togglePopover(anchoredTo: sender)
-                case .instance(let instanceID):
-                    if let instance = configuration.instances.first(where: { $0.id == instanceID }) {
-                        performClick(instance: instance, button: sender)
-                    }
+            let frame = overlayPresenters[id]?.currentContentFrame
+                ?? systemLayerPresenters[id]?.currentContentFrame
+            guard let member = groupCompositions[id]?.clickTarget(
+                buttonX: point.x, bounds: sender.bounds, layerFrame: frame
+            ) else { return }
+            switch member {
+            case .mainIcon:
+                statusBarController.togglePopover(anchoredTo: sender, groupedMainIcon: true)
+            case .instance(let instanceID):
+                if let instance = configuration.instances.first(where: { $0.id == instanceID }) {
+                    performClick(instance: instance, button: sender)
                 }
             }
             return
@@ -1623,22 +1682,6 @@ final class MenuBarInstancesRuntime: NSObject {
             return sender.convert(pointer, from: nil)
         }
         return sender.convert(event?.locationInWindow ?? .zero, from: nil)
-    }
-
-    /// The member whose horizontal range is closest to `x`.
-    ///
-    /// Used for a click on the space between two members: the group has no
-    /// action of its own any more, and a gap is only ever a few points wide, so
-    /// the member the pointer is nearest to is the one the user meant.
-    private func nearestMember(of group: MenuBarGroup, at x: CGFloat) -> MenuBarGroupMember? {
-        guard let ranges = groupCompositions[group.id]?.memberRanges, !ranges.isEmpty else {
-            return nil
-        }
-        func distance(to range: Range<CGFloat>) -> CGFloat {
-            if range.contains(x) { return 0 }
-            return min(abs(x - range.lowerBound), abs(x - range.upperBound))
-        }
-        return ranges.min { distance(to: $0.range) < distance(to: $1.range) }?.member
     }
 
     private func showRightClickMenu(instance: MenuBarInstance, button: NSStatusBarButton) {

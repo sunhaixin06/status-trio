@@ -6,15 +6,13 @@ import XCTest
 /// These tests pin the stored rules, the persistence round trip and the
 /// composition maths the click routing depends on.
 final class MenuBarGroupTests: XCTestCase {
-    func testStandaloneMainIconFollowsPlacementAcrossGroupChanges() {
-        for placement in AppIconPlacement.allCases {
-            var visibility = MainIconMenuBarVisibility(requested: true)
-            visibility.grouped = true
-            visibility.requested = placement.showsMenuBarIcon
-            XCTAssertFalse(visibility.standalone)
-            visibility.grouped = false
-            XCTAssertEqual(visibility.standalone, placement == .menuBar || placement == .both)
-        }
+    func testValidatedConfigurationAlwaysKeepsMainIconInDefaultGroup() {
+        let config = MenuBarGroupsConfiguration(groups: [
+            MenuBarGroup(name: "Custom", members: [.mainIcon])
+        ])
+        let validated = config.validated().config
+        XCTAssertTrue(validated.group(id: MenuBarGroup.defaultID)?.members.contains(.mainIcon) == true)
+        XCTAssertTrue(validated.group(id: MenuBarGroup.defaultID)?.isEnabled == true)
     }
 
     func testHiddenDIYSlotStaysHiddenAcrossGroupingAndPlacementChanges() {
@@ -43,8 +41,14 @@ final class MenuBarGroupTests: XCTestCase {
             MenuBarGroup(name: "B", members: [shared]),
         ])
         let validated = config.validated().config
-        XCTAssertEqual(validated.groups[0].members, [shared])
-        XCTAssertTrue(validated.groups[1].members.isEmpty)
+        XCTAssertEqual(
+            validated.groups.first { $0.name == "A" }?.members,
+            [shared]
+        )
+        XCTAssertEqual(
+            validated.groups.first { $0.name == "B" }?.members,
+            []
+        )
     }
 
     func testMainIconBelongsToFirstGroupOnly() {
@@ -53,8 +57,16 @@ final class MenuBarGroupTests: XCTestCase {
             MenuBarGroup(name: "B", members: [.mainIcon]),
         ])
         let validated = config.validated().config
-        XCTAssertEqual(validated.groups[0].members, [.mainIcon])
-        XCTAssertTrue(validated.groups[1].members.isEmpty)
+        XCTAssertEqual(validated.groups.first?.id, MenuBarGroup.defaultID)
+        XCTAssertEqual(validated.groups.first?.members, [.mainIcon])
+        XCTAssertEqual(
+            validated.groups.first { $0.name == "A" }?.members,
+            []
+        )
+        XCTAssertEqual(
+            validated.groups.first { $0.name == "B" }?.members,
+            []
+        )
     }
 
     func testDragPayloadRoundTripsTheMainIcon() throws {
@@ -69,17 +81,34 @@ final class MenuBarGroupTests: XCTestCase {
         XCTAssertEqual(MenuBarGroup.clampedGap(.nan), MenuBarGroup.defaultGap)
     }
 
+    func testNewGroupsDefaultToTwoPointGap() {
+        XCTAssertEqual(MenuBarGroup.defaultGap, 2)
+        XCTAssertEqual(MenuBarGroup().gap, 2)
+        XCTAssertEqual(MenuBarGroup.defaultGroup.gap, 2)
+        XCTAssertTrue(MenuBarGroupsConfiguration.initial.groups.allSatisfy { $0.gap == 2 })
+    }
+
     func testGroupLimitKeepsFirstGroups() {
         let groups = (0..<14).map { MenuBarGroup(name: "G\($0)") }
         let validated = MenuBarGroupsConfiguration(groups: groups).validated().config
-        XCTAssertEqual(validated.groups.count, MenuBarGroupsConfiguration.maximumGroups)
-        XCTAssertEqual(validated.groups.first?.name, "G0")
+        XCTAssertEqual(
+            validated.groups.count,
+            MenuBarGroupsConfiguration.maximumGroups + 1
+        )
+        XCTAssertEqual(validated.groups.first?.id, MenuBarGroup.defaultID)
+        XCTAssertEqual(
+            validated.groups.dropFirst().map(\.name),
+            (0..<MenuBarGroupsConfiguration.maximumGroups).map { "G\($0)" }
+        )
     }
 
     func testEmptyGroupIsKept() {
         let validated = MenuBarGroupsConfiguration(groups: [MenuBarGroup(name: "Empty")]).validated().config
-        XCTAssertEqual(validated.groups.count, 1)
-        XCTAssertFalse(validated.groups[0].hasVisibleContent)
+        XCTAssertEqual(validated.groups.count, 2)
+        XCTAssertEqual(validated.groups.first?.id, MenuBarGroup.defaultID)
+        XCTAssertFalse(
+            validated.groups.first { $0.name == "Empty" }?.hasVisibleContent ?? true
+        )
     }
 
     func testFailureTolerantDecodingDropsOnlyBadGroup() throws {
@@ -112,13 +141,23 @@ final class MenuBarGroupTests: XCTestCase {
             to: suite
         )
         let loaded = MenuBarGroupsPersistence.load(from: suite)
-        XCTAssertEqual(loaded.groups, [group])
+        XCTAssertEqual(loaded.groups.count, 2)
+        XCTAssertEqual(loaded.groups.first?.id, MenuBarGroup.defaultID)
+        XCTAssertEqual(loaded.groups.first?.members, [.mainIcon])
+        XCTAssertTrue(loaded.groups.first?.isEnabled == true)
+        XCTAssertEqual(loaded.groups.dropFirst().map(\.id), [group.id])
+        XCTAssertEqual(loaded.groups.dropFirst().first, group)
     }
 
-    func testCorruptBlobFallsBackToNoGroups() {
+    func testCorruptBlobRestoresInitialState() {
         let suite = UserDefaults(suiteName: "MenuBarGroupTests.\(UUID().uuidString)")!
         suite.set(Data("not json".utf8), forKey: MenuBarGroupsPersistence.defaultsKey)
-        XCTAssertEqual(MenuBarGroupsPersistence.load(from: suite), .empty)
+        let loaded = MenuBarGroupsPersistence.load(from: suite)
+        XCTAssertEqual(loaded.groups.count, 3)
+        XCTAssertEqual(loaded.groups.first?.id, MenuBarGroup.defaultID)
+        XCTAssertTrue(loaded.groups.dropFirst().allSatisfy { $0.members.isEmpty })
+        XCTAssertFalse(loaded.autoJoinDefaultGroup)
+        XCTAssertFalse(loaded.hasPromptedForAutoJoin)
     }
 
     // MARK: - Composition
@@ -136,7 +175,30 @@ final class MenuBarGroupTests: XCTestCase {
         XCTAssertEqual(composition?.size.height, 12)
     }
 
-    func testClickInsideGapResolvesToTheGroupItself() {
+    func testGroupedMainClickUsesActualInkFrameAndNearestGap() throws {
+        let cpu = MenuBarGroupMember.instance(UUID())
+        let battery = MenuBarGroupMember.instance(UUID())
+        let inks = [cpu, battery, .mainIcon].map {
+            MenuBarGroupMemberInk(member: $0, system: image(width: 20, height: 20),
+                                  custom: nil, size: NSSize(width: 20, height: 20))
+        }
+        let composition = try XCTUnwrap(MenuBarGroupRenderer.compose(inks, gap: 7))
+        let bounds = CGRect(x: 0, y: 0, width: 58, height: 24)
+        func hit(_ x: CGFloat, frame: CGRect? = nil) -> MenuBarGroupMember? {
+            composition.clickTarget(buttonX: x, bounds: bounds, layerFrame: frame)
+        }
+        // Centering a 74 pt strip in 58 pt shifts its first pixel to -8.
+        XCTAssertEqual(hit(46), .mainIcon)
+        XCTAssertEqual(hit(42), battery)
+        XCTAssertEqual(hit(43), .mainIcon)
+        XCTAssertEqual(hit(19), battery)
+        XCTAssertEqual(hit(0), cpu)
+        let resized = CGRect(x: 6, y: 2, width: 74, height: 20)
+        XCTAssertEqual(hit(56, frame: resized), battery)
+        XCTAssertEqual(hit(60, frame: resized), .mainIcon)
+    }
+
+    func testRawMemberLookupExcludesGaps() {
         let first = MenuBarGroupMember.instance(UUID())
         let second = MenuBarGroupMember.instance(UUID())
         let inks = [

@@ -478,6 +478,53 @@ extension SettingsViewTests {
             "the main bottom-indicator page's key rows changed"
         )
     }
+
+    /// The bottom battery indicator owns its own copy of the status-colour
+    /// controls, so it must also disable Charging and Connected while the
+    /// shared black-and-white charging option is effective.
+    func testBottomIndicatorBatteryColorsDisableChargingAndConnectedWhileMonochrome() {
+        let suite = makeEditorSuite()
+        defer { clearEditorSuite(suite) }
+
+        let localization = Localization(defaults: suite.defaults, preferredLanguages: ["en"])
+        let store = SettingsStore(defaults: suite.defaults)
+        let statusStore = makeEditorStatusStore()
+        store.bottomIndicatorSource = .battery
+        let box = IconEditorContextBox(SettingsIconEditorContext(store: store))
+
+        func render() -> RenderedEditorPage {
+            renderEditorPage(AnyView(AppIconBottomIndicatorView(
+                store: store,
+                context: box,
+                statusStore: statusStore,
+                previewIsDark: .constant(true)
+            )), localization: localization)
+        }
+
+        store.monochromeChargingRing = false
+        let editable = render()
+        XCTAssertEqual(editable.colorWellCount, BatteryStatusColorRole.allCases.count)
+        XCTAssertEqual(editable.colorWells.filter { !$0.isEnabled }.count, 0)
+
+        store.monochromeChargingRing = true
+        let monochrome = render()
+        XCTAssertEqual(monochrome.colorWellCount, BatteryStatusColorRole.allCases.count)
+        XCTAssertEqual(
+            monochrome.colorWells.filter { !$0.isEnabled }.count, 2,
+            "only the Charging and Connected colour wells are disabled"
+        )
+
+        // The master state-colouring switch dominates the monochrome option:
+        // when it is off every per-state colour well is inactive and disabled.
+        store.usesBatteryStatusColors = false
+        let statusColoursOff = render()
+        XCTAssertEqual(statusColoursOff.colorWellCount, BatteryStatusColorRole.allCases.count)
+        XCTAssertEqual(
+            statusColoursOff.colorWells.filter { !$0.isEnabled }.count,
+            BatteryStatusColorRole.allCases.count,
+            "turning off state colouring disables every colour well, including charging and connected"
+        )
+    }
 }
 
 // MARK: - Colour assertions

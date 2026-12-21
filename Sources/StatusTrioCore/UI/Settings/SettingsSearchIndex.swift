@@ -102,8 +102,8 @@ enum SettingsSearchIndex {
     /// words.
     static let pageKeywords: [SettingsView.Section: [String]] = [
         .appIcon: ["icon", "ring", "外观", "圆环"],
-        .dock: ["dock", "图标"],
-        .menuBarInstances: ["instance", "instances", "menubar", "菜单栏", "布局"],
+        .dock: ["dock", "menubar", "menu bar", "visibility", "图标", "菜单栏", "显示位置", "程序坞"],
+        .menuBarInstances: ["instance", "instances", "menubar", "text", "菜单栏", "文字", "布局"],
         .menuBarGroups: ["group", "groups", "merge", "merged", "gap", "spacing", "分组", "合并", "间隙"],
         .battery: ["battery", "charge", "power", "电池", "充电"],
         .network: ["network", "wifi", "ethernet", "vpn", "ssid", "ip"],
@@ -226,6 +226,9 @@ enum SettingsSearchIndex {
         .init(.appIcon, .settingsRingAirPodsFallback, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsRingAirPodsTopSymbol, reveal: "appIcon.segment.ring"),
         .init(.dock, .settingsAppIconPlacement, reveal: "dock.group.placement", isGroup: true),
+        .init(.dock, .settingsAppIconShowInDock, keywords: ["dock"], reveal: "dock.showInDock"),
+        .init(.dock, .settingsAppIconShowInMenuBar, keywords: ["menu bar", "icon"], reveal: "dock.showInMenuBar"),
+        .init(.dock, .settingsAppIconShowMenuBarTextInstances, keywords: ["menu bar", "text"], reveal: "dock.showMenuBarTextInstances"),
         .init(.dock, .settingsDockIconBackground, reveal: "dock.group.background"),
         .init(.dock, .settingsAppIconDockGroup, reveal: "dock.group.background", isGroup: true),
         .init(.battery, .settingsPanelShowBattery, reveal: "battery.group.panel"),
@@ -364,6 +367,7 @@ enum SettingsSearchIndex {
         .init(.general, .settingsQuickActionsTitle, reveal: "general.group.quickActions", isGroup: true),
         .init(.general, .settingsUpdatesTitle, reveal: "general.group.updates", isGroup: true),
         .init(.general, .settingsAnalyticsTitle, reveal: "general.group.analytics", isGroup: true),
+        .init(.menuBarGroups, .menuBarGroupsAutoJoin, keywords: ["自动加入", "默认分组", "auto join", "default group"], reveal: "menubar.groups.autoJoinToggle"),
         .init(.menuBarInstances, .menuBarEditorMetrics, relatedKeywords: menuBarMetricVocabulary, reveal: menuBarMetricPaletteReveal, isGroup: true),
     ]
 
