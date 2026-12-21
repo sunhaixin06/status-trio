@@ -33,7 +33,7 @@ Réglages → Icône de l’app → Icône principale → Apparence → **Emplac
 
 ## Installer la version DIY locale
 
-Le paquet local vérifié est **1.13.0 (build 135) pour Apple Silicon**. Ouvrez `Status-Trio-DIY-1.13.0-135-arm64.dmg` et faites glisser **Status Trio DIY.app** dans **Applications**. Son identifiant `local.statustrio.diy.status-strip` est distinct de celui de l’app d’origine.
+Le paquet local vérifié est **1.13.0 (build 137) pour Apple Silicon**. Ouvrez `Status-Trio-DIY-1.13.0-137-arm64.dmg` et faites glisser **Status Trio DIY.app** dans **Applications**. Son identifiant `local.statustrio.diy.status-strip` est distinct de celui de l’app d’origine.
 
 - Le paquet a une signature ad hoc et n’est pas notarié par Apple. Les réglages d’alimentation qui nécessitent l’assistant privilégié ne fonctionnent pas avec cette signature.
 - Le paquet DIY désactive les mises à jour automatiques du projet amont et la télémétrie de production. Homebrew et les versions officielles installent Status Trio, pas DIY.
@@ -49,12 +49,12 @@ git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git 
 # Gitee mirror: git clone --branch diy/tech-bold https://gitee.com/sidney_admin/status-trio-diy.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 135 ./dist/diy
+bash scripts/package-diy.sh 137 ./dist/diy
 ```
 
 Le script génère un paquet pour l’architecture du Mac sans lancer, installer ni publier l’application. Choisissez un numéro supérieur à celui de `Support/Info.plist`. Si le DMG existe déjà, changez de numéro ou de dossier de sortie. Pour la documentation seule, lancez `bash scripts/verify-local.sh docs`.
 
-Le build 135 intègre le `main` amont (`4c7bdca0`) dans `diy/tech-bold` fichier par fichier, en conservant la bande d’état DIY au lieu de remplacer la branche. Les 5300 tests Swift, `verify-local.sh full`, la compilation Release, les contrats du paquet et le montage du DMG en lecture seule ont réussi. L’interface visible et les accessoires physiques n’ont pas été testés. `scripts/release-gitee.sh` empaquette, pousse vers les deux miroirs et publie une version Gitee en une étape ; il lit `GITEE_TOKEN` dans l’environnement.
+Le build 137 intègre le `main` amont (`54c30bb5`) dans `diy/tech-bold` fichier par fichier, en conservant la bande d’état DIY au lieu de remplacer la branche. Les 5300 tests Swift, `verify-local.sh full`, la compilation Release, les contrats du paquet et le montage du DMG en lecture seule ont réussi. L’interface visible et les accessoires physiques n’ont pas été testés. `scripts/release-gitee.sh` empaquette, pousse vers les deux miroirs et publie une version Gitee en une étape ; il lit `GITEE_TOKEN` dans l’environnement.
 
 ## Projet d’origine et licence
 

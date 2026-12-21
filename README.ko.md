@@ -33,7 +33,7 @@ Status Trio DIY는 Status Trio를 기반으로 한 macOS 네이티브 상태 모
 
 ## 로컬 DIY 빌드 설치
 
-검증한 로컬 패키지는 **Apple Silicon용 1.13.0(빌드 135)**입니다. `Status-Trio-DIY-1.13.0-135-arm64.dmg`를 열고 **Status Trio DIY.app**을 **응용 프로그램** 폴더로 드래그하세요. 번들 ID는 원본 앱과 다른 `local.statustrio.diy.status-strip`입니다.
+검증한 로컬 패키지는 **Apple Silicon용 1.13.0(빌드 137)**입니다. `Status-Trio-DIY-1.13.0-137-arm64.dmg`를 열고 **Status Trio DIY.app**을 **응용 프로그램** 폴더로 드래그하세요. 번들 ID는 원본 앱과 다른 `local.statustrio.diy.status-strip`입니다.
 
 - 로컬 ad-hoc 서명 패키지이며 Apple 공증을 받지 않았습니다. 이 서명에서는 권한이 필요한 도우미를 사용하는 전원 제어가 작동하지 않습니다.
 - 원본의 자동 업데이트와 프로덕션용 텔레메트리는 꺼져 있습니다. 공식 Homebrew Cask와 릴리스는 DIY가 아닌 원본 앱을 설치합니다.
@@ -49,12 +49,12 @@ git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git 
 # Gitee mirror: git clone --branch diy/tech-bold https://gitee.com/sidney_admin/status-trio-diy.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 135 ./dist/diy
+bash scripts/package-diy.sh 137 ./dist/diy
 ```
 
 패키지 스크립트는 현재 Mac의 아키텍처에 맞게 빌드하며 앱을 실행, 설치 또는 배포하지 않습니다. 빌드 번호는 `Support/Info.plist`의 기준 번호보다 커야 합니다. 같은 이름의 DMG가 있으면 번호나 출력 경로를 바꾸세요. 문서만 변경한 경우 `bash scripts/verify-local.sh docs`를 실행하세요.
 
-빌드 135은 원본 `main`(`4c7bdca0`)을 `diy/tech-bold`에 파일 단위로 결합해 브랜치를 교체하지 않고 DIY 상태 스트립을 유지합니다. 5300개 Swift 테스트, `verify-local.sh full`, Release 빌드, 번들 계약 및 DMG 읽기 전용 마운트를 통과했습니다. 실제 UI와 물리적 액세서리는 테스트하지 않았습니다.`scripts/release-gitee.sh` 는 패키징, 두 미러 푸시, Gitee 릴리스 게시를 한 번에 하며 토큰은 `GITEE_TOKEN` 환경 변수에서 읽습니다.
+빌드 137은 원본 `main`(`54c30bb5`)을 `diy/tech-bold`에 파일 단위로 결합해 브랜치를 교체하지 않고 DIY 상태 스트립을 유지합니다. 5300개 Swift 테스트, `verify-local.sh full`, Release 빌드, 번들 계약 및 DMG 읽기 전용 마운트를 통과했습니다. 실제 UI와 물리적 액세서리는 테스트하지 않았습니다.`scripts/release-gitee.sh` 는 패키징, 두 미러 푸시, Gitee 릴리스 게시를 한 번에 하며 토큰은 `GITEE_TOKEN` 환경 변수에서 읽습니다.
 
 ## 원본 프로젝트와 라이선스
 
