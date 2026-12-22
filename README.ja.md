@@ -33,7 +33,7 @@ Status Trio DIY は、Status Trio をベースにした macOS ネイティブの
 
 ## ローカル DIY 版のインストール
 
-検証済みのローカルパッケージは **Apple Silicon 向け 1.13.0（ビルド 137）**です。`Status-Trio-DIY-1.13.0-137-arm64.dmg` を開き、**Status Trio DIY.app** を **アプリケーション**にドラッグしてください。バンドル ID はオリジナルと異なる `local.statustrio.diy.status-strip` です。
+検証済みのローカルパッケージは **Apple Silicon 向け 1.13.1（ビルド 138）**です。`Status-Trio-DIY-1.13.1-138-arm64.dmg` を開き、**Status Trio DIY.app** を **アプリケーション**にドラッグしてください。バンドル ID はオリジナルと異なる `local.statustrio.diy.status-strip` です。
 
 - ローカル用のアドホック署名であり、Apple の公証は受けていません。特権ヘルパーを必要とする電源制御はこの署名では使えません。
 - アップストリームの自動更新と本番用テレメトリーは無効です。公式の Homebrew Cask とリリースは DIY 版ではなく Status Trio をインストールします。
@@ -49,12 +49,12 @@ git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git 
 # Gitee mirror: git clone --branch diy/tech-bold https://gitee.com/sidney_admin/status-trio-diy.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 137 ./dist/diy
+bash scripts/package-diy.sh 138 ./dist/diy
 ```
 
 パッケージはビルドに使う Mac のアーキテクチャ向けに生成されます。アプリの起動、インストール、公開は行いません。ビルド番号は `Support/Info.plist` の基準値より大きくしてください。同名の DMG がある場合は番号か出力先を変えます。ドキュメントだけの変更は `bash scripts/verify-local.sh docs` で検証できます。
 
-ビルド 137 はアップストリームの `main`（`54c30bb5`）を `diy/tech-bold` にファイル単位で統合し、ブランチを置き換えずに DIY ステータスストリップを維持しています。5300 件の Swift テスト、`verify-local.sh full`、Release ビルド、バンドル契約、DMG の読み取り専用マウントに合格しました。実画面および実機アクセサリーでのテストは未実施です。`scripts/release-gitee.sh` はパッケージ作成・両ミラーへのプッシュ・Gitee リリース公開を一度に行い、トークンは環境変数 `GITEE_TOKEN` から読みます。
+ビルド 138 はアップストリームの `main`（`8623e5ea8`）を `diy/tech-bold` にファイル単位で統合し、ブランチを置き換えずに DIY ステータスストリップを維持しています。5304 件の Swift テスト、`verify-local.sh full`、Release ビルド、バンドル契約、DMG の読み取り専用マウントに合格しました。実画面および実機アクセサリーでのテストは未実施です。`scripts/release-gitee.sh` はパッケージ作成・両ミラーへのプッシュ・Gitee リリース公開を一度に行い、トークンは環境変数 `GITEE_TOKEN` から読みます。
 
 ## オリジナルプロジェクトとライセンス
 

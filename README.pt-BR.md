@@ -33,7 +33,7 @@ Ajustes → Ícone do app → Ícone principal → Aparência → **Posição do
 
 ## Instalar a versão local DIY
 
-O pacote local verificado é **1.13.0 (build 137) para Apple Silicon**. Abra `Status-Trio-DIY-1.13.0-137-arm64.dmg` e arraste **Status Trio DIY.app** para **Aplicativos**. O identificador do pacote é `local.statustrio.diy.status-strip`, diferente do original.
+O pacote local verificado é **1.13.1 (build 138) para Apple Silicon**. Abra `Status-Trio-DIY-1.13.1-138-arm64.dmg` e arraste **Status Trio DIY.app** para **Aplicativos**. O identificador do pacote é `local.statustrio.diy.status-strip`, diferente do original.
 
 - O pacote tem assinatura ad hoc e não foi notarizado pela Apple. Os controles de energia que exigem o auxiliar privilegiado não funcionam com essa assinatura.
 - O pacote DIY desativa as atualizações automáticas do projeto original e a telemetria de produção. O Homebrew e as versões oficiais instalam Status Trio, não DIY.
@@ -49,12 +49,12 @@ git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git 
 # Gitee mirror: git clone --branch diy/tech-bold https://gitee.com/sidney_admin/status-trio-diy.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 137 ./dist/diy
+bash scripts/package-diy.sh 138 ./dist/diy
 ```
 
 O script gera o pacote para a arquitetura do Mac sem abrir, instalar ou publicar o app. O número do build deve ser maior que o de `Support/Info.plist`. Se o DMG já existir, use outro número ou diretório. Para alterações só na documentação, execute `bash scripts/verify-local.sh docs`.
 
-O build 137 integra o `main` do projeto original (`54c30bb5`) em `diy/tech-bold` arquivo por arquivo, mantendo a faixa de status DIY em vez de substituir a branch. Passaram os 5300 testes Swift, o `verify-local.sh full`, a compilação Release, os contratos do pacote e a montagem do DMG em modo somente leitura. A interface visível e os acessórios físicos não foram testados. O `scripts/release-gitee.sh` empacota, envia para os dois espelhos e publica uma versão no Gitee em uma etapa; ele lê `GITEE_TOKEN` do ambiente.
+O build 138 integra o `main` do projeto original (`8623e5ea8`) em `diy/tech-bold` arquivo por arquivo, mantendo a faixa de status DIY em vez de substituir a branch. Passaram os 5304 testes Swift, o `verify-local.sh full`, a compilação Release, os contratos do pacote e a montagem do DMG em modo somente leitura. A interface visível e os acessórios físicos não foram testados. O `scripts/release-gitee.sh` empacota, envia para os dois espelhos e publica uma versão no Gitee em uma etapa; ele lê `GITEE_TOKEN` do ambiente.
 
 ## Projeto original e licença
 

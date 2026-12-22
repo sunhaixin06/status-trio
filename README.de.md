@@ -33,7 +33,7 @@ Einstellungen → App-Symbol → Hauptsymbol → Darstellung → **Hauptsymbol-P
 
 ## Lokalen DIY-Build installieren
 
-Das geprüfte lokale Paket ist **1.13.0 (Build 137) für Apple Silicon**. Öffne `Status-Trio-DIY-1.13.0-137-arm64.dmg` und ziehe **Status Trio DIY.app** nach **Programme**. Die Bundle-ID `local.statustrio.diy.status-strip` unterscheidet sich vom Original.
+Das geprüfte lokale Paket ist **1.13.1 (Build 138) für Apple Silicon**. Öffne `Status-Trio-DIY-1.13.1-138-arm64.dmg` und ziehe **Status Trio DIY.app** nach **Programme**. Die Bundle-ID `local.statustrio.diy.status-strip` unterscheidet sich vom Original.
 
 - Das Paket ist Ad-hoc-signiert und nicht von Apple notarisiert. Energieoptionen, die den privilegierten Helfer benötigen, funktionieren mit dieser Signatur nicht.
 - Das DIY-Paket deaktiviert automatische Upstream-Updates und Produktionstelemetrie. Homebrew und die offiziellen Releases installieren das Original, nicht DIY.
@@ -49,12 +49,12 @@ git clone --branch diy/tech-bold https://github.com/sunhaixin06/status-trio.git 
 # Gitee mirror: git clone --branch diy/tech-bold https://gitee.com/sidney_admin/status-trio-diy.git status-trio-diy
 cd status-trio-diy
 bash scripts/verify-local.sh full
-bash scripts/package-diy.sh 137 ./dist/diy
+bash scripts/package-diy.sh 138 ./dist/diy
 ```
 
 Das Skript baut für die Architektur des Macs, startet oder installiert die App aber nicht und veröffentlicht nichts. Die Buildnummer muss über der Basisnummer in `Support/Info.plist` liegen. Existiert die DMG schon, verwende eine andere Buildnummer oder ein anderes Ausgabeverzeichnis. Für reine Dokumentationsänderungen: `bash scripts/verify-local.sh docs`.
 
-Build 137 integriert das Upstream-`main` (`54c30bb5`) Datei für Datei in `diy/tech-bold` und behält den DIY-Statusstreifen statt den Branch zu ersetzen. Alle 5300 Swift-Tests, `verify-local.sh full`, der Release-Build, die Paketverträge und die schreibgeschützte DMG-Prüfung waren erfolgreich. Sichtbare Oberfläche und physische Geräte wurden nicht getestet. `scripts/release-gitee.sh` paketiert, pusht zu beiden Mirrors und veröffentlicht ein Gitee-Release in einem Schritt; das Token kommt aus `GITEE_TOKEN`.
+Build 138 integriert das Upstream-`main` (`8623e5ea8`) Datei für Datei in `diy/tech-bold` und behält den DIY-Statusstreifen statt den Branch zu ersetzen. Alle 5304 Swift-Tests, `verify-local.sh full`, der Release-Build, die Paketverträge und die schreibgeschützte DMG-Prüfung waren erfolgreich. Sichtbare Oberfläche und physische Geräte wurden nicht getestet. `scripts/release-gitee.sh` paketiert, pusht zu beiden Mirrors und veröffentlicht ein Gitee-Release in einem Schritt; das Token kommt aus `GITEE_TOKEN`.
 
 ## Upstream-Projekt und Lizenz
 
