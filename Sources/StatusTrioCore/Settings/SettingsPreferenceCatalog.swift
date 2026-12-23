@@ -22,7 +22,11 @@ enum SettingsPreferenceCatalog {
     }
 
     static func snapshot(_ store: SettingsStore) -> [String: SettingsTransferValue] {
-        Dictionary(uniqueKeysWithValues: preferences.map { ($0.key, $0.read(store)) })
+        var values = Dictionary(uniqueKeysWithValues: preferences.map { ($0.key, $0.read(store)) })
+        // Older builds only understand the four-way placement. Export it as a
+        // projection, not as a writable preference competing with the switches.
+        values[legacyAppIconPlacementKey] = .string(store.appIconVisibility.legacyPlacement.rawValue)
+        return values
     }
 
     /// Validates everything before callers mutate live state. Missing keys stay
@@ -90,8 +94,8 @@ enum SettingsPreferenceCatalog {
     /// six per-group settings. An export made before the split still carries it;
     /// fold it into the group settings instead of reporting it as unknown.
     private static let legacyPanelRefreshKey = "hardwarePanelRefreshSeconds"
-    /// The retired four-way icon placement. Old exports still carry it; seed
-    /// whichever of the three visibility switches the document does not set.
+    /// The retired four-way icon placement. Export it for older builds; on
+    /// import, seed only visibility switches that the document does not set.
     private static let legacyAppIconPlacementKey = "appIconPlacement"
 
     private static let refreshGroupStorageKeys: [(collector: CollectionCollector, key: String)] = [

@@ -113,6 +113,38 @@ struct SettingsTransferSessionTests {
         withExtendedLifetime(observation) {}
     }
 
+    @Test func exportedAndBackedUpVisibilityKeepsTheLegacyProjectionWithoutLosingSwitches() throws {
+        let (store, localization, directory, defaults, name) = try fixture()
+        defer {
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let visibility = AppIconVisibility(
+            showsDockIcon: true, showsMenuBarIcons: true, showsMenuBarTextInstances: false
+        )
+        store.appIconVisibility = visibility
+        let session = SettingsTransferSession(store: store, localization: localization, backupDirectory: directory)
+        let export = try SettingsTransferDocument.decode(session.exportData())
+        #expect(export.preferences["appIconPlacement"] == .string("both"))
+        #expect(export.preferences["showsMenuBarTextInstances"] == .bool(false))
+
+        let legacy = try SettingsTransferDocument(
+            appVersion: "1.12.0", preferences: ["appIconPlacement": .string("dock")]
+        ).encoded()
+        let preview = try session.stageImport(legacy)
+        #expect(preview.warnings.isEmpty)
+        #expect(store.appIconVisibility == visibility)
+        let backupURL = try session.applyImport()
+        let backup = try SettingsTransferDocument.decode(Data(contentsOf: backupURL))
+        #expect(backup.preferences == export.preferences)
+        #expect(store.appIconVisibility == AppIconVisibility(
+            showsDockIcon: true, showsMenuBarIcons: false, showsMenuBarTextInstances: true
+        ))
+
+        try session.undoImport()
+        #expect(store.appIconVisibility == visibility)
+    }
+
     @Test func damagedImportClearsStalePreviewAndDoesNotChangeSettings() throws {
         let (store, localization, directory, defaults, name) = try fixture()
         defer { defaults.removePersistentDomain(forName: name) }

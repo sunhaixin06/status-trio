@@ -1,8 +1,10 @@
 # Dock activation routing
 
 The live Dock tile routes reopen events using the persistent
-`SettingsStore.appIconPlacement.showsDockIcon` preference. Pointer position is
-used only by the existing popover anchor geometry.
+`SettingsStore.appIconVisibility.showsDockIcon` preference. Pointer position is
+used only by the existing popover anchor geometry. `appIconPlacement` is a
+legacy projection for telemetry and older settings files, not a separate
+visibility control; references below to the four-way placement are historical.
 
 ## Confirmed causes and remaining uncertainty
 

@@ -136,7 +136,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             defaults.set("private-value", forKey: "unrecognizedFutureSetting")
             let snapshot = SettingsPreferenceCatalog.snapshot(store)
             let expected: Set<String> = [
-                "showsDockIcon", "showsMenuBarIcons", "showsMenuBarTextInstances",
+                "appIconPlacement", "showsDockIcon", "showsMenuBarIcons", "showsMenuBarTextInstances",
                 "dockIconBackgroundPreference", "panelBackgroundStyle",
                 "statusTrioAppearance",
                 "panelLevelSliderColor", "panelLevelSliderMatchesBrightnessThickness",
@@ -204,7 +204,9 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             let snapshot = SettingsPreferenceCatalog.snapshot(source)
             let prepared = SettingsPreferenceCatalog.prepare(snapshot)
             XCTAssertTrue(prepared.warnings.isEmpty)
-            XCTAssertEqual(prepared.values, snapshot)
+            var writable = snapshot
+            XCTAssertEqual(writable.removeValue(forKey: "appIconPlacement"), .string("dockOnly"))
+            XCTAssertEqual(prepared.values, writable)
             withStore { target, defaults in
                 SettingsPreferenceCatalog.apply(prepared.values, to: target)
                 XCTAssertEqual(SettingsPreferenceCatalog.snapshot(target), snapshot)
@@ -457,7 +459,10 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             store.iconSize = 34
             let invalid = Dictionary(uniqueKeysWithValues: shipped.keys.map { ($0, SettingsTransferValue.string("invalid")) })
             let result = SettingsPreferenceCatalog.prepare(invalid)
-            XCTAssertEqual(result.values, shipped)
+            var writableDefaults = shipped
+            XCTAssertEqual(writableDefaults.removeValue(forKey: "appIconPlacement"), .string("menuBar"))
+            XCTAssertEqual(result.values, writableDefaults)
+            XCTAssertTrue(result.warnings.contains("Invalid preference; using default: appIconPlacement"))
             XCTAssertEqual(result.warnings.count, shipped.count)
             XCTAssertEqual(store.iconSize, 34)
         }
@@ -509,6 +514,59 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             SettingsPreferenceCatalog.apply(["monochromeChargingRing": .null, "popupVolumeScrollFeedbackOverride": .null], to: store)
             XCTAssertNil(store.monochromeChargingRing)
             XCTAssertNil(store.popupVolumeScrollFeedbackOverride)
+        }
+    }
+
+    func testVisibilityExportsLegacyProjectionAndRoundTripsAllSwitchCombinations() {
+        let cases: [(dock: Bool, icons: Bool, text: Bool, legacy: String)] = [
+            (false, false, false, "menuBar"),
+            (false, false, true, "menuBar"),
+            (false, true, false, "menuBar"),
+            (false, true, true, "menuBar"),
+            (true, false, false, "dockOnly"),
+            (true, false, true, "dock"),
+            (true, true, false, "both"),
+            (true, true, true, "both"),
+        ]
+        let keys: Set<String> = [
+            "appIconPlacement", "showsDockIcon", "showsMenuBarIcons", "showsMenuBarTextInstances",
+        ]
+        for (dock, icons, text, legacy) in cases {
+            withStore { source, _ in
+                let visibility = AppIconVisibility(
+                    showsDockIcon: dock, showsMenuBarIcons: icons, showsMenuBarTextInstances: text
+                )
+                source.appIconVisibility = visibility
+                let snapshot = SettingsPreferenceCatalog.snapshot(source).filter { keys.contains($0.key) }
+                XCTAssertEqual(snapshot, [
+                    "appIconPlacement": .string(legacy),
+                    "showsDockIcon": .bool(dock),
+                    "showsMenuBarIcons": .bool(icons),
+                    "showsMenuBarTextInstances": .bool(text),
+                ])
+                let prepared = SettingsPreferenceCatalog.prepare(snapshot)
+                XCTAssertTrue(prepared.warnings.isEmpty)
+                // Keep the compatibility field out of the writable import payload.
+                XCTAssertNil(prepared.values["appIconPlacement"])
+                withStore { target, _ in
+                    SettingsPreferenceCatalog.apply(prepared.values, to: target)
+                    XCTAssertEqual(target.appIconVisibility, visibility)
+                }
+            }
+        }
+    }
+
+    func testApplyLegacyProjectionOnlySeedsAbsentVisibilitySwitches() {
+        withStore { target, _ in
+            SettingsPreferenceCatalog.apply([
+                "appIconPlacement": .string("dockOnly"),
+                "showsMenuBarIcons": .bool(true),
+            ], to: target)
+            XCTAssertEqual(target.appIconVisibility, AppIconVisibility(
+                showsDockIcon: true,
+                showsMenuBarIcons: true,
+                showsMenuBarTextInstances: false
+            ))
         }
     }
 

@@ -2064,6 +2064,19 @@ final class SettingsStoreTests: XCTestCase {
         }
     }
 
+    func testLegacyDockPlacementHidesMenuBarIconsButKeepsTextVisible() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        suite.defaults.set(AppIconPlacement.dock.rawValue, forKey: SettingsStore.appIconPlacementDefaultsKey)
+
+        let store = SettingsStore(defaults: suite.defaults)
+
+        XCTAssertTrue(store.showsDockIcon)
+        XCTAssertFalse(store.showsMenuBarIcons)
+        XCTAssertTrue(store.showsMenuBarTextInstances)
+        XCTAssertEqual(store.appIconPlacement, .dock)
+    }
+
     func testNewVisibilityKeysWinOverLegacyPlacement() {
         let suite = makeSuite()
         defer { clear(suite) }

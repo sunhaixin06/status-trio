@@ -508,9 +508,12 @@ publication: panel, menu bar and Dock redraw at most once per interval, while
 
 ### 程序坞（2026-12-09）
 - 新页面：「图标与菜单栏 → 程序坞」。
-- 内容：`appIconPlacement`（菜单栏 / 程序坞 / 仅程序坞 / 两处）、Dock 退出提示、
+- 内容：`showsDockIcon`（程序坞）、`showsMenuBarIcons`（菜单栏主图标槽和圆环实例）、
+  `showsMenuBarTextInstances`（菜单栏文字实例）三个独立的显隐开关，以及 Dock 退出提示、
   `dockIconBackgroundPreference`。仅程序坞会把菜单栏上的自定义实例一并隐藏（设置保留），
   并释放其采样与动效。
+- 设置导出保留 `appIconPlacement` 供旧版本读取；导入时它只填补缺失的开关，不覆盖显式设置。
+  只保存旧 `.dock` 的配置迁移后，程序坞和菜单栏文字实例可见，菜单栏主图标槽及圆环实例隐藏。
 - 图形界面的图标外观（尺寸、描边、顶部标识字号、中间图标字号）自本日起为**每图标独立**：
   主图标写在 `SettingsStore`，圆环实例写入 `menuBarInstances` 的实例字段（`nil` 时沿用主图标）。
 

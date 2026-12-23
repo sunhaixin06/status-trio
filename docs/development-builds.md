@@ -14,17 +14,21 @@ Dock. The default version in `Support/Info.plist` follows the upstream source
 baseline; use a higher build number for local DIY packages. The upstream
 appcast is not used or updated by this process.
 
-The current DIY baseline follows upstream `main` at `8623e5ea8` (1.13.1): the DIY
+The current DIY baseline follows upstream `main` at `4a735f1ee` (1.13.1): the DIY
 strip is kept on top of the CPU-frequency and weighted-core readings, the
 per-read purgeable memory snapshots, the sleep-control readback checks, the
 settings window width floor and reset, the input-source letter case, and the
 search entries that now target the ring controls. The DIY footer supports memory
 pressure as a measured percentage in all three styles, and the main-icon slot can
 show the main icon, nothing, or one of the rings. The four hardware panel meters
-keep their linear tracks; split progress fills from the center.
+keep their linear tracks; split progress fills from the center. Build 139 adds
+an `appIconPlacement` projection to exported settings for older builds, without
+replacing the three independent visibility switches on import.
 
-After local verification, run `bash scripts/package-diy.sh 138 ./dist` to build
-the native-architecture DMG (any build number above the plist's 130). The script
+After local verification (`bash scripts/verify-local.sh full`), run
+`bash scripts/package-diy.sh 139 ./dist/diy` to create
+`dist/diy/Status-Trio-DIY-1.13.1-139-<architecture>.dmg`. For a later local package,
+choose a build number above both `CFBundleVersion` and the installed DIY build. The script
 ad-hoc signs the app, checks its identity, version, architecture and disabled
 updater, and verifies the disk image. It does not open or install the app,
 publish a release, or notarize the package. The privileged Low Power Mode helper

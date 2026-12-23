@@ -53,6 +53,11 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             )
         )
         localization = Localization(defaults: defaults, preferredLanguages: ["en"])
+        configureStatusBarController()
+        InstallFixture.install(live: Self.liveInputs(now: now))
+    }
+
+    private func configureStatusBarController() {
         let iconPresentation = makeTestIconPresentation(store: store, settings: settings)
         let mainStatusItem = RingRuntimeStatusItem()
         self.mainStatusItem = mainStatusItem
@@ -68,7 +73,6 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             renderMenuBarBase: { _, _, _, _ in nil },
             statusItemFactory: { mainStatusItem }
         )
-        InstallFixture.install(live: Self.liveInputs(now: now))
     }
 
     override func tearDown() async throws {
@@ -303,6 +307,22 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         settings.appIconPlacement = .both
         XCTAssertTrue(handle.isVisible, "leaving Dock Only restores the saved status item")
         XCTAssertTrue(store.powerSampling.demands.contains(.menuBarInstance))
+    }
+
+    func testLegacyDockPreferenceKeepsTextButHidesRingInstanceAtStartup() throws {
+        defaults.set(AppIconPlacement.dock.rawValue, forKey: SettingsStore.appIconPlacementDefaultsKey)
+        settings = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
+        configureStatusBarController()
+        var fields = IconLayerFields.classic
+        fields.connectionCenterSource = .power
+        startRuntime(instances: [ringInstance(fields: fields, name: "Ring"), textInstance(name: "Text")])
+
+        let ringHandle = try XCTUnwrap(bar.made.first)
+        let textHandle = try XCTUnwrap(bar.made.dropFirst().first)
+        XCTAssertFalse(ringHandle.isVisible)
+        XCTAssertTrue(textHandle.isVisible)
+        XCTAssertTrue(settings.showsDockIcon)
+        XCTAssertFalse(store.powerSampling.demands.contains(.menuBarInstance))
     }
 
     func testIconAndTextSwitchesHideOnlyTheirKindAndReleaseDemand() throws {
