@@ -463,7 +463,8 @@ final class StatusBarController: NSObject {
                 scene: scene,
                 size: CGFloat(size),
                 scale: scale,
-                appearance: appearance
+                appearance: appearance,
+                menuBarHeight: StatusIconRenderer.currentMenuBarHeight()
             )
         },
         renderMenuBarOverlay: @escaping MenuBarOverlayRenderer = { scene, size, scale, appearance, phase in
@@ -472,7 +473,8 @@ final class StatusBarController: NSObject {
                 size: CGFloat(size),
                 scale: scale,
                 appearance: appearance,
-                phase: phase
+                phase: phase,
+                menuBarHeight: StatusIconRenderer.currentMenuBarHeight()
             )
         },
         inputSourceController: InputSourceController? = nil,
@@ -977,16 +979,21 @@ final class StatusBarController: NSObject {
             ) else { return nil }
             return (image, nil, image.size)
         }
+        let menuBarHeight = StatusIconRenderer.currentMenuBarHeight()
         guard let layers = StatusIconRenderer.menuBarLayers(
             scene: scene,
             size: iconSize,
             scale: scale,
             appearance: appearance,
-            phase: isMenuBarChargingEffectEnabled ? phase : nil
+            phase: isMenuBarChargingEffectEnabled ? phase : nil,
+            menuBarHeight: menuBarHeight
         ) else {
             return nil
         }
-        let size = StatusIconRenderer.menuBarPresentationSize(for: iconSize)
+        let size = StatusIconRenderer.menuBarPresentationSize(
+            for: iconSize,
+            menuBarHeight: menuBarHeight
+        )
         let custom = layers.overlay.map { NSImage(cgImage: $0, size: size) }
         return (layers.base, custom, size)
     }
@@ -3031,7 +3038,9 @@ final class StatusBarController: NSObject {
                 buttonImage = base
             } else {
                 guard let placeholder = StatusIconRenderer.transparentMenuBarImage(
-                    size: CGFloat(iconSize), scale: backingScale
+                    size: CGFloat(iconSize),
+                    scale: backingScale,
+                    menuBarHeight: StatusIconRenderer.currentMenuBarHeight()
                 ) else { return }
                 buttonImage = placeholder
             }
@@ -3210,7 +3219,10 @@ final class StatusBarController: NSObject {
             // Match the padded menu-bar raster both halves share: the base
             // and the chromatic overlay are nudged up together, and neither
             // is re-sampled or clipped.
-            contentSize: StatusIconRenderer.menuBarPresentationSize(for: context.iconSize),
+            contentSize: StatusIconRenderer.menuBarPresentationSize(
+                for: context.iconSize,
+                menuBarHeight: StatusIconRenderer.currentMenuBarHeight()
+            ),
             backingScale: context.backingScale
         ) != nil else {
             animationLayerPresenter.clear()
@@ -3239,7 +3251,8 @@ final class StatusBarController: NSObject {
             size: context.iconSize,
             scale: context.backingScale,
             appearance: context.appearance,
-            phase: phase
+            phase: phase,
+            menuBarHeight: StatusIconRenderer.currentMenuBarHeight()
         ) else {
             return
         }
